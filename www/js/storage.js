@@ -45,7 +45,7 @@
   function normEvent(e) {
     if (!e || typeof e !== 'object') return null;
     var o = Object.assign({}, e);
-    o.id = o.id ? String(o.id) : util.newId('e');
+    o.id = util.safeId(o.id) || util.newId('e');
     if (o.side) o.side = engine.normSide(o.side);
     o.ts = Number.isFinite(+o.ts) ? +o.ts : 0;
     o.pts = Number.isFinite(+o.pts) ? +o.pts : (engine.POINTS[o.type] || 0);
@@ -56,7 +56,7 @@
     if (!m || typeof m !== 'object') return null;
     var evs = asArray(m.evs).map(normEvent).filter(Boolean);
     return {
-      v: engine.SCHEMA, id: m.id ? String(m.id) : util.newId('m'),
+      v: engine.SCHEMA, id: util.safeId(m.id) || util.newId('m'),
       savedAt: m.savedAt || null, startedAt: m.startedAt || null,
       myTeam: String(m.myTeam == null ? '' : m.myTeam), opp: String(m.opp == null ? '' : m.opp),
       scFor: Number.isFinite(+m.scFor) ? +m.scFor : 0, scAg: Number.isFinite(+m.scAg) ? +m.scAg : 0,
