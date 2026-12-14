@@ -1,10 +1,10 @@
 {
   "name": "ruck-app",
   "version": "1.0.0",
-  "description": "RugbyCoach.AI — offline-first rugby match tracker (Capacitor, HTML/CSS/JS)",
+  "description": "RugbyCoach.AI \u2014 offline-first rugby match tracker (Capacitor, HTML/CSS/JS)",
   "main": "index.js",
   "scripts": {
-    "test": "node --test --test-force-exit test/",
+    "test": "node --test --test-force-exit test/*.test.js",
     "test:unit": "node --test test/engine.test.js test/storage.test.js test/util.test.js test/online.test.js",
     "check": "for f in www/js/*.js; do node --check $f || exit 1; done",
     "build": "node generate-icons.js && npx cap sync",
