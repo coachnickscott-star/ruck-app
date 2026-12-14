@@ -15,7 +15,7 @@ npm ci                 # installs Capacitor + test deps (node_modules is not com
 npm test               # 82 automated tests, ~1 s
 open www/index.html    # or: npx serve www   — the app runs in any modern browser
 ```
-Node ≥ 20 is required for the tests (they use the built-in `node:test` runner and jsdom).
+Node ≥ 22.22 is required for the tests (built-in `node:test` runner; jsdom 31 does not run on Node 20).
 
 ## Repository layout
 

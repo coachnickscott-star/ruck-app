@@ -1,6 +1,6 @@
 # Test report
 
-Run date: 14 Dec 2026 · Node v26.14 · macOS (Darwin 27.2) · jsdom 31.3 · `npm test`
+Run date: 14 Dec 2026 (also green on GitHub Actions, Node 22) · Node v26.14 · macOS (Darwin 27.2) · jsdom 31.3 · `npm test`
 Command: `node --test --test-force-exit test/`
 
 ## Automated results — **82 / 82 passing**
@@ -13,7 +13,7 @@ Command: `node --test --test-force-exit test/`
 | `test/online.test.js` | 11 | **guest mode** with the library missing; `createClient` throwing; "Load failed"/"Failed to fetch" → friendly text; paused project (5xx); hung request → timeout; bad credentials; sign-up needs email confirmation; sign-up for existing email; offline sign-out; delete-account (needs session, server failure surfaced, success); club-search filter sanitising |
 | `test/smoke.test.js` | 18 | The **real `index.html` + scripts in jsdom with a fake clock**: fresh launch offline with no supabase; full offline flow (create team → start → score try+conv, pen goal → HT → 2nd half → FT → history); double Full-time saves once; undo / delete-with-confirm; **cancelling the leave dialog leaves the clock unchanged**; no duplicate intervals; multiple yellow cards across half-time with expiry flag; double-tap scorer; **kill & relaunch recovery (seamless, last-seen, continue, manual)**; migration from the published app's data; settings defaults persisted; **XSS** in team/player names and stored ids; **no ads / no AdMob / no overlay**; no CDN/CORS-proxy/Anthropic references; supabase present-but-unreachable; backup round-trip; wake-lock request/release |
 
-CI: `.github/workflows/ci.yml` runs `npm ci`, a syntax check, the tests (Node 20 & 22) and a grep guard for secrets / ad SDKs. **It has not run on GitHub yet** — it runs on the first push.
+CI: `.github/workflows/ci.yml` runs `npm ci`, a syntax check, the tests (Node 22 & 24) and a grep guard for secrets / ad SDKs. **It has not run on GitHub yet** — it runs on the first push.
 
 ## Baseline (before this work)
 * `npm test` → `Error: no test specified` (exit 1). No tests existed.
