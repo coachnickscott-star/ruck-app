@@ -1,0 +1,52 @@
+# Manual iPhone test checklist
+
+Do these on a **physical iPhone** (ideally also an iPhone SE/mini-size screen) with a build from this branch installed **over the current App Store version**. Tick each line; note iOS version.
+
+## A. Upgrade safety (do first, before opening anything new)
+- [ ] On the *App Store* build, create a team with a squad, finish one match, and leave one match **in progress** at ~10:00 with a yellow card running.
+- [ ] Install the new build over it (don't delete the app). Launch.
+- [ ] Team, squad and finished match are all still there. The in-progress match is restored **paused** at ~10:00 with its card remaining. (Legacy snapshots are restored paused on purpose.)
+- [ ] Settings → Account shows your old email (if you had one) and nothing forced you to sign in.
+
+## B. Offline / guest
+- [ ] Delete the app, reinstall, enable **Airplane mode**, launch: home screen appears (no login, no spinner).
+- [ ] Create a team, start a match, score a try + conversion, a penalty, finish; match appears in Recent.
+- [ ] Settings → Account → Create account while offline gives a plain-English message, not "Load failed".
+- [ ] Re-enable network: sign up with a real email; "check your email" message appears; confirm via the link; sign in; sign out; delete the test account.
+
+## C. Clock (the important one)
+- [ ] Start a match, **lock the phone for 3 min**, unlock: clock shows ≈ +3:00, no jump back to 0, only one clock running.
+- [ ] Switch to another app for 2 min and back: same.
+- [ ] Pause, lock for 2 min, unlock: still paused at the same time.
+- [ ] Start, **force-quit** the app after ~1 min, relaunch immediately (<15 s): match is back and running seamlessly.
+- [ ] Start, force-quit, wait 3+ min, relaunch: recovery dialog appears; try each of *clock kept running*, *resume from last saved*, *set the clock myself*. Each does what it says.
+- [ ] Back button → *Keep playing* after waiting 20 s: clock did not lose those 20 s.
+- [ ] Change the phone's time (Settings → Date & Time, turn off Set Automatically, move back 1 h) while a match runs: clock keeps counting; a toast says time was preserved. Restore automatic time afterwards.
+- [ ] Screen stays awake while the match is running **and paused** (set Auto-Lock to 30 s to test). Note: if it still locks, wake-lock isn't honoured in WKWebView — report it; backlog has the native `keep-awake` plugin.
+- [ ] Count-down mode with 7-min halves: counts down, goes into overtime styling at 0:00, 2nd half starts again at 7:00.
+
+## D. Yellow cards
+- [ ] Give 3 cards to one side; all three pills show; pill text readable in sunlight.
+- [ ] Give a card at ~3 min from half time; HT; start 2nd half: remaining time is what was left, not reset.
+- [ ] Pause the clock: card time stops. Resume: continues.
+- [ ] Let a card expire in the foreground: pill turns red "back on" and the phone buzzes (if haptics reach WKWebView). Tap pill to dismiss.
+- [ ] Let a card expire while **locked**: nothing happens until unlock (expected — local notifications are not installed yet); on unlock the expiry is flagged immediately.
+
+## E. Scoring / one-handed use
+- [ ] Try → tap scorer → "Decide later" → later tap the try in the timeline → add conversion. Score correct.
+- [ ] Undo last event (twice in a row); timeline and score agree.
+- [ ] Tap a timeline row → Delete (confirms first) → score corrects.
+- [ ] Rapid double-tap on a player or on Penalty try: counted once.
+- [ ] Every control reachable with the thumb on the smallest iPhone you own; nothing under the home indicator.
+- [ ] Wet/gloved finger: can you hit Pause, YC, Undo reliably? (note anything too small)
+
+## F. Sharing, fixtures, teamsheets, backup
+- [ ] No share sheet or ad appears after scoring. Share button (top right) opens the preview; WhatsApp/Copy/Share… work.
+- [ ] Settings → Import fixtures with a real England Rugby `webcal://` link; fixtures appear. Then try *Import .ics file* with a downloaded file.
+- [ ] Teamsheet upload with a real PDF and a .docx: players are pre-filled for review (names may need editing); a junk file gives a polite message.
+- [ ] Settings → Export backup shares a `.json` file (or copies it). Import it on a second device or after deleting a team: nothing is deleted, missing items return.
+- [ ] Settings → Default direction/half are remembered next match.
+
+## G. Release hygiene
+- [ ] No ATT ("Allow tracking") prompt on first launch.
+- [ ] App Store Connect: app privacy answers updated (no ads/tracking) — see `docs/PRIVACY_REVIEW.md`.

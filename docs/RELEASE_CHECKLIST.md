@@ -1,0 +1,39 @@
+# Release checklist (native build & App Store)
+
+Nothing here has been done: no native build was possible on the machine that produced this branch (Command Line Tools only; no Xcode, no Android SDK), and no App Store submission has been made.
+
+## 0. Before building
+- [ ] Owner confirms which commit/branch the live App Store build (version 1.0 / build 3 in Xcode; "1.3.0" in-app label) was made from; compare with `main` (`489a2e7`). Merge anything wanted from `develop`, `claude/great-ramanujan-t6zp6r`, `claude/improve-try-logging-rpccr` consciously — they contain unmerged commits.
+- [ ] Owner approves this branch → merge to `main` (not done).
+- [ ] Complete `docs/MANUAL_TEST_CHECKLIST.md` on a device build (section A — upgrade over the live version — is the gate).
+- [ ] Owner approves the privacy wording in `docs/PRIVACY_REVIEW.md`; publish the new `privacy.html` at the URL registered in App Store Connect.
+
+## 1. Build (macOS with Xcode ≥ the version required by Capacitor 8 / current App Store rules)
+```bash
+git checkout main && git pull
+npm ci
+npm test
+npx cap sync ios
+npx cap open ios
+```
+- [ ] In Xcode: *Product → Clean Build Folder*, resolve Swift packages (CapApp-SPM now depends only on `capacitor-swift-pm 8.3.0`).
+- [ ] Confirm the build **no longer links GoogleMobileAds** and `Info.plist` has no `GADApplicationIdentifier`, `SKAdNetworkItems` or `NSUserTrackingUsageDescription` (they were removed on this branch).
+- [ ] Bump **MARKETING_VERSION** (e.g. 1.1.0) and **CURRENT_PROJECT_VERSION** (> 3, and greater than the live build). Update the "App Version" row in `www/index.html` Settings (currently `1.3.0`, which does not match Xcode).
+- [ ] Bundle ID `ai.rugbycoach.app`, signing team and provisioning unchanged.
+- [ ] Archive → Validate → upload to TestFlight. Install the **TestFlight build over the live App Store build** on a real phone and repeat checklist section A.
+
+## 2. App Store Connect
+- [ ] **App Privacy**: remove "Advertising Data / Device ID / Usage Data → used for third-party advertising / tracking". Remaining: Contact Info → Email (only if the user creates an account), linked to the user, *not* used for tracking. Confirm after reading `docs/PRIVACY_REVIEW.md`.
+- [ ] Remove the App Tracking Transparency declaration ("Does this app track users?" → No).
+- [ ] Update the App Store description / what's new: offline use without an account; undo; no ads.
+- [ ] Reply to the negative review about registration failure once the fix is live.
+- [ ] Review notes: no demo account is needed (guest mode); if reviewers test sign-up, email confirmation is required.
+- [ ] Release manually (not automatically) after TestFlight sign-off.
+
+## 3. Android (not published; optional)
+- [ ] `cd android && ./gradlew assembleDebug` (needs JDK 17+ and Android SDK). AdMob meta-data and dependency were removed; `capacitor.settings.gradle` regenerated.
+- [ ] Decide whether to keep `@capawesome-team/capacitor-android-foreground-service` (declared in the manifest, never called by JS).
+
+## 4. Supabase (owner)
+- [ ] Complete the "Supabase review checklist" in `docs/TECHNICAL_AUDIT.md` (RLS, `delete-user` function).
+- [ ] Consider a keep-alive/health plan so a free-tier project is not auto-paused again (this caused the original registration failure). The app no longer depends on it for core use.

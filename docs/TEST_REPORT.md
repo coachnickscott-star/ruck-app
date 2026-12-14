@@ -1,0 +1,39 @@
+# Test report
+
+Run date: 14 Dec 2026 · Node v26.14 · macOS (Darwin 27.2) · jsdom 31.3 · `npm test`
+Command: `node --test --test-force-exit test/`
+
+## Automated results — **82 / 82 passing**
+
+| Suite | Tests | Covers |
+|-------|------:|--------|
+| `test/engine.test.js` | 31 | start/pause/resume banking; idempotent start/pause (no duplicate runs); count-up & count-down; half-time; overtime; custom durations (+clamping); early and normal completion; device-clock-backwards; manual clock correction; **all scoring combinations**; deferred + corrected conversions; undo; event deletion; duplicate-tap (opId); legacy `ag` side; yellow cards (expiry, **across half-time in both directions**, pause, multiple simultaneous, no 2-card cap, duplicate rejection, custom length, expired-until-dismissed); recovery (paused / short gap / long gap × continue, last-seen, manual); history record |
+| `test/storage.test.js` | 13 | legacy migration (teams, 30 matches, settings, account) with **legacy keys byte-identical afterwards**; idempotent migration; fresh install; no 30-match cap; duplicate-save protection; corrupt JSON quarantine; quota failure surfaced; legacy in-progress match → paused v2 state (+ cards); legacy half-time; finished legacy match not resurrected; export/import (no credentials, merge, no deletion); sign-out keeps data; active-match round-trip |
+| `test/util.test.js` | 9 | HTML escaping with hostile input; id sanitising; unique ids; time format; fixture-URL validation (11 hostile URLs incl. 169.254.169.254, file:, javascript:); friendly errors; ICS parsing (folding, escapes, UTC vs floating); teamsheet parsing |
+| `test/online.test.js` | 11 | **guest mode** with the library missing; `createClient` throwing; "Load failed"/"Failed to fetch" → friendly text; paused project (5xx); hung request → timeout; bad credentials; sign-up needs email confirmation; sign-up for existing email; offline sign-out; delete-account (needs session, server failure surfaced, success); club-search filter sanitising |
+| `test/smoke.test.js` | 18 | The **real `index.html` + scripts in jsdom with a fake clock**: fresh launch offline with no supabase; full offline flow (create team → start → score try+conv, pen goal → HT → 2nd half → FT → history); double Full-time saves once; undo / delete-with-confirm; **cancelling the leave dialog leaves the clock unchanged**; no duplicate intervals; multiple yellow cards across half-time with expiry flag; double-tap scorer; **kill & relaunch recovery (seamless, last-seen, continue, manual)**; migration from the published app's data; settings defaults persisted; **XSS** in team/player names and stored ids; **no ads / no AdMob / no overlay**; no CDN/CORS-proxy/Anthropic references; supabase present-but-unreachable; backup round-trip; wake-lock request/release |
+
+CI: `.github/workflows/ci.yml` runs `npm ci`, a syntax check, the tests (Node 20 & 22) and a grep guard for secrets / ad SDKs. **It has not run on GitHub yet** — it runs on the first push.
+
+## Baseline (before this work)
+* `npm test` → `Error: no test specified` (exit 1). No tests existed.
+* No build errors were observable: the app is static HTML. Native builds could not be run (no Xcode / Android SDK on this machine).
+
+## Performance (measured with `tools/perf.js`, jsdom, 5 s of running clock with 2 yellow cards)
+
+| Metric | Before (`489a2e7`) | After |
+|--------|-------------------:|------:|
+| JS/HTML/vendor bytes parsed at startup | 1,091 KB (pdf.js, pdf worker and mammoth always loaded) | 419 KB (PDF/DOCX libs lazy-loaded) |
+| External requests needed to start | 2 (Google Fonts CSS, jsDelivr supabase) | **0** |
+| DOM mutations / second while clock runs | 38.4 | 4.8 |
+| Clock timer | 100 ms interval, always re-rendering | 250 ms interval, DOM touched only when the displayed second changes; stops when paused |
+
+The jsdom numbers are relative indicators, not iPhone timings. Real-device launch time, memory and battery have **not** been measured.
+
+## NOT verified by automation (a person must test on an iPhone)
+See `docs/MANUAL_TEST_CHECKLIST.md`. In particular: screen lock / background timing on a real device, wake-lock behaviour in WKWebView, haptics, share sheet, keyboard and safe-area layout on small iPhones, outdoor readability, native build + install over the existing App Store version (data preservation), App Store review compliance.
+
+## Known test limitations
+* jsdom is not WebKit: layout, touch hit-targets, `visibilitychange` on real suspension and `Capacitor.Plugins.*` are simulated or absent.
+* Timing tests use a fake `Date.now()`; they prove the arithmetic is suspension-proof, not that iOS delivers `visibilitychange` promptly.
+* No Playwright / real-browser run (see backlog).
