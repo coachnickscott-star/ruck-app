@@ -25,7 +25,7 @@ Legend: **P0** before next App Store release · **P1** next sprint · **P2** lat
 16. ☐ **Remove the 98 inline `onclick=`** (delegated handlers like the dynamic lists) → then enable a strict **CSP** and test it in WKWebView.
 17. ☐ Split `index.html` CSS into `styles.css` and the markup of overlays into templates; move `app.js` rendering into `ui-*.js` modules (match, setup, settings).
 18. ☐ IndexedDB: **not needed now** — localStorage holds ~5 MB; a match is a few KB (estimate, not measured on device); export + quota warnings exist. Revisit when branded-scorecard images or season analytics need blob storage (see monetisation).
-19. ☐ Lazy-load `vendor/supabase.js` (222 KB) only when the Account page or club search is first used.
+19. ☐ Lazy-load `vendor/supabase.js` (222 KB): **no longer an option** — authentication is mandatory and needed at launch for the gate/verification.
 20. ☐ Android: decide support; remove or use the unused foreground-service plugin; build in Android Studio.
 21. ☐ Dependabot/`npm audit` (Capacitor 8.x, sharp) — `npm install` reported advisories; triage.
 

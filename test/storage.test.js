@@ -35,7 +35,7 @@ test('migration is idempotent and does not overwrite later edits', () => {
 test('fresh install (no legacy data) initialises cleanly', () => {
   const st = S.createStore(new MemLS()); const rep = st.init();
   assert.equal(rep.migrated, false); assert.deepEqual(st.getTeams(), []); assert.deepEqual(st.getHistory(), []); assert.equal(st.getActiveMatch(), null);
-  assert.equal(st.getAccount(), null, 'guest by default');
+  assert.equal(st.getAccount(), null, 'no account record until someone signs in (the sign-in gate is shown)');
 });
 test('history is not truncated at 30 and is de-duplicated by id', () => {
   const st = S.createStore(new MemLS()); st.init();
@@ -99,4 +99,30 @@ test('active match round-trips through storage', () => {
   const m = E.create({ myTeam: 'A', opp: 'B' }, 0); E.start(m, 0); E.addCard(m, { side: 'for', playerNum: 4 }, 1000);
   st.setActiveMatch(m); const back = st.getActiveMatch(); assert.equal(back.cards.length, 1); assert.equal(back.id, m.id);
   st.clearActiveMatch(); assert.equal(st.getActiveMatch(), null);
+});
+
+test('account record: identity + verifiedAt only, never credentials; re-sign-in with the same email keeps `since`', () => {
+  let t = 1000; const st = S.createStore(new MemLS(), { now: () => t }); st.init();
+  assert.deepEqual(st.markVerified(), { ok: false }, 'nothing to verify without an account');
+  st.setAccount('a@b.co'); assert.equal(st.getAccount().verifiedAt, null);
+  t = 5000; st.markVerified(); assert.equal(st.getAccount().verifiedAt, 5000);
+  const since = st.getAccount().since; t = 9000; st.setAccount('a@b.co'); assert.equal(st.getAccount().since, since); assert.equal(st.getAccount().verifiedAt, 5000);
+  st.setAccount('other@b.co'); assert.equal(st.getAccount().verifiedAt, null, 'a different account never inherits trust');
+  assert.ok(!/pass|token|secret/i.test(JSON.stringify(st.getAccount())));
+});
+test('sign-out (setAccount(null)) never touches teams, history, settings or fixtures', () => {
+  const st = S.createStore(new MemLS()); st.init(); st.setTeams([{ name: 'Reds', squad: [] }]); st.addMatch({ id: 'm1', myTeam: 'A', opp: 'B', scFor: 1, scAg: 0, evs: [] }); st.setSettings({ dir: 'down', half: '35' });
+  st.setAccount('a@b.co'); st.setAccount(null);
+  assert.equal(st.getAccount(), null); assert.equal(st.getTeams().length, 1); assert.equal(st.getHistory().length, 1); assert.equal(st.getSettings().half, '35');
+});
+test('eraseAll removes only this app\'s data (current + legacy + quarantine), nothing else', () => {
+  const ls = new MemLS({ rk_teams2: J([{ id: 't', name: 'Old', squad: [] }]), rk_hist2: J([]), unrelated: 'keep' }); const st = S.createStore(ls); st.init();
+  st.setTeams([{ name: 'Reds', squad: [] }]); st.setAccount('a@b.co'); st.setLastEmail('a@b.co');
+  const r = st.eraseAll(); assert.equal(r.ok, true);
+  assert.deepEqual([...ls.m.keys()].filter(k => /^rk/.test(k)), []);
+  assert.equal(ls.getItem('unrelated'), 'keep'); assert.deepEqual(st.getTeams(), []); assert.equal(st.getAccount(), null);
+});
+test('upgrade: legacy rk_user2 email becomes the account record without a trust timestamp', () => {
+  const st = S.createStore(new MemLS({ rk_user2: J('coach@club.org'), rk_teams2: J([]) })); st.init();
+  assert.equal(st.getAccount().email, 'coach@club.org'); assert.equal(st.getAccount().verifiedAt, undefined);
 });

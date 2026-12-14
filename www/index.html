@@ -116,33 +116,32 @@ html,body{height:100%;font-family:-apple-system,'Inter',sans-serif;background:#f
 .btn-primary:active{opacity:.82}
 
 /* ────────────────────────────────────────────────────────────────────────────── */
-/* LOGIN & AUTHENTICATION */
+/* LOGIN & AUTHENTICATION (mandatory sign-in gate) */
 /* ────────────────────────────────────────────────────────────────────────────── */
+#pg-auth{background:var(--card);z-index:200;padding-top:var(--safe-top,env(safe-area-inset-top,0px))}
+#pg-privacy.open{z-index:210}
+.auth-wrap{flex:1;display:flex;flex-direction:column;justify-content:center;padding:24px 28px;max-width:420px;margin:0 auto;width:100%;box-sizing:border-box}
+.auth-brand{text-align:center;margin-bottom:24px}
+.auth-brand b{display:block;font-size:34px;font-weight:700;letter-spacing:-1.4px;color:var(--blue);line-height:1.1}
+.auth-brand span{font-size:14px;color:var(--lbl3)}
+.auth-view{display:none;flex-direction:column;gap:12px}
+.auth-view.on{display:flex}
+.auth-h{font-size:20px;font-weight:700;color:var(--lbl);text-align:center}
+.auth-p{font-size:14px;color:var(--lbl3);line-height:1.45;text-align:center}
+.auth-field label{display:block;font-size:13px;font-weight:500;color:var(--lbl3);margin-bottom:5px}
+.auth-input{width:100%;padding:13px 16px;border:1.5px solid var(--sep);border-radius:var(--r);font-family:inherit;font-size:16px;color:var(--lbl);outline:none;background:#fff;box-sizing:border-box}
+.auth-input:focus{border-color:var(--blue)}
+.auth-pw{position:relative}.auth-pw .auth-input{padding-right:64px}
+.auth-pw button{position:absolute;right:6px;top:50%;transform:translateY(-50%);background:none;border:none;color:var(--blue);font-size:14px;font-weight:600;padding:8px 10px;cursor:pointer;font-family:inherit}
+.auth-msg{font-size:13px;text-align:center;min-height:18px;line-height:1.4;color:var(--red)}
+.auth-msg.ok{color:#1e8e3e}.auth-msg.info{color:var(--lbl3)}
+.auth-cta{width:100%;padding:15px;background:var(--blue);color:#fff;font-size:17px;font-weight:600;border:none;border-radius:100px;cursor:pointer;font-family:inherit}
+.auth-cta:disabled{opacity:.55;cursor:default}
+.auth-sec{width:100%;padding:13px;background:var(--fill2);color:var(--lbl);font-size:15px;font-weight:600;border:none;border-radius:100px;cursor:pointer;font-family:inherit}
+.auth-link{background:none;border:none;color:var(--blue);font-size:14px;font-weight:500;cursor:pointer;font-family:inherit;padding:6px}
+.auth-fine{font-size:12px;color:var(--lbl3);text-align:center;line-height:1.45}
+.auth-banner{margin:10px 14px 0;padding:9px 12px;border-radius:12px;background:#fff4e0;color:#8a5a00;font-size:13px;line-height:1.4}
 
-#pg-login{background:#fff;justify-content:flex-start;padding-top:0}
-.login-top{padding:60px 28px 28px;text-align:center}
-.login-welcome{font-size:17px;font-weight:400;color:var(--lbl3);margin-bottom:6px}
-.login-brand{font-size:36px;font-weight:700;letter-spacing:-1.5px;color:var(--blue);line-height:1}
-.login-form{padding:0 28px;display:flex;flex-direction:column;gap:14px;flex:1}
-.login-input-wrap{display:flex;flex-direction:column;gap:5px}
-.login-input-wrap label{font-size:13px;font-weight:500;color:var(--lbl3)}
-.login-input{width:100%;padding:13px 16px;border:1.5px solid var(--sep);border-radius:var(--r);
-  font-family:inherit;font-size:16px;color:var(--lbl);outline:none;background:#fff}
-.login-input:focus{border-color:var(--blue)}
-.login-err{font-size:13px;color:var(--red);text-align:center;min-height:18px}
-.login-cta{width:100%;padding:15px;background:var(--blue);color:#fff;font-size:17px;font-weight:600;
-  border:none;border-radius:100px;cursor:pointer;font-family:inherit;transition:opacity .15s}
-.login-cta:active{opacity:.82}
-.login-or{text-align:center;font-size:14px;color:var(--lbl3);position:relative}
-.login-or::before,.login-or::after{content:'';position:absolute;top:50%;width:40%;height:.5px;background:var(--sep)}
-.login-or::before{left:0}.login-or::after{right:0}
-.login-secondary{width:100%;padding:13px;background:transparent;border:none;
-  font-size:16px;font-weight:600;color:var(--blue);cursor:pointer;font-family:inherit}
-.login-tab-row{display:flex;border-bottom:1.5px solid var(--sep);margin:0 28px 28px}
-.login-tab{flex:1;padding:12px;text-align:center;font-size:15px;font-weight:500;
-  color:var(--lbl3);background:none;border:none;cursor:pointer;font-family:inherit;
-  border-bottom:2px solid transparent;margin-bottom:-1.5px}
-.login-tab.active{color:var(--blue);border-bottom-color:var(--blue)}
 
 /* ────────────────────────────────────────────────────────────────────────────── */
 /* HOME SCREEN - TEAMS & MATCHES */
@@ -476,6 +475,7 @@ html,body{height:100%;font-family:-apple-system,'Inter',sans-serif;background:#f
         <div class="home-title"><span>RugbyCoach.AI</span></div>
         <button class="home-cog" onclick="openSettings()"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58c.18-.14.23-.41.12-.62l-1.92-3.32c-.12-.22-.37-.29-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54c-.04-.24-.24-.41-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.48.1.62l2.03 1.58c-.05.3-.07.62-.07.94s.02.64.07.94l-2.03 1.58c-.18.14-.23.41-.12.62l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.48-.1-.62l-2.01-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z"/></svg></button>
       </div>
+      <div class="auth-banner" id="authBanner" style="display:none" role="status"></div>
       <div class="home-body">
         <!-- Primary action card -->
         <div id="homeActionCard"></div>
@@ -541,14 +541,11 @@ html,body{height:100%;font-family:-apple-system,'Inter',sans-serif;background:#f
         </div>
       </div>
       <div>
-        <div class="sg-hdr">Account (optional)</div>
+        <div class="sg-hdr">Account</div>
         <div class="card">
-          <div id="accGuest">
-            <div class="row" onclick="openAccountPage()" style="cursor:pointer"><div style="color:var(--blue);font-weight:500">Sign in or create account</div><div class="team-item-chv">›</div></div>
-            <div style="padding:0 16px 12px;font-size:12px;color:var(--lbl3);line-height:1.4">You are using RugbyCoach.AI as a guest. Everything works without an account.</div>
-          </div>
-          <div id="accSignedIn" style="display:none">
+          <div id="accSignedIn">
             <div class="row"><div>Email</div><div id="setEmail" style="font-size:14px;color:var(--lbl3)">—</div></div>
+            <div class="row"><div>Status</div><div id="setAuthState" style="font-size:13px;color:var(--lbl3);text-align:right;max-width:60%">—</div></div>
             <div class="row" onclick="signOut()" style="cursor:pointer"><div style="color:var(--red);font-weight:500">Sign out</div></div>
             <div class="row" onclick="confirmDeleteAccount()" style="cursor:pointer"><div style="color:var(--red);font-weight:500">Delete account</div></div>
           </div>
@@ -583,39 +580,89 @@ html,body{height:100%;font-family:-apple-system,'Inter',sans-serif;background:#f
 <div class="dlg-overlay" id="dlg-delete-account">
   <div class="dlg-box">
     <div class="dlg-title">Delete Account</div>
-    <div class="dlg-sub">This permanently deletes your online account. Teams and match history stored on this device are not affected. This cannot be undone.</div>
+    <div class="dlg-sub">This permanently deletes your RugbyCoach.AI account (your email and sign-in). It needs an internet connection and cannot be undone. After deleting, you will need a new account to use the app.</div>
+    <label style="display:flex;gap:10px;align-items:flex-start;padding:4px 18px 12px;font-size:13px;color:var(--lbl2);line-height:1.4;text-align:left"><input type="checkbox" id="delEraseLocal" style="margin-top:2px"><span>Also erase my teams, match history and settings from this device. If unticked they stay on this device (export a backup first in Settings).</span></label>
     <div class="dlg-btns">
       <button class="dlg-cancel" onclick="document.getElementById('dlg-delete-account').classList.remove('show')">Cancel</button>
       <button class="dlg-ok" style="background:var(--red)" onclick="deleteAccount()">Delete</button>
     </div>
   </div>
 </div>
-  <div class="page" id="pg-login">
-    <div class="nav"><button class="nb" onclick="closePage('pg-login')">← Back</button><div class="nav-title">Account</div><div style="min-width:48px"></div></div>
-    <div style="flex:1;display:flex;flex-direction:column;justify-content:center;padding:0 28px;max-width:400px;margin:0 auto;width:100%">
-      <div style="text-align:center;margin-bottom:32px">
-        <div style="font-size:36px;font-weight:700;letter-spacing:-1.5px;color:var(--blue);margin-bottom:4px">RugbyCoach.AI</div>
-        <div style="font-size:14px;color:var(--lbl3)">Built for grassroots rugby coaches</div>
+  <div class="page open" id="pg-auth" role="dialog" aria-modal="true" aria-label="Sign in to RugbyCoach.AI">
+    <div class="auth-wrap">
+      <div class="auth-brand"><b>RugbyCoach.AI</b><span>Built for grassroots rugby coaches</span></div>
+
+      <div class="auth-view on" id="av-boot" aria-hidden="true"><div class="auth-p">Loading…</div></div>
+
+      <form class="auth-view" id="av-signin" onsubmit="authSubmit('signin');return false" novalidate>
+        <div class="auth-h">Sign in</div>
+        <div class="auth-field"><label for="siEmail">Email</label><input class="auth-input" id="siEmail" type="email" autocomplete="username" inputmode="email" autocapitalize="none" autocorrect="off" placeholder="you@example.com"></div>
+        <div class="auth-field"><label for="siPass">Password</label><div class="auth-pw"><input class="auth-input" id="siPass" type="password" autocomplete="current-password" placeholder="Your password"><button type="button" onclick="togglePw('siPass',this)" aria-label="Show password">Show</button></div></div>
+        <div class="auth-msg" id="siMsg" role="alert" aria-live="polite"></div>
+        <button class="auth-cta" id="siBtn" type="submit">Sign in</button>
+        <button class="auth-link" type="button" id="siRetry" style="display:none" onclick="authSubmit('signin')">Try again</button>
+        <button class="auth-link" type="button" onclick="authView('forgot')">Forgot password?</button>
+        <button class="auth-link" type="button" onclick="authView('signup')">New here? Create an account</button>
+      </form>
+
+      <form class="auth-view" id="av-signup" onsubmit="authSubmit('signup');return false" novalidate>
+        <div class="auth-h">Create your account</div>
+        <div class="auth-p">An account is needed to use RugbyCoach.AI. Your teams and matches still live on this device and work without internet.</div>
+        <div class="auth-field"><label for="suEmail">Email</label><input class="auth-input" id="suEmail" type="email" autocomplete="username" inputmode="email" autocapitalize="none" autocorrect="off" placeholder="you@example.com"></div>
+        <div class="auth-field"><label for="suPass">Password (8+ characters)</label><div class="auth-pw"><input class="auth-input" id="suPass" type="password" autocomplete="new-password" placeholder="Choose a password"><button type="button" onclick="togglePw('suPass',this)" aria-label="Show password">Show</button></div></div>
+        <div class="auth-field"><label for="suPass2">Confirm password</label><input class="auth-input" id="suPass2" type="password" autocomplete="new-password" placeholder="Repeat password"></div>
+        <div class="auth-msg" id="suMsg" role="alert" aria-live="polite"></div>
+        <button class="auth-cta" id="suBtn" type="submit">Create account</button>
+        <button class="auth-link" type="button" id="suRetry" style="display:none" onclick="authSubmit('signup')">Try again</button>
+        <div class="auth-fine">By creating an account you agree to our <a href="#" onclick="openPrivacyPage();return false" style="color:var(--blue)">Privacy Policy</a>.</div>
+        <button class="auth-link" type="button" onclick="authView('signin')">Already have an account? Sign in</button>
+      </form>
+
+      <div class="auth-view" id="av-confirm">
+        <div class="auth-h">Check your email</div>
+        <div class="auth-p">We sent a confirmation link to <b id="cfEmail"></b>. Open it on this phone, then come back here.</div>
+        <div class="auth-msg" id="cfMsg" role="alert" aria-live="polite"></div>
+        <button class="auth-cta" type="button" id="cfSignin" onclick="confirmedContinue()">I have confirmed — sign in</button>
+        <button class="auth-sec" type="button" id="cfResend" onclick="resendConfirm()">Resend email</button>
+        <button class="auth-link" type="button" onclick="authView('signup')">Use a different email</button>
       </div>
-      <!-- Tab row -->
-      <div style="display:flex;border-bottom:1.5px solid var(--sep);margin-bottom:24px">
-        <button id="loginTab" onclick="switchAuthTab('login')" style="flex:1;padding:10px;font-size:15px;font-weight:600;color:var(--blue);background:none;border:none;border-bottom:2px solid var(--blue);margin-bottom:-1.5px;cursor:pointer;font-family:inherit">Sign in</button>
-        <button id="signupTab" onclick="switchAuthTab('signup')" style="flex:1;padding:10px;font-size:15px;font-weight:500;color:var(--lbl3);background:none;border:none;border-bottom:2px solid transparent;margin-bottom:-1.5px;cursor:pointer;font-family:inherit">Create account</button>
-      </div>
-      <div style="display:flex;flex-direction:column;gap:12px">
-        <div>
-          <label style="display:block;font-size:13px;font-weight:500;color:var(--lbl3);margin-bottom:5px">Email</label>
-          <input id="loginEmail" type="email" placeholder="your@email.com" style="width:100%;padding:13px 16px;border:1.5px solid var(--sep);border-radius:var(--r);font-family:inherit;font-size:16px;color:var(--lbl);outline:none;background:#fff;box-sizing:border-box">
-        </div>
-        <div>
-          <label style="display:block;font-size:13px;font-weight:500;color:var(--lbl3);margin-bottom:5px">Password</label>
-          <input id="loginPassword" type="password" placeholder="••••••••" style="width:100%;padding:13px 16px;border:1.5px solid var(--sep);border-radius:var(--r);font-family:inherit;font-size:16px;color:var(--lbl);outline:none;background:#fff;box-sizing:border-box">
-        </div>
-        <div id="loginErr" style="font-size:13px;color:var(--red);min-height:18px;text-align:center"></div>
-        <button id="authSubmitBtn" onclick="doAuth()" style="width:100%;padding:15px;background:var(--blue);color:#fff;font-size:17px;font-weight:600;border:none;border-radius:100px;cursor:pointer;font-family:inherit">Sign in</button>
-        <button onclick="closePage('pg-login')" style="width:100%;padding:13px;background:var(--fill2);color:var(--lbl);font-size:15px;font-weight:600;border:none;border-radius:100px;cursor:pointer;font-family:inherit">Continue without an account</button>
-        <div style="font-size:12px;color:var(--lbl3);text-align:center;line-height:1.4">An account is optional. Matches, teams and history are stored on this device and work without internet.</div>
-        <button onclick="switchAuthTab('signup')" id="authSwitchBtn" style="background:none;border:none;color:var(--blue);font-size:14px;font-weight:500;cursor:pointer;font-family:inherit;padding:4px">No account? Create one →</button>
+
+      <form class="auth-view" id="av-forgot" onsubmit="authSubmit('forgot');return false" novalidate>
+        <div class="auth-h">Reset your password</div>
+        <div class="auth-p">Enter your account email and we will send you a link to choose a new password.</div>
+        <div class="auth-field"><label for="fgEmail">Email</label><input class="auth-input" id="fgEmail" type="email" autocomplete="username" inputmode="email" autocapitalize="none" autocorrect="off" placeholder="you@example.com"></div>
+        <div class="auth-msg" id="fgMsg" role="alert" aria-live="polite"></div>
+        <button class="auth-cta" id="fgBtn" type="submit">Send reset link</button>
+        <button class="auth-link" type="button" id="fgRetry" style="display:none" onclick="authSubmit('forgot')">Try again</button>
+        <button class="auth-link" type="button" onclick="authView('code')">I have a code from the email</button>
+        <button class="auth-link" type="button" onclick="authView('signin')">← Back to sign in</button>
+      </form>
+
+      <form class="auth-view" id="av-code" onsubmit="authSubmit('code');return false" novalidate>
+        <div class="auth-h">Enter your reset code</div>
+        <div class="auth-p">Type the code from the reset email, then choose a new password.</div>
+        <div class="auth-field"><label for="cdEmail">Email</label><input class="auth-input" id="cdEmail" type="email" autocomplete="username" inputmode="email" autocapitalize="none" autocorrect="off"></div>
+        <div class="auth-field"><label for="cdCode">Code</label><input class="auth-input" id="cdCode" type="text" inputmode="numeric" autocomplete="one-time-code" placeholder="123456"></div>
+        <div class="auth-field"><label for="cdPass">New password (8+ characters)</label><input class="auth-input" id="cdPass" type="password" autocomplete="new-password"></div>
+        <div class="auth-msg" id="cdMsg" role="alert" aria-live="polite"></div>
+        <button class="auth-cta" id="cdBtn" type="submit">Set new password</button>
+        <button class="auth-link" type="button" onclick="authView('forgot')">← Back</button>
+      </form>
+
+      <form class="auth-view" id="av-newpass" onsubmit="authSubmit('newpass');return false" novalidate>
+        <div class="auth-h">Choose a new password</div>
+        <div class="auth-field"><label for="npPass">New password (8+ characters)</label><div class="auth-pw"><input class="auth-input" id="npPass" type="password" autocomplete="new-password"><button type="button" onclick="togglePw('npPass',this)" aria-label="Show password">Show</button></div></div>
+        <div class="auth-field"><label for="npPass2">Confirm password</label><input class="auth-input" id="npPass2" type="password" autocomplete="new-password"></div>
+        <div class="auth-msg" id="npMsg" role="alert" aria-live="polite"></div>
+        <button class="auth-cta" id="npBtn" type="submit">Save password</button>
+      </form>
+
+      <div class="auth-view" id="av-verify">
+        <div class="auth-h" id="vfTitle">Checking your account…</div>
+        <div class="auth-p" id="vfText">Please wait.</div>
+        <div class="auth-msg" id="vfMsg" role="alert" aria-live="polite"></div>
+        <button class="auth-cta" type="button" id="vfRetry" onclick="retryVerify()">Try again</button>
+        <button class="auth-link" type="button" onclick="signOut()">Sign out</button>
       </div>
     </div>
   </div>
@@ -863,19 +910,25 @@ html,body{height:100%;font-family:-apple-system,'Inter',sans-serif;background:#f
     </div>
     <div class="privacy-body">
       <h2>Privacy Policy</h2>
-      <p>Last updated: April 2026</p>
+      <p>Last updated: December 2026</p>
+
+      <h3>The short version</h3>
+      <p>RugbyCoach.AI needs an account to open, but your teams, squads, scores and match history are stored only on your device and work without internet. There is no advertising, no tracking and no analytics.</p>
 
       <h3>What we collect</h3>
-      <p>When you create an account, we collect your email address and a securely hashed version of your password. We do not store your password in plain text. Match data (teams, scores, events, timelines) is stored locally on your device.</p>
+      <p>When you register we collect your email address and a password. Our authentication provider (Supabase) stores the password only as a salted hash, never in plain text. We also hold the account's sign-in records needed to keep you signed in. Match data (teams, scores, events, timelines) is stored locally on your device and is not uploaded.</p>
+
+      <h3>Staying signed in</h3>
+      <p>Your sign-in session is stored in your device's secure storage (iOS Keychain / Android Keystore) so you do not have to sign in every time. After you have signed in once, you can use the app offline for up to 30 days; the app re-confirms your account with our server whenever it is online. Your session is removed from the device when you sign out.</p>
 
       <h3>How we use it</h3>
-      <p>Your email address is used to identify your account and, in future, to notify you about product updates and new features. We will never sell your data or share it with third parties for marketing purposes.</p>
+      <p>Your email address is used to sign you in, to send confirmation and password-reset emails, and to reply if you contact us. We will never sell your data or share it with third parties for marketing purposes.</p>
 
       <h3>Where it's stored</h3>
-      <p>Account data is stored securely on Supabase servers located in the EU (West Europe, London). Match data remains on your device and is not uploaded to any server.</p>
+      <p>Account data is stored securely on Supabase servers located in the EU (West Europe, London). Match data remains on your device and is not uploaded to any server. Local match data is not encrypted by the app beyond your device's own protection.</p>
 
       <h3>Your rights</h3>
-      <p>You can request deletion of your account and associated data at any time by emailing us. Upon request, all personal data will be permanently removed within 30 days.</p>
+      <p>You can delete your account at any time in Settings → Account → Delete account (needs an internet connection). That permanently removes your email and sign-in from our systems. You can also tick "erase my teams, match history and settings from this device" at the same time. You can also ask us by email. Signing out never deletes your teams or match history.</p>
 
       <h3>Contact</h3>
       <p>For any privacy questions or deletion requests, contact us at hello@rugbycoach.ai</p>
@@ -943,7 +996,7 @@ html,body{height:100%;font-family:-apple-system,'Inter',sans-serif;background:#f
       <h3>Settings</h3>
       <p><strong>Match Defaults</strong> — Set your preferred count direction and half duration so you don't have to change them each match.</p>
       <p><strong>Fixtures</strong> — Paste your ICS calendar link from England Rugby to pull in your schedule.</p>
-      <p><strong>Account</strong> — View your login email, sign out, or permanently delete your account and all associated data.</p>
+      <p><strong>Account</strong> — View your login email and sign-in status, sign out, or permanently delete your account (optionally erasing data on this device).</p>
 
       <h3>Tips</h3>
       <p>• Name your kicker(s) in the team setup — the conversion dialog will pre-fill their name after every try, saving valuable seconds.</p>
@@ -1126,6 +1179,7 @@ html,body{height:100%;font-family:-apple-system,'Inter',sans-serif;background:#f
 <script src="js/storage.js"></script>
 <script src="js/ics.js"></script>
 <script src="js/squad.js"></script>
+<script src="js/session.js"></script>
 <script src="js/online.js"></script>
 <script src="js/app.js"></script>
 <div id="clubAcDrop"></div>

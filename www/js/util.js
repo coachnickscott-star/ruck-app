@@ -69,15 +69,15 @@
     var name = err && err.name;
     if (!msg || /load failed|failed to fetch|networkerror|network request failed|timeout|aborted|abort/.test(low) || name === 'AbortError' || name === 'TypeError') {
       return (context === 'auth'
-        ? 'Could not reach the sign-in service. Check your connection and try again. You can keep using RugbyCoach.AI without an account.'
-        : 'No internet connection or the service is unavailable. Everything else in the app still works offline.');
+        ? 'Could not reach the sign-in service. Check your connection and try again.'
+        : 'No internet connection or the service is unavailable. Match tracking still works offline.');
     }
     if (/invalid login credentials/.test(low)) return 'Incorrect email or password.';
     if (/email not confirmed/.test(low)) return 'Please confirm your email address using the link we sent you, then sign in.';
     if (/already registered|already been registered|user already/.test(low)) return 'That email already has an account. Try signing in instead.';
     if (/rate limit|too many/.test(low)) return 'Too many attempts. Please wait a few minutes and try again.';
     if (/password/.test(low) && /(short|least|weak)/.test(low)) return 'Please choose a longer password (at least 6 characters).';
-    if (/5\d\d|server|unavailable|paused|upstream/.test(low)) return 'The service is temporarily unavailable. Please try again later. You can keep using the app without an account.';
+    if (/5\d\d|server|unavailable|paused|upstream/.test(low)) return 'The service is temporarily unavailable. Please try again later.';
     return msg.length > 140 ? msg.slice(0, 137) + '…' : msg;
   }
 

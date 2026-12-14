@@ -6,13 +6,22 @@ Do these on a **physical iPhone** (ideally also an iPhone SE/mini-size screen) w
 - [ ] On the *App Store* build, create a team with a squad, finish one match, and leave one match **in progress** at ~10:00 with a yellow card running.
 - [ ] Install the new build over it (don't delete the app). Launch.
 - [ ] Team, squad and finished match are all still there. The in-progress match is restored **paused** at ~10:00 with its card remaining. (Legacy snapshots are restored paused on purpose.)
-- [ ] Settings → Account shows your old email (if you had one) and nothing forced you to sign in.
+- [ ] If you were **signed in** on the App Store build: the app opens straight to home (no re-login) and Settings → Account shows your e-mail and “Signed in · online”.
+- [ ] If you were a **guest** (never signed in): you see Sign in / Create account once; after registering your teams and matches are all there.
 
-## B. Offline / guest
-- [ ] Delete the app, reinstall, enable **Airplane mode**, launch: home screen appears (no login, no spinner).
-- [ ] Create a team, start a match, score a try + conversion, a penalty, finish; match appears in Recent.
-- [ ] Settings → Account → Create account while offline gives a plain-English message, not "Load failed".
-- [ ] Re-enable network: sign up with a real email; "check your email" message appears; confirm via the link; sign in; sign out; delete the test account.
+## B. Authentication
+- [ ] Delete the app, reinstall, **Airplane mode on**, launch: “Create your account” gate, no way past it; Create account says you are offline (plain English, Try again), never “Load failed”.
+- [ ] Network on: register with a real e-mail → “Check your email”. Resend is disabled for 30 s. Tap the link **on the phone** → app opens, signed in (needs the Redirect URL in Supabase).
+- [ ] Register the same e-mail again → “already has an account”.
+- [ ] Sign out → gate; wrong password → “Incorrect email or password.”; correct → home. Teams/history unchanged.
+- [ ] **Forgot password**: send link → open it on the phone → choose new password → signed in. Kill the app on the new-password screen, relaunch: it asks for the new password again. Old password no longer works.
+- [ ] Force-quit, **Airplane mode on**, relaunch: straight to home, orange “Offline mode” banner, Settings shows “Offline access · last confirmed …”; create a team and run a match.
+- [ ] Reboot the phone, Airplane mode on, launch: still signed in (Keychain survives reboot).
+- [ ] Network on: banner disappears within a few seconds / on next foreground; Settings says “Signed in · online”.
+- [ ] In the Supabase dashboard revoke the test user's sessions (or change the password on another device), relaunch online: “Your session has expired” sign-in screen with the e-mail filled in; data still there.
+- [ ] (Optional, slow) Set the phone date +31 days, Airplane mode: “Confirm your account” screen; network on → Try again → home. Reset the date.
+- [ ] Start a match, expire the session from the dashboard, background/foreground the app: the match is not interrupted; the gate appears only after leaving the match.
+- [ ] Settings → Delete account **offline** → “Connect to the internet…”. Online → deleted, back at Create account; with the erase box ticked teams/history are gone, unticked they remain. Signing in with the deleted e-mail fails.
 
 ## C. Clock (the important one)
 - [ ] Start a match, **lock the phone for 3 min**, unlock: clock shows ≈ +3:00, no jump back to 0, only one clock running.

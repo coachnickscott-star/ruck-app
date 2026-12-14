@@ -3,7 +3,7 @@
 ## Principles
 * **Everything that works today stays free**: match timing, scoring, cards, timeline, teams/squads, unlimited local history, sharing, basic export/backup.
 * Premium = *new* capability layered on top. No existing user loses anything → no grandfathering logic is needed, which is the safest possible compatibility story.
-* One non-consumable IAP, **no subscription, no account required**, works fully offline.
+* One non-consumable IAP, **no subscription**; an app account is required to open the app (product decision) but features work offline after sign-in.
 * £0 recurring cost: StoreKit needs no server. (Apple's commission is a cost of sale, not a recurring expense; confirm Small Business Program eligibility — 15 % rate — in App Store Connect.)
 
 ## What exists today vs what must be built
@@ -34,7 +34,7 @@
 * **Purchase restoration**: visible "Restore purchases" in Settings (App Store requirement) → `AppStore.sync()` / re-read `Transaction.currentEntitlements`.
 * **Offline entitlement**: StoreKit 2 verifies signed transactions on-device. Cache `{entitled:true, verifiedAt}` in `localStorage` for instant start; re-verify on launch when possible; **never downgrade a previously verified entitlement because the network is down**. Refunds/revocations are picked up by `Transaction.updates` when online.
 * **Family Sharing**: decide on/off (default off for simplicity).
-* **Guest mode compatible**: entitlement belongs to the Apple ID, not to an app account.
+* **Independent of the app account**: entitlement belongs to the Apple ID (StoreKit), so it survives sign-out / account deletion and needs no server.
 * **UI**: premium features visible but locked with a single calm upsell sheet; **no interruptions during a live match** (no prompts when the clock is running).
 * **Testing**: StoreKit configuration file for Xcode; TestFlight sandbox purchase; refund/restore; airplane-mode launch after purchase.
 * **Compliance**: price/terms in the paywall, privacy text updated if any new data flows, App Store review notes with a sandbox path.

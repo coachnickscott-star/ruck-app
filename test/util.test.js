@@ -23,9 +23,9 @@ test('fixture URL validation: https only, no creds, no private hosts, webcal rew
     assert.equal(U.validateFixtureUrl(bad).ok, false, bad);
 });
 test('isSafeExternalUrl', () => { assert.equal(U.isSafeExternalUrl('https://wa.me/?text=x'), true); assert.equal(U.isSafeExternalUrl('javascript:1'), false); });
-test('friendlyError never exposes raw "Load failed" and suggests guest use for auth', () => {
+test('friendlyError never exposes raw "Load failed" and never suggests guest use', () => {
   for (const m of ['Load failed', 'Failed to fetch', 'NetworkError when attempting', 'The request timed out']) {
-    const t = U.friendlyError(new TypeError(m), 'auth'); assert.ok(!/load failed/i.test(t)); assert.match(t, /without an account/);
+    const t = U.friendlyError(new TypeError(m), 'auth'); assert.ok(!/load failed/i.test(t)); assert.ok(!/guest|without an account/i.test(t)); assert.match(t, /could not reach|no internet/i);
   }
   assert.equal(U.friendlyError({ message: 'Invalid login credentials' }), 'Incorrect email or password.');
   assert.match(U.friendlyError({ message: 'Email not confirmed' }), /confirm your email/);

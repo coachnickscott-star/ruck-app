@@ -1,12 +1,34 @@
 # Privacy review — DRAFT for owner approval
 
-Nothing in `privacy.html` or the in-app Privacy page has been changed. This compares the published wording with what the app **actually does** after this branch, and proposes replacement text.
+**Updated for mandatory authentication (Dec 2026).** `privacy.html` and the in-app Privacy page have now been rewritten on this branch to match the revised model (account required, secure session storage, 30-day offline use, deletion, no ads/analytics, stale “Ruck”/AdMob text removed). **They are drafts: they need the owner's approval before any release, and the open items below must be decided.** The older table is kept for traceability.
+
+## Revised authentication model vs policy (what changed)
+| Topic | Policy now says | Reality |
+|---|---|---|
+| Account | Required to use the app; e-mail + password; password only as salted hash at Supabase | Supabase Auth (project `nzjdyqugpapamxrfjara`). |
+| Data on device | Teams/matches stay on the device; **not encrypted by the app**; sign-out does not delete them | `localStorage`; protected by iOS data protection only. |
+| Session | Stored in Keychain / Keystore; offline use up to 30 days; re-confirmed online | `@aparajita/capacitor-secure-storage`, AfterFirstUnlock-ThisDeviceOnly (not backed up / synced). |
+| Deletion | In-app (online) or by e-mail; optional erase of device data | Edge Function `delete-user` (source not in repo — **verify**). |
+| E-mail uses | Sign in, confirmation, password reset, replies; no marketing | **Removed** the previous “future product updates” promise — nothing in the app sends marketing; re-add only if the owner intends to. |
+| Tracking / ads / analytics | None | Confirmed: none in the bundle (CI guard). |
+| Children | Under-13 sentence retained | – |
+
+### Open items for the owner
+1. **Lawful basis / controller identity** (UK GDPR): legal name/address of the controller is not in the policy; add if required. Contact differs between `privacy.html` (gmail) and the app (`hello@rugbycoach.ai`) — pick one.
+2. **Supabase region**: the in-app text says “West Europe, London”; confirm in the dashboard (a London project is `eu-west-2`).
+3. **Retention** of auth records after deletion / inactive accounts is not stated.
+4. App Store **App Privacy** answers: Contact Info → Email, *linked to user*, *not used for tracking*, purpose *App Functionality*; no other data types. (Match data never leaves the device.)
+5. Shared-device behaviour: local data is device-wide, not per account (see `AUTH_ARCHITECTURE.md`). Say so in the policy if that is acceptable, or decide on per-account local data.
+
+---
+## Earlier comparison (baseline → this branch, before the mandatory-auth decision)
+
 
 ## Behaviour vs current policy (privacy.html, "Last updated 5 April 2026")
 
 | Policy statement | Reality (baseline) | Reality (this branch) |
 |---|---|---|
-| "When you first open Ruck, we ask for your email address. This is stored locally … used solely to contact you about product updates." | Email + **password** were collected via Supabase Auth (server-side account at `nzjdyqugpapamxrfjara.supabase.co`), mandatory at first launch. The policy describes a different system. | Account is **optional**. If created, email + hashed password are held by Supabase Auth. Local copy of the email is kept for display. |
+| "When you first open Ruck, we ask for your email address. This is stored locally … used solely to contact you about product updates." | Email + **password** were collected via Supabase Auth (server-side account at `nzjdyqugpapamxrfjara.supabase.co`), mandatory at first launch. The policy describes a different system. | Account is **required** (revised). If created, email + hashed password are held by Supabase Auth. Local copy of the email is kept for display. |
 | "This data never leaves your device" (match data) | True for teams/matches/squads. **But**: club-name search sends typed text to a second Supabase project; fixture import sent the user's calendar URL to public CORS proxies; teamsheet text was sent to Anthropic's API (could not authenticate, but the request was attempted). | Club search: typed text (≥ 2 chars) is sent to Supabase *only while typing a team name online*. Fixture import: direct request to the calendar host the user pasted (no proxies). Teamsheet: parsed **locally**, nothing sent. |
 | "Ruck may display advertisements via Google AdMob … device identifiers" | True in baseline (banner + interstitial + ATT prompt). | **No advertising, no ATT, no identifiers.** |
 | "We do not collect any analytics" | True (none found). | True. |
@@ -20,11 +42,11 @@ Nothing in `privacy.html` or the in-app Privacy page has been changed. This comp
 
 > **RugbyCoach.AI — Privacy Policy** · Last updated: [date]
 >
-> **The short version.** RugbyCoach.AI works without an account and without internet. Your teams, squads, scores and match history are stored only on your device. We do not run advertising, we do not track you, and we do not use analytics.
+> **The short version.** RugbyCoach.AI needs an account to open, but works without internet once you have signed in. Your teams, squads, scores and match history are stored only on your device. We do not run advertising, we do not track you, and we do not use analytics.
 >
 > **Data stored on your device.** Team names, player names, squads, match events and settings are saved in the app's local storage on your device. We cannot see or recover this data. It stays on your device until you delete it, delete the app, or export a backup file yourself (Settings → Export backup). If you sign out or delete your online account, this local data is not removed.
 >
-> **Optional account.** If you choose to create an account, we collect your email address and a password (stored by our authentication provider, Supabase, only as a salted hash). We use your email to let you sign in, to send the confirmation email, and, if you ask us to, to reply to you. Supabase processes this data for us on servers in [region — owner to confirm]. You can delete your account at any time in Settings → Account → Delete account, or by emailing [contact]. Deleting the account removes the email and credentials we hold; it does not affect data stored on your device.
+> **Account.** To use the app you create an account; we collect your email address and a password (stored by our authentication provider, Supabase, only as a salted hash). We use your email to let you sign in, to send the confirmation email, and, if you ask us to, to reply to you. Supabase processes this data for us on servers in [region — owner to confirm]. You can delete your account at any time in Settings → Account → Delete account, or by emailing [contact]. Deleting the account removes the email and credentials we hold; it does not affect data stored on your device.
 >
 > **Club search.** When you type a team name and your device is online, the text you type (at least two characters) is sent to our club-name database (Supabase) to suggest club names. It is not linked to your account or stored.
 >

@@ -3,7 +3,7 @@
 Offline-first rugby match tracker for grassroots coaches: match clock, scoring, yellow-card timers, timeline, squads and history.
 iOS app (`ai.rugbycoach.app`) built with **Capacitor 8 + plain HTML/CSS/JavaScript** — no framework, no bundler.
 
-* Works with **no internet and no account** (guest mode is the default). Accounts (Supabase) and club-name search are optional extras.
+* **An account is required** (register or sign in on first install; no guest mode). After signing in once, everything works **offline** for up to 30 days at a time — launching never needs the network. Teams, squads and match history stay on the device. Club-name search is an optional online extra. See `docs/AUTH_ARCHITECTURE.md`.
 * All teams, squads and match history live on the device (`localStorage`), with versioned schemas and in-app export/import.
 * No advertising, no tracking, no AI/API keys in the client.
 
@@ -26,7 +26,8 @@ www/                    Web app (this is what Capacitor ships)
   js/engine.js          Match engine: clock, scoring, cards, undo, recovery   (pure, tested)
   js/storage.js         Versioned storage, migrations, export/import           (pure, tested)
   js/ics.js, squad.js   Fixture (.ics) and teamsheet parsing                   (pure, tested)
-  js/online.js          OPTIONAL Supabase accounts + club search (all failures contained)
+  js/session.js         Secure session storage (Keychain/Keystore) + offline access policy
+  js/online.js          Supabase auth (PKCE, reset, resend, deep links) + optional club search (all failures contained)
   js/app.js             UI glue: DOM rendering, dialogs, lifecycle
   vendor/               Third-party libs, bundled locally: supabase-js 2.120.0 (loaded at start),
                         pdf.js + mammoth (lazy-loaded only when a teamsheet is imported)

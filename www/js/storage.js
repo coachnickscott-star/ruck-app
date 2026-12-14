@@ -7,6 +7,7 @@
  *  - Quota / write failures are reported to the caller, never swallowed.
  *  - No silent truncation of match history.
  *  - Account identity (rk3_account) is separate from device data; signing out never touches match data.
+ *    Only an explicit eraseAll() (user ticks "erase data on this device" when deleting their account) removes it.
  */
 (function (root, factory) {
   var req = (typeof require === 'function' && typeof module === 'object');
@@ -19,7 +20,7 @@
   var SCHEMA = 3;
   var K = {
     meta: 'rk3_meta', teams: 'rk3_teams', hist: 'rk3_hist', settings: 'rk3_settings',
-    match: 'rk3_match', fixtures: 'rk3_fixtures', fixturesUrl: 'rk3_fixtures_url', account: 'rk3_account'
+    match: 'rk3_match', fixtures: 'rk3_fixtures', fixturesUrl: 'rk3_fixtures_url', account: 'rk3_account', lastEmail: 'rk3_last_email'
   };
   var LEGACY = {
     user: 'rk_user2', userOld: 'rk_user', settings: 'rk_settings2', teams: 'rk_teams2', hist: 'rk_hist2',
@@ -190,9 +191,29 @@
     function getFixtures() { return asArray(readJSON(K.fixtures, [])); }
     function setFixtures(f, url) { var r = writeJSON(K.fixtures, f); if (url) rawSet(K.fixturesUrl, url); return r; }
     function getFixturesUrl() { return rawGet(K.fixturesUrl) || ''; }
-    // account identity only (the auth session itself belongs to supabase-js)
+    // account record: identity + the last time the SERVER confirmed the account (drives the offline policy).
+    // Never contains passwords or tokens — those live in secure storage (session.js).
     function getAccount() { var a = readJSON(K.account, null); return a && a.email ? a : null; }
-    function setAccount(email) { if (!email) { try { ls.removeItem(K.account); } catch (e) { /* ignore */ } return { ok: true }; } return writeJSON(K.account, { email: String(email), since: new Date(now()).toISOString() }); }
+    function setAccount(email, extra) {
+      if (!email) { try { ls.removeItem(K.account); } catch (e) { /* ignore */ } return { ok: true }; }
+      var prev = getAccount();
+      var rec = { email: String(email), since: prev && prev.email === String(email) && prev.since ? prev.since : new Date(now()).toISOString(), verifiedAt: prev && prev.email === String(email) ? (prev.verifiedAt || null) : null };
+      if (extra && extra.verifiedAt !== undefined) rec.verifiedAt = extra.verifiedAt;
+      return writeJSON(K.account, rec);
+    }
+    function markVerified(at) { var a = getAccount(); return a ? setAccount(a.email, { verifiedAt: at == null ? now() : at }) : { ok: false }; }
+    /** Remembered after sign-out only to pre-fill the sign-in form. */
+    function getLastEmail() { return rawGet(K.lastEmail) || ''; }
+    function setLastEmail(e) { if (e) rawSet(K.lastEmail, String(e)); }
+    /** Deletes everything this app stored on the device (used only when the user explicitly asks for it). */
+    function eraseAll() {
+      var removed = 0, keys = [];
+      var known = Object.keys(K).map(function (n) { return K[n]; }).concat(Object.keys(LEGACY).map(function (n) { return LEGACY[n]; }));
+      try { if (typeof ls.length === 'number' && typeof ls.key === 'function') for (var i = 0; i < ls.length; i++) keys.push(ls.key(i)); } catch (e) { /* fall back to known keys */ }
+      known.forEach(function (k) { if (keys.indexOf(k) < 0) keys.push(k); });
+      keys.forEach(function (k) { if (/^(rk_|rk3_)/.test(k)) { try { ls.removeItem(k); removed++; } catch (e) { /* ignore */ } } });
+      return { ok: true, removed: removed };
+    }
 
     /** Everything the coach owns, in one portable object. Contains no credentials or session tokens. */
     function exportAll() {
@@ -221,7 +242,7 @@
       getHistory: getHistory, addMatch: addMatch, deleteMatch: deleteMatch,
       getActiveMatch: getActiveMatch, setActiveMatch: setActiveMatch, clearActiveMatch: clearActiveMatch,
       getFixtures: getFixtures, setFixtures: setFixtures, getFixturesUrl: getFixturesUrl,
-      getAccount: getAccount, setAccount: setAccount, exportAll: exportAll, importAll: importAll
+      getAccount: getAccount, setAccount: setAccount, markVerified: markVerified, getLastEmail: getLastEmail, setLastEmail: setLastEmail, eraseAll: eraseAll, exportAll: exportAll, importAll: importAll
     };
   }
 

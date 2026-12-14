@@ -20,7 +20,7 @@ const store = RC.storage.createStore(_st.ls);
 // STATE
 // ════════════════════════════════════════════════════════
 const S = {
-  user: null,                         // email when signed in, null = guest (the default)
+  user: null,                         // email of the signed-in account; null = signed out (the sign-in gate is shown)
   settings: { dir: 'up', half: '40' },
   teams: [],
   pendType: null, pendSide: null, pendScorer: null, opId: null,
@@ -35,7 +35,6 @@ function load() {
   const rep = store.init();
   S.teams = store.getTeams();
   S.settings = store.getSettings();
-  const acc = store.getAccount(); S.user = acc ? acc.email : null;
   if (!_st.persistent) setTimeout(() => toast('Storage is unavailable: matches will not be saved if you close the app.', 6000), 500);
   if (store.status.warnings.length) setTimeout(() => toast('Some saved data could not be read and was set aside safely.', 6000), 800);
   return rep;
@@ -72,7 +71,7 @@ function askConfirm(title, sub, okLabel, onOk, danger, onCancel) {
   $('dlg-confirm').classList.add('show');
 }
 function openPage(p) { $(p).classList.add('open'); }
-function closePage(p) { $(p).classList.remove('open'); }
+function closePage(p) { $(p).classList.remove('open'); if (p === 'pg-match') setTimeout(flushPendingGate, 0); }
 function openOvl(id) { const el = $(id); el.classList.add('show'); el.onclick = e => { if (e.target === el) closeOvl(id); }; }
 function closeOvl(id) { $(id).classList.remove('show'); }
 function fmtMs(ms) { return U.fmtMs(ms); }
@@ -92,66 +91,293 @@ const ACTIONS = {
 document.addEventListener('click', e => { const el = e.target.closest && e.target.closest('[data-act]'); if (!el) return; const f = ACTIONS[el.dataset.act]; if (f) f(el.dataset, e); });
 
 // ════════════════════════════════════════════════════════
-// OPTIONAL ONLINE SERVICES (accounts, club search) — never block startup
+// AUTHENTICATION — mandatory sign-in gate. Launching never needs the network: the gate decision comes from the
+// locally stored session + the offline policy (session.js). The server is consulted in the background.
 // ════════════════════════════════════════════════════════
-let online = null;
-function initOnline() {
-  try { online = RC.online.create(typeof supabase !== 'undefined' ? supabase : undefined); } catch (e) { online = RC.online.create(undefined); }
-  if (!online.available()) return;
-  // Restore an existing session in the background. Failure is silent: the app stays in whatever mode it was.
-  online.getSession().then(r => {
-    if (r.ok && r.email) { S.user = r.email; store.setAccount(r.email); }
-    else if (r.ok && !r.session && S.user) { /* session expired: keep showing the saved identity until the user signs in again */ }
-    renderAccount();
+let online = null, sessionAdapter = null;
+const A = { level: 'none', view: 'boot', busy: false, pendingEmail: '', lastVerifyErr: null, lastVerifyAt: 0, gatePending: null, signingOut: false, verifying: false, resendTimer: null, deepLinksSeen: {} };
+const AUTH_URL = RC.online.CONFIG.authUrl;
+const RECOVERY_FLAG = 'rk3_recovery_pending';
+const EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
+const MIN_NEW_PW = 8;
+
+function isNative() { try { return !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform()); } catch (e) { return false; } }
+/* The page does not bundle Capacitor's JS runtime, so `Capacitor.registerPlugin` is NOT available on device (verified on the
+ * iOS 27 simulator); the native bridge exposes plugins as Capacitor.Plugins.<Name>. registerPlugin is used when present. */
+function nativePlugin(name) {
+  try { const C = window.Capacitor; if (C && C.Plugins && C.Plugins[name]) return C.Plugins[name]; if (C && typeof C.registerPlugin === 'function') return C.registerPlugin(name); } catch (e) { /* ignore */ }
+  return null;
+}
+function isOffline() { return typeof navigator !== 'undefined' && navigator.onLine === false; }
+function matchLive() { return !!M && $('pg-match') && $('pg-match').classList.contains('open'); }
+function policyNow(cached) { const acc = store.getAccount(); return RC.session.evaluate({ cached, verifiedAt: acc && acc.verifiedAt, now: Date.now() }); }
+function setFlag(k, on) { try { if (on) _st.ls.setItem(k, '1'); else _st.ls.removeItem(k); } catch (e) { /* ignore */ } }
+function getFlag(k) { try { return _st.ls.getItem(k) === '1'; } catch (e) { return false; } }
+
+async function initAuth() {
+  const native = isNative();
+  sessionAdapter = RC.session.createAdapter({
+    native, plugin: native ? nativePlugin('SecureStorage') : null, ls: _st.ls,
+    onWarn: () => setTimeout(() => toast('Could not save your sign-in securely on this device. You may need to sign in again next time.', 7000), 500)
   });
+  try { online = RC.online.create(typeof supabase !== 'undefined' ? supabase : undefined, { storage: sessionAdapter }); } catch (e) { online = RC.online.create(undefined); }
+  let mig = {}; try { mig = await RC.session.migrateLegacySession(_st.ls, sessionAdapter, AUTH_URL); } catch (e) { /* retried next launch */ }
+  const cached = await RC.session.readCached(sessionAdapter, AUTH_URL);
+  let acc = store.getAccount();
+  if (cached && cached.email && (!acc || acc.email !== cached.email)) { store.setAccount(cached.email); acc = store.getAccount(); }
+  // Upgrade from a build that stored the session in plain localStorage: grant the normal offline window from now.
+  if (cached && mig.migrated && !(acc && acc.verifiedAt)) { store.markVerified(Date.now()); }
+  online.onAuthChange(onAuthEvent);
+  window.addEventListener('online', () => { if (S.user) verifyNow(); });
+  initDeepLinks();
+  applyGateFromPolicy(cached, { first: true });
 }
 
-let _authMode = 'login';
-function switchAuthTab(mode) {
-  _authMode = mode; const isLogin = mode === 'login';
-  const tab = (id, on) => { const b = $(id); b.style.color = on ? 'var(--blue)' : 'var(--lbl3)'; b.style.fontWeight = on ? '600' : '500'; b.style.borderBottomColor = on ? 'var(--blue)' : 'transparent'; };
-  tab('loginTab', isLogin); tab('signupTab', !isLogin);
-  $('authSubmitBtn').textContent = isLogin ? 'Sign in' : 'Create account';
-  $('authSwitchBtn').textContent = isLogin ? 'No account? Create one →' : 'Already have an account? Sign in';
-  $('authSwitchBtn').onclick = () => switchAuthTab(isLogin ? 'signup' : 'login');
-  $('loginErr').textContent = '';
+/** Decide what the user sees from local information only. */
+function applyGateFromPolicy(cached, o) {
+  const verdict = policyNow(cached);
+  if (cached && cached.email) S.user = cached.email;
+  if (cached && getFlag(RECOVERY_FLAG)) { A.pendingEmail = cached.email || ''; showAuth('newpass'); return; }
+  if (verdict.state === 'trusted') { A.level = 'local'; hideAuth(); renderAccount(); verifyNow(); return; }
+  if (verdict.state === 'verify-required') {
+    S.user = cached.email; renderAccount();
+    showAuth('verify', { reason: verdict.reason });
+    verifyNow(); return;
+  }
+  S.user = null; A.level = 'none'; renderAccount();
+  const known = store.getLastEmail() || store.getAccount() || store.getHistory().length || store.getTeams().length;
+  showAuth(known ? 'signin' : 'signup', { email: store.getLastEmail() });
 }
-function openAccountPage() { $('loginErr').textContent = ''; $('loginErr').style.color = 'var(--red)'; openPage('pg-login'); }
-async function doAuth() {
-  const email = $('loginEmail').value.trim(), password = $('loginPassword').value, errEl = $('loginErr'), btn = $('authSubmitBtn');
-  errEl.style.color = 'var(--red)';
-  if (!email || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { errEl.textContent = 'Please enter a valid email address.'; return; }
-  if (!password || password.length < 6) { errEl.textContent = 'Password must be at least 6 characters.'; return; }
-  if (!online || !online.available()) { errEl.textContent = 'Accounts are unavailable right now. You can keep using RugbyCoach.AI without one.'; return; }
-  const label = btn.textContent; btn.textContent = 'Please wait…'; btn.disabled = true; errEl.textContent = '';
-  try {
-    const r = _authMode === 'signup' ? await online.signUp(email, password) : await online.signIn(email, password);
-    if (!r.ok) { errEl.textContent = r.error; return; }
-    if (r.needsConfirmation) { errEl.style.color = 'var(--green)'; errEl.textContent = 'Almost there — we have emailed you a confirmation link. Tap it, then come back and sign in.'; return; }
-    S.user = r.email; store.setAccount(r.email); $('loginPassword').value = ''; renderAccount(); closePage('pg-login'); toast('Signed in');
-  } finally { btn.textContent = _authMode === 'login' ? 'Sign in' : 'Create account'; btn.disabled = false; }
+
+async function verifyNow() {
+  if (!online || !online.available() || A.verifying) return;
+  A.verifying = true; setVerifyUi(true);
+  const r = await online.verify();
+  A.verifying = false; setVerifyUi(false);
+  if (r.ok && r.signedOut) { await endSession(r.error || RC.online.MESSAGES['session-invalid']); return; }
+  if (r.ok) {
+    S.user = r.email; store.setAccount(r.email); store.markVerified(Date.now()); store.setLastEmail(r.email);
+    A.level = 'remote'; A.lastVerifyErr = null; A.lastVerifyAt = Date.now();
+    if (A.view === 'verify') hideAuth();
+    renderAccount(); return;
+  }
+  // Could not reach the server (offline / paused project / timeout): never sign the user out for that.
+  A.lastVerifyErr = r;
+  const cached = await RC.session.readCached(sessionAdapter, AUTH_URL), v = policyNow(cached);
+  if (v.state === 'trusted') { A.level = 'local'; renderAccount(); return; }
+  S.user = cached ? cached.email : S.user; renderAccount();
+  showAuth('verify', { reason: v.reason, error: r.error });
 }
-function doLogin() { doAuth(); }
+function retryVerify() { A.lastVerifyErr = null; setVerifyUi(true); verifyNow(); }
+function setVerifyUi(busy) {
+  if (A.view !== 'verify') return;
+  const b = $('vfRetry'); if (b) { b.disabled = busy; b.textContent = busy ? 'Checking…' : 'Try again'; }
+}
+function onAuthEvent(event, session) {
+  if (event === 'SIGNED_OUT' && !A.signingOut && S.user) { endSession(RC.online.MESSAGES['session-invalid']); }
+  else if (event === 'TOKEN_REFRESHED' && session && session.user) { store.markVerified(Date.now()); A.level = 'remote'; A.lastVerifyErr = null; renderAccount(); }
+  else if (event === 'PASSWORD_RECOVERY') { setFlag(RECOVERY_FLAG, true); }
+}
+/** The server rejected the session (revoked, password changed elsewhere, account deleted) or it lapsed. */
+async function endSession(msg) {
+  const email = S.user || (store.getAccount() || {}).email; if (email) store.setLastEmail(email);
+  try { if (online) await online.clearLocal(); } catch (e) { /* ignore */ }
+  store.setAccount(null); S.user = null; A.level = 'none'; setFlag(RECOVERY_FLAG, false); renderAccount();
+  showAuth('signin', { email, msg: msg || RC.online.MESSAGES['session-invalid'], info: true });
+}
+
+// ── gate presentation ──
+function showAuth(view, o) {
+  o = o || {};
+  if (matchLive() && view !== 'boot') { A.gatePending = { view, o }; renderBanner(); return; }  // never interrupt a live match
+  A.gatePending = null; $('pg-auth').classList.add('open'); authView(view, o);
+}
+function hideAuth() { A.gatePending = null; $('pg-auth').classList.remove('open'); A.view = 'none'; renderBanner(); }
+function flushPendingGate() {
+  if (!A.gatePending || matchLive()) return;
+  const g = A.gatePending; A.gatePending = null; showAuth(g.view, g.o);
+}
+function authView(name, o) {
+  o = o || {}; A.view = name;
+  document.querySelectorAll('#pg-auth .auth-view').forEach(v => v.classList.remove('on'));
+  const el = $('av-' + name); if (el) el.classList.add('on');
+  document.querySelectorAll('#pg-auth .auth-msg').forEach(m => { m.textContent = ''; m.className = 'auth-msg'; });
+  ['siRetry', 'suRetry', 'fgRetry'].forEach(id => show(id, false));
+  const email = o.email || A.pendingEmail || store.getLastEmail() || '';
+  if (name === 'signin') { if (email && !$('siEmail').value) $('siEmail').value = email; if (o.msg) setMsg('siMsg', o.msg, o.info ? 'info' : ''); }
+  if (name === 'signup' && email && !$('suEmail').value) $('suEmail').value = email;
+  if (name === 'forgot') { $('fgEmail').value = $('siEmail').value || email; }
+  if (name === 'code') { $('cdEmail').value = $('fgEmail').value || $('siEmail').value || email; }
+  if (name === 'confirm') { gset('cfEmail', 'textContent', A.pendingEmail); startResendCooldown(30); }
+  if (name === 'verify') {
+    const reasons = { 'grace-expired': 'It has been more than 30 days since your account was last confirmed online.', 'never-verified': 'We need to confirm your account once with our server.', 'clock-moved-back': 'Your device clock changed, so we need to confirm your account online.' };
+    gset('vfTitle', 'textContent', 'Confirm your account');
+    gset('vfText', 'textContent', (reasons[o.reason] || 'We need to confirm your account.') + ' Connect to the internet and tap Try again. Your teams and match history are safe on this device.');
+    setMsg('vfMsg', o.error || (isOffline() ? RC.online.MESSAGES.offline : ''), '');
+  }
+}
+function setMsg(id, text, cls) { const m = $(id); if (m) { m.textContent = text || ''; m.className = 'auth-msg' + (cls ? ' ' + cls : ''); } }
+function togglePw(id, btn) { const i = $(id); const showIt = i.type === 'password'; i.type = showIt ? 'text' : 'password'; btn.textContent = showIt ? 'Hide' : 'Show'; btn.setAttribute('aria-label', showIt ? 'Hide password' : 'Show password'); }
+function setBusy(btnId, busy, label) { const b = $(btnId); if (!b) return; if (busy) { b.dataset.label = b.textContent; b.textContent = label || 'Please wait…'; b.disabled = true; } else { b.textContent = b.dataset.label || b.textContent; b.disabled = false; } A.busy = busy; }
+function startResendCooldown(sec) {
+  clearInterval(A.resendTimer); const b = $('cfResend'); if (!b) return; let left = sec;
+  const tick = () => { if (left > 0) { b.disabled = true; b.textContent = 'Resend email (' + left + 's)'; left--; } else { clearInterval(A.resendTimer); b.disabled = false; b.textContent = 'Resend email'; } };
+  tick(); A.resendTimer = setInterval(tick, 1000);
+}
+
+function needOnlineLib(msgId) { if (!online || !online.available()) { setMsg(msgId, RC.online.MESSAGES.unconfigured, ''); return true; } return false; }
+async function authSubmit(kind) {
+  if (A.busy) return;
+  if (kind === 'signin') {
+    const email = $('siEmail').value.trim(), pw = $('siPass').value; show('siRetry', false);
+    if (!EMAIL_RE.test(email)) return setMsg('siMsg', 'Please enter a valid email address.');
+    if (!pw) return setMsg('siMsg', 'Please enter your password.');
+    if (needOnlineLib('siMsg')) return;
+    setMsg('siMsg', ''); setBusy('siBtn', true, 'Signing in…');
+    try {
+      const r = await online.signIn(email, pw);
+      if (!r.ok) { setMsg('siMsg', r.error); show('siRetry', !!r.retryable); if (r.kind === 'unconfirmed') { A.pendingEmail = email; setMsg('siMsg', r.error + ' Tap "Forgot password?" if you need a new link.'); } return; }
+      completeSignIn(r.email); $('siPass').value = '';
+    } finally { setBusy('siBtn', false); }
+  } else if (kind === 'signup') {
+    const email = $('suEmail').value.trim(), pw = $('suPass').value, pw2 = $('suPass2').value; show('suRetry', false);
+    if (!EMAIL_RE.test(email)) return setMsg('suMsg', 'Please enter a valid email address.');
+    if (pw.length < MIN_NEW_PW) return setMsg('suMsg', 'Password must be at least ' + MIN_NEW_PW + ' characters.');
+    if (pw !== pw2) return setMsg('suMsg', 'The two passwords do not match.');
+    if (needOnlineLib('suMsg')) return;
+    setMsg('suMsg', ''); setBusy('suBtn', true, 'Creating account…');
+    try {
+      const r = await online.signUp(email, pw);
+      if (!r.ok) { setMsg('suMsg', r.error); show('suRetry', !!r.retryable); return; }
+      $('suPass').value = ''; $('suPass2').value = '';
+      if (r.needsConfirmation) { A.pendingEmail = r.email; authView('confirm'); return; }
+      completeSignIn(r.email);
+    } finally { setBusy('suBtn', false); }
+  } else if (kind === 'forgot') {
+    const email = $('fgEmail').value.trim(); show('fgRetry', false);
+    if (!EMAIL_RE.test(email)) return setMsg('fgMsg', 'Please enter a valid email address.');
+    if (needOnlineLib('fgMsg')) return;
+    setMsg('fgMsg', ''); setBusy('fgBtn', true, 'Sending…');
+    try {
+      const r = await online.requestPasswordReset(email);
+      if (!r.ok) { setMsg('fgMsg', r.error); show('fgRetry', !!r.retryable); return; }
+      A.pendingEmail = email;
+      setMsg('fgMsg', 'If an account exists for ' + email + ', a reset link is on its way. Open it on this phone. Nothing arrived? Check spam, or try again in a minute.', 'ok');
+    } finally { setBusy('fgBtn', false); }
+  } else if (kind === 'code') {
+    const email = $('cdEmail').value.trim(), code = $('cdCode').value.trim(), pw = $('cdPass').value;
+    if (!EMAIL_RE.test(email)) return setMsg('cdMsg', 'Please enter a valid email address.');
+    if (!code) return setMsg('cdMsg', 'Please enter the code from the email.');
+    if (pw.length < MIN_NEW_PW) return setMsg('cdMsg', 'Password must be at least ' + MIN_NEW_PW + ' characters.');
+    if (needOnlineLib('cdMsg')) return;
+    setBusy('cdBtn', true, 'Checking…');
+    try {
+      const v = await online.verifyRecoveryCode(email, code);
+      if (!v.ok) { setMsg('cdMsg', v.error); return; }
+      setFlag(RECOVERY_FLAG, true);
+      const u = await online.updatePassword(pw);
+      if (!u.ok) { setMsg('cdMsg', u.error + ' Your code was accepted, so you can try again.'); return; }
+      setFlag(RECOVERY_FLAG, false); $('cdPass').value = ''; $('cdCode').value = ''; completeSignIn(v.email, 'Password updated');
+    } finally { setBusy('cdBtn', false); }
+  } else if (kind === 'newpass') {
+    const pw = $('npPass').value, pw2 = $('npPass2').value;
+    if (pw.length < MIN_NEW_PW) return setMsg('npMsg', 'Password must be at least ' + MIN_NEW_PW + ' characters.');
+    if (pw !== pw2) return setMsg('npMsg', 'The two passwords do not match.');
+    if (needOnlineLib('npMsg')) return;
+    setBusy('npBtn', true, 'Saving…');
+    try {
+      const u = await online.updatePassword(pw);
+      if (!u.ok) { setMsg('npMsg', u.error); if (u.kind === 'session-invalid') { setFlag(RECOVERY_FLAG, false); authView('forgot'); setMsg('fgMsg', 'That reset link has expired. Request a new one.'); } return; }
+      setFlag(RECOVERY_FLAG, false); $('npPass').value = ''; $('npPass2').value = '';
+      completeSignIn(u.email || (store.getAccount() || {}).email || S.user, 'Password updated');
+    } finally { setBusy('npBtn', false); }
+  }
+}
+function completeSignIn(email, toastMsg) {
+  S.user = email; store.setAccount(email); store.markVerified(Date.now()); store.setLastEmail(email);
+  A.level = 'remote'; A.lastVerifyErr = null; A.lastVerifyAt = Date.now(); A.pendingEmail = '';
+  clearInterval(A.resendTimer); hideAuth(); renderAccount(); toast(toastMsg || 'Signed in');
+}
+async function resendConfirm() {
+  if (A.busy || !A.pendingEmail) return;
+  if (needOnlineLib('cfMsg')) return;
+  setMsg('cfMsg', '', 'info'); const r = await online.resendConfirmation(A.pendingEmail);
+  if (!r.ok) { setMsg('cfMsg', r.error); return; }
+  setMsg('cfMsg', 'Sent again. It can take a minute — check your spam folder too.', 'ok'); startResendCooldown(30);
+}
+function confirmedContinue() {
+  authView('signin', { email: A.pendingEmail }); setMsg('siMsg', 'Enter your password to finish signing in.', 'info');
+}
+
+// ── deep links (email confirmation, password reset) ──
+function initDeepLinks() {
+  if (!isNative()) return;
+  const app = nativePlugin('App'); if (!app) return;
+  try { app.addListener('appUrlOpen', ev => { if (ev && ev.url) handleDeepLink(ev.url); }); } catch (e) { /* ignore */ }
+  try { app.getLaunchUrl().then(r => { if (r && r.url) handleDeepLink(r.url); }).catch(() => {}); } catch (e) { /* ignore */ }
+}
+async function handleDeepLink(url) {
+  if (!online || !online.available()) return;
+  if (A.deepLinksSeen[url]) return; A.deepLinksSeen[url] = 1;
+  const r = await online.handleAuthUrl(url);
+  if (r.ignored) return;
+  if (!r.ok) { A.pendingEmail = A.pendingEmail || ''; showAuth('signin', { msg: r.error, info: false }); return; }
+  if (r.recovery) { setFlag(RECOVERY_FLAG, true); S.user = r.email; $('pg-auth').classList.add('open'); authView('newpass'); return; }
+  completeSignIn(r.email, 'Email confirmed — you are signed in');
+}
+
+// ── account screen / status ──
+function ageText(ts) { if (!ts) return 'never'; const d = Math.floor((Date.now() - ts) / 86400000); return d <= 0 ? 'today' : d === 1 ? 'yesterday' : d + ' days ago'; }
+function renderBanner() {
+  const b = $('authBanner'); if (!b) return;
+  let msg = '';
+  if (A.gatePending) msg = 'Your sign-in needs renewing. You will be asked to sign in when you leave this match — your match is safe.';
+  else if (S.user && A.level === 'local' && (A.lastVerifyErr || isOffline())) {
+    const acc = store.getAccount() || {}, left = Math.max(0, Math.ceil((RC.session.OFFLINE_GRACE_MS - (Date.now() - (acc.verifiedAt || 0))) / 86400000));
+    msg = 'Offline mode — matches and history work normally. Your account will be re-confirmed when you are back online (' + left + (left === 1 ? ' day' : ' days') + ' of offline use left).';
+  }
+  b.textContent = msg; b.style.display = msg ? '' : 'none';
+}
 function renderAccount() {
-  const signed = !!S.user;
-  show('accSignedIn', signed); show('accGuest', !signed);
   gset('setEmail', 'textContent', S.user || '—');
+  const acc = store.getAccount() || {};
+  gset('setAuthState', 'textContent', !S.user ? 'Signed out' : A.level === 'remote' ? 'Signed in · online' : 'Offline access · last confirmed ' + ageText(acc.verifiedAt));
+  renderBanner();
 }
-function confirmDeleteAccount() { $('dlg-delete-account').classList.add('show'); }
+function confirmDeleteAccount() { const c = $('delEraseLocal'); if (c) c.checked = false; $('dlg-delete-account').classList.add('show'); }
 async function deleteAccount() {
   $('dlg-delete-account').classList.remove('show');
-  if (!online || !online.available()) { toast('Accounts are unavailable right now. Try again later.', 4000); return; }
+  const erase = !!($('delEraseLocal') && $('delEraseLocal').checked);
+  if (isOffline()) { toast('Connect to the internet to delete your account.', 4500); return; }
+  if (!online || !online.available()) { toast(RC.online.MESSAGES.unconfigured, 4000); return; }
   toast('Deleting account…');
+  A.signingOut = true;
   const r = await online.deleteAccount();
-  if (!r.ok) { toast(r.error, 6000); return; }
-  S.user = null; store.setAccount(null); renderAccount(); closePage('pg-settings');
-  toast('Account deleted. Your teams and match history remain on this device.', 5000);
+  if (!r.ok) { A.signingOut = false; toast(r.error, 6500); return; }
+  const email = S.user; store.setAccount(null); S.user = null; A.level = 'none'; store.setLastEmail('');
+  if (erase) { store.eraseAll(); S.teams = store.getTeams(); S.settings = store.getSettings(); renderHome(); }
+  closePage('pg-settings'); renderAccount(); A.signingOut = false;
+  $('siEmail').value = ''; $('suEmail').value = ''; showAuth('signup');
+  toast(erase ? 'Account deleted and data erased from this device.' : 'Account deleted. Your teams and match history remain on this device.', 5000);
 }
 async function signOut() {
-  if (online) await online.signOut();
-  S.user = null; store.setAccount(null); renderAccount(); closePage('pg-settings');
+  A.signingOut = true;
+  try { if (online) await online.signOut(); else if (sessionAdapter) for (const k of RC.session.authKeys(AUTH_URL)) await sessionAdapter.removeItem(k); }
+  finally { A.signingOut = false; }
+  const email = S.user; if (email) store.setLastEmail(email);
+  store.setAccount(null); S.user = null; A.level = 'none'; setFlag(RECOVERY_FLAG, false);
+  $('siPass').value = ''; closePage('pg-settings'); renderAccount(); showAuth('signin', { email });
   toast('Signed out. Your teams and match history stay on this device.', 3500);
 }
+/** On return to the foreground: re-evaluate the offline window and re-confirm if it has been a while. */
+async function recheckAuth() {
+  if (!S.user || !sessionAdapter) return;
+  const cached = await RC.session.readCached(sessionAdapter, AUTH_URL), v = policyNow(cached);
+  if (!cached) { await endSession(RC.online.MESSAGES['session-invalid']); return; }
+  if (v.state === 'verify-required') { showAuth('verify', { reason: v.reason }); }
+  if (!isOffline() && Date.now() - A.lastVerifyAt > 6 * 3600000) verifyNow(); else renderBanner();
+}
+function initOnline() { /* retained name for tests/tools: authentication now starts in initAuth() */ return initAuth(); }
 
 // ════════════════════════════════════════════════════════
 // HOME
@@ -928,6 +1154,7 @@ document.addEventListener('pointerdown', e => {
  * UI re-syncs from the engine whenever the page becomes visible again. */
 function onHidden() { if (M && M.phase !== 'fulltime') persistMatch(); }
 function onVisible() {
+  recheckAuth();
   if (!M) return;
   if (S._recovering) return;
   if (M.phase === 'running') { uiTick(); startUiTimer(); }
@@ -945,13 +1172,13 @@ function bindSettings() {
 }
 
 // ════════════════════════════════════════════════════════
-// INIT — fully offline; online services start afterwards and can fail without consequence
+// INIT — fully offline: the sign-in gate is decided from the locally stored session, the server is consulted afterwards
 // ════════════════════════════════════════════════════════
 function init() {
   try { load(); } catch (e) { console.error('load failed', e); }
-  renderAccount(); renderHome(); bindSettings();
+  renderHome(); bindSettings();
   initClubAutocomplete('setupForName'); initClubAutocomplete('setupAgName');
   try { restoreActiveMatch(); } catch (e) { console.error('restore failed', e); }
-  setTimeout(initOnline, 0);
+  initAuth().catch(e => { console.error('auth init failed', e); showAuth('signin'); });
 }
 init();

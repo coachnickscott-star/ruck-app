@@ -23,12 +23,19 @@ npx cap open ios
 - [ ] Archive → Validate → upload to TestFlight. Install the **TestFlight build over the live App Store build** on a real phone and repeat checklist section A.
 
 ## 2. App Store Connect
-- [ ] **App Privacy**: remove "Advertising Data / Device ID / Usage Data → used for third-party advertising / tracking". Remaining: Contact Info → Email (only if the user creates an account), linked to the user, *not* used for tracking. Confirm after reading `docs/PRIVACY_REVIEW.md`.
+- [ ] **App Privacy**: remove "Advertising Data / Device ID / Usage Data → used for third-party advertising / tracking". Remaining: Contact Info → Email (every user — an account is required), linked to the user, *not* used for tracking. Confirm after reading `docs/PRIVACY_REVIEW.md`.
 - [ ] Remove the App Tracking Transparency declaration ("Does this app track users?" → No).
-- [ ] Update the App Store description / what's new: offline use without an account; undo; no ads.
+- [ ] Update the App Store description / what's new: **account required**, then works offline (30 days between online check-ins); undo; no ads.
 - [ ] Reply to the negative review about registration failure once the fix is live.
-- [ ] Review notes: no demo account is needed (guest mode); if reviewers test sign-up, email confirmation is required.
+- [ ] **Review notes MUST include a working demo account** (e-mail + password, already confirmed) because the app cannot be opened without signing in — Apple requires demo credentials for apps with mandatory login. Create it by hand in Supabase; do not commit it.
 - [ ] Release manually (not automatically) after TestFlight sign-off.
+
+## 2b. Authentication prerequisites (blockers)
+- [ ] Supabase → Authentication → URL Configuration → Redirect URLs contains `ai.rugbycoach.app://auth-callback` (not changed by this branch).
+- [ ] Reset-password e-mail template includes `{{ .Token }}` (enables in-app code entry); confirmation e-mail works end to end on a real device.
+- [ ] `delete-user` Edge Function deployed and verified (deletes the auth user).
+- [ ] Offline window (30 days) approved by the owner; privacy text approved (`docs/PRIVACY_REVIEW.md`).
+- [ ] Tested on a real iPhone: Keychain persistence across restarts / reboot; upgrade over the App Store build (`docs/MANUAL_TEST_CHECKLIST.md` §A–B).
 
 ## 3. Android (not published; optional)
 - [ ] `cd android && ./gradlew assembleDebug` (needs JDK 17+ and Android SDK). AdMob meta-data and dependency were removed; `capacitor.settings.gradle` regenerated.

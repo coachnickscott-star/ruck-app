@@ -1,66 +1,17 @@
 // Browser-level smoke tests: the REAL www/index.html + scripts, run in jsdom with a controllable clock.
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const path = require('node:path');
-const fs = require('node:fs');
-const { JSDOM, VirtualConsole } = require('jsdom');
-const WWW = path.join(__dirname, '..', 'www');
-// Scripts are inlined so the page can run on an http://localhost origin (file:// origins cannot hold localStorage).
-const inlineScripts = html => html.replace(/<script src="([^"]+)"><\/script>/g, (_, src) => '<script>' + fs.readFileSync(path.join(WWW, src), 'utf8').replace(/<\/script/gi, '<\\/script') + '</script>');
-
+const path = require('node:path'), fs = require('node:fs');
 const INDEX = path.join(__dirname, '..', 'www', 'index.html');
-const T0 = 1_700_000_000_000, MIN = 60000;
+const { boot, text, playerBtn, startQuick, confirmYes, signedInSeed, T0, MIN } = require('./helpers.js');
 
-const _doms = [];
-test.after(() => { _doms.forEach(d => { try { d.window.close(); } catch (e) {} }); });
-async function boot({ seed = {}, noSupabase = false, now = T0 } = {}) {
-  const errors = [];
-  const vc = new VirtualConsole(); vc.on('jsdomError', e => errors.push(String(e.message || e))); vc.on('error', e => errors.push(String(e)));
-  let html = fs.readFileSync(INDEX, 'utf8');
-  if (noSupabase) html = html.replace('<script src="vendor/supabase.js"></script>', ''); // simulates a library that failed to load / offline CDN
-  html = inlineScripts(html);
-  const dom = new JSDOM(html, {
-    url: 'http://localhost/index.html', runScripts: 'dangerously', pretendToBeVisual: true, virtualConsole: vc,
-    beforeParse(w) {
-      w.__now = now; w.Date.now = () => w.__now;
-      for (const [k, v] of Object.entries(seed)) w.localStorage.setItem(k, v);
-      w.fetch = () => Promise.reject(new TypeError('Load failed'));   // airplane mode
-      w.navigator.vibrate = () => true;
-      w.addEventListener('error', ev => errors.push('window.onerror: ' + ev.message));
-    }
-  });
-  _doms.push(dom);
-  await new Promise(r => dom.window.addEventListener('load', r));
-  await new Promise(r => setTimeout(r, 20));
-  const w = dom.window, $ = id => w.document.getElementById(id);
-  const api = {
-    w, $, errors, dom,
-    ev: code => w.eval(code),
-    at: ms => { w.__now = ms; },
-    adv: ms => { w.__now += ms; },
-    click: id => $(id).click(),
-    tick: () => w.uiTick(),
-    store: () => JSON.parse(JSON.stringify(Object.fromEntries(Array.from({ length: w.localStorage.length }, (_, i) => [w.localStorage.key(i), w.localStorage.getItem(w.localStorage.key(i))]))))
-  };
-  return api;
-}
-const text = (b, id) => b.$(id).textContent;
-const playerBtn = (b, gridId, n) => Array.from(b.$(gridId).querySelectorAll('.sc-btn')).find(x => (x.getAttribute('aria-label') || '').startsWith('Number ' + n));
-async function startQuick(b, opts = {}) {
-  b.w.openSetup(); b.$('setupForSel').value = '_other'; b.w.onSetupTeamSelect('for', '_other'); b.$('setupForName').value = opts.home || 'Reds';
-  b.$('setupAgSel').value = '_other'; b.w.onSetupTeamSelect('against', '_other'); b.$('setupAgName').value = opts.away || 'Blues';
-  b.$('setupDir').value = opts.dir || 'up'; b.$('setupHalf').value = opts.half || '40'; b.w.startMatch();
-}
-const confirmYes = b => b.$('cfmOk').click();
-
-test('fresh install in airplane mode with NO supabase library: launches straight to home as a guest', async () => {
+test('returning signed-in coach in airplane mode with NO supabase library: launches straight to home, no network needed', async () => {
   const b = await boot({ noSupabase: true });
   assert.deepEqual(b.errors, []);
-  assert.ok(!b.$('pg-login').classList.contains('open'), 'login must not block startup');
+  assert.ok(!b.$('pg-auth').classList.contains('open'), 'a trusted local session must not be blocked by the network');
   assert.equal(b.ev('typeof supabase'), 'undefined');
   assert.match(b.$('homeActionCard').textContent, /Track a match/);
-  assert.equal(b.ev('S.user'), null);
-  assert.equal(b.$('accGuest').style.display, '');
+  assert.equal(b.ev('S.user'), 'coach@example.com');
 });
 test('offline: create team, start match, score, finish, history saved', async () => {
   const b = await boot({ noSupabase: true });
@@ -188,12 +139,7 @@ test('no external network resources are required at startup', () => {
   assert.ok(!/<link[^>]+https?:\/\//i.test(html)); assert.ok(!/<script[^>]+src="https?:\/\//i.test(html));
   assert.ok(!/api\.anthropic\.com|allorigins|corsproxy|thingproxy/i.test(html + fs.readFileSync(path.join(__dirname, '../www/js/app.js'), 'utf8')));
 });
-test('supabase present but unreachable: sign-in fails with a friendly message and the app stays usable', async () => {
-  const b = await boot(); await new Promise(r => setTimeout(r, 50));
-  b.w.openAccountPage(); b.$('loginEmail').value = 'a@b.co'; b.$('loginPassword').value = 'secret1'; await b.w.doAuth();
-  assert.ok(!/load failed/i.test(b.$('loginErr').textContent)); assert.match(b.$('loginErr').textContent, /Could not reach|unavailable|without/i);
-  await startQuick(b); assert.ok(b.$('pg-match').classList.contains('open'));
-});
+
 test('backup export/import round-trips through the real UI storage', async () => {
   const b = await boot({ noSupabase: true }); await startQuick(b); b.click('mainBtn'); b.w.finishMatch();
   const dump = b.ev('store.exportAll()'); assert.equal(dump.history.length, 1);
