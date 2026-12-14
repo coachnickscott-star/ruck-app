@@ -1,10 +1,5 @@
 {
   "appId": "ai.rugbycoach.app",
   "appName": "RugbyCoach.AI",
-  "webDir": "www",
-  "plugins": {
-    "AdMob": {
-      "appId": "ca-app-pub-3642567250366576~9386082802"
-    }
-  }
+  "webDir": "www"
 }
