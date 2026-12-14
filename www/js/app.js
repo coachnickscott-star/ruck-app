@@ -1,0 +1,955 @@
+/* RugbyCoach.AI — UI layer. Core logic lives in util/engine/storage/ics/squad (unit-tested);
+ * online services live in online.js and are strictly optional. This file must never depend on the network. */
+'use strict';
+const U = RC.util, E = RC.engine, ICS = RC.ics, SQUAD = RC.squad;
+
+// ════════════════════════════════════════════════════════
+// STORAGE (falls back to memory if localStorage is blocked)
+// ════════════════════════════════════════════════════════
+function pickStorage() {
+  try { const k = '__rk_probe'; localStorage.setItem(k, '1'); localStorage.removeItem(k); return { ls: localStorage, persistent: true }; }
+  catch (e) {
+    const m = new Map();
+    return { persistent: false, ls: { getItem: k => (m.has(k) ? m.get(k) : null), setItem: (k, v) => { m.set(k, String(v)); }, removeItem: k => { m.delete(k); } } };
+  }
+}
+const _st = pickStorage();
+const store = RC.storage.createStore(_st.ls);
+
+// ════════════════════════════════════════════════════════
+// STATE
+// ════════════════════════════════════════════════════════
+const S = {
+  user: null,                         // email when signed in, null = guest (the default)
+  settings: { dir: 'up', half: '40' },
+  teams: [],
+  pendType: null, pendSide: null, pendScorer: null, opId: null,
+  selScorerNum: null, selKickerNum: null, whoTeamSelected: null,
+  editTeamId: null, inlineSheetSide: null,
+  _setupForTeamName: '', _setupAgTeamName: '',
+  _convTryId: null, _convOutcome: null, _evId: null
+};
+let M = null;   // the active match (RC.engine state). null when no match is open.
+
+function load() {
+  const rep = store.init();
+  S.teams = store.getTeams();
+  S.settings = store.getSettings();
+  const acc = store.getAccount(); S.user = acc ? acc.email : null;
+  if (!_st.persistent) setTimeout(() => toast('Storage is unavailable: matches will not be saved if you close the app.', 6000), 500);
+  if (store.status.warnings.length) setTimeout(() => toast('Some saved data could not be read and was set aside safely.', 6000), 800);
+  return rep;
+}
+function storageProblem(r) {
+  if (!r || r.ok) return false;
+  toast(r.error === 'quota' ? 'Your device storage is full — export a backup in Settings and free some space.' : 'Could not save to this device.', 7000);
+  return true;
+}
+function saveTeams() { const r = store.setTeams(S.teams); storageProblem(r); return r; }
+function saveSetting(k, v) { S.settings[k] = v; storageProblem(store.setSettings(S.settings)); }
+function persistMatch() { if (!M || S._recovering) return; if (M.phase === 'fulltime' && M.savedToHistory) return; M.lastSeenAt = Math.max(M.lastSeenAt, Date.now()); const r = store.setActiveMatch(M); if (!r.ok && !S._warnedQuota) { S._warnedQuota = true; storageProblem(r); } }
+
+// ════════════════════════════════════════════════════════
+// SMALL UI HELPERS
+// ════════════════════════════════════════════════════════
+const $ = id => document.getElementById(id);
+function gset(id, prop, val) { const el = $(id); if (el) el[prop] = val; }
+function gcls(id, method, cls) { const el = $(id); if (el) el.classList[method](cls); }
+function show(id, on, disp) { const el = $(id); if (el) el.style.display = on ? (disp || '') : 'none'; }
+const esc = U.esc;
+let _toastT = null;
+function toast(msg, ms) {
+  let el = $('toast');
+  if (!el) { el = document.createElement('div'); el.id = 'toast'; el.setAttribute('role', 'status'); el.setAttribute('aria-live', 'polite'); document.body.appendChild(el); }
+  el.textContent = msg; el.classList.add('show');
+  clearTimeout(_toastT); _toastT = setTimeout(() => el.classList.remove('show'), ms || 2600);
+}
+/** Custom confirmation (never touches the match clock). */
+function askConfirm(title, sub, okLabel, onOk, danger, onCancel) {
+  gset('cfmTitle', 'textContent', title); gset('cfmSub', 'textContent', sub); gset('cfmOk', 'textContent', okLabel || 'OK');
+  const ok = $('cfmOk'); ok.style.background = danger ? 'var(--red)' : ''; ok.onclick = () => { $('dlg-confirm').classList.remove('show'); onOk(); };
+  $('cfmCancel').onclick = () => { $('dlg-confirm').classList.remove('show'); if (onCancel) onCancel(); };
+  $('dlg-confirm').classList.add('show');
+}
+function openPage(p) { $(p).classList.add('open'); }
+function closePage(p) { $(p).classList.remove('open'); }
+function openOvl(id) { const el = $(id); el.classList.add('show'); el.onclick = e => { if (e.target === el) closeOvl(id); }; }
+function closeOvl(id) { $(id).classList.remove('show'); }
+function fmtMs(ms) { return U.fmtMs(ms); }
+function sideName(side) { return !M ? '' : side === 'for' ? M.myTeam : M.opp; }
+
+// delegated actions for dynamically generated lists (no inline handlers with interpolated data)
+const ACTIONS = {
+  teamOpts: d => showTeamOptions(d.id),
+  recentOpts: d => showRecentMatchOptions(d.id),
+  fixtureStart: d => startMatchFromFixture(+d.idx),
+  removeKicker: d => removeKicker(+d.idx, d.inline === '1'),
+  kickAdd: d => toggleKickerSelect(+d.num, d.inline === '1'),
+  evOpts: d => openEvOpts(d.id),
+  dismissCard: d => { E.dismissCard(M, d.id); persistMatch(); renderCards(true); },
+  kickPick: d => selectKickerEl(+d.num)
+};
+document.addEventListener('click', e => { const el = e.target.closest && e.target.closest('[data-act]'); if (!el) return; const f = ACTIONS[el.dataset.act]; if (f) f(el.dataset, e); });
+
+// ════════════════════════════════════════════════════════
+// OPTIONAL ONLINE SERVICES (accounts, club search) — never block startup
+// ════════════════════════════════════════════════════════
+let online = null;
+function initOnline() {
+  try { online = RC.online.create(typeof supabase !== 'undefined' ? supabase : undefined); } catch (e) { online = RC.online.create(undefined); }
+  if (!online.available()) return;
+  // Restore an existing session in the background. Failure is silent: the app stays in whatever mode it was.
+  online.getSession().then(r => {
+    if (r.ok && r.email) { S.user = r.email; store.setAccount(r.email); }
+    else if (r.ok && !r.session && S.user) { /* session expired: keep showing the saved identity until the user signs in again */ }
+    renderAccount();
+  });
+}
+
+let _authMode = 'login';
+function switchAuthTab(mode) {
+  _authMode = mode; const isLogin = mode === 'login';
+  const tab = (id, on) => { const b = $(id); b.style.color = on ? 'var(--blue)' : 'var(--lbl3)'; b.style.fontWeight = on ? '600' : '500'; b.style.borderBottomColor = on ? 'var(--blue)' : 'transparent'; };
+  tab('loginTab', isLogin); tab('signupTab', !isLogin);
+  $('authSubmitBtn').textContent = isLogin ? 'Sign in' : 'Create account';
+  $('authSwitchBtn').textContent = isLogin ? 'No account? Create one →' : 'Already have an account? Sign in';
+  $('authSwitchBtn').onclick = () => switchAuthTab(isLogin ? 'signup' : 'login');
+  $('loginErr').textContent = '';
+}
+function openAccountPage() { $('loginErr').textContent = ''; $('loginErr').style.color = 'var(--red)'; openPage('pg-login'); }
+async function doAuth() {
+  const email = $('loginEmail').value.trim(), password = $('loginPassword').value, errEl = $('loginErr'), btn = $('authSubmitBtn');
+  errEl.style.color = 'var(--red)';
+  if (!email || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { errEl.textContent = 'Please enter a valid email address.'; return; }
+  if (!password || password.length < 6) { errEl.textContent = 'Password must be at least 6 characters.'; return; }
+  if (!online || !online.available()) { errEl.textContent = 'Accounts are unavailable right now. You can keep using RugbyCoach.AI without one.'; return; }
+  const label = btn.textContent; btn.textContent = 'Please wait…'; btn.disabled = true; errEl.textContent = '';
+  try {
+    const r = _authMode === 'signup' ? await online.signUp(email, password) : await online.signIn(email, password);
+    if (!r.ok) { errEl.textContent = r.error; return; }
+    if (r.needsConfirmation) { errEl.style.color = 'var(--green)'; errEl.textContent = 'Almost there — we have emailed you a confirmation link. Tap it, then come back and sign in.'; return; }
+    S.user = r.email; store.setAccount(r.email); $('loginPassword').value = ''; renderAccount(); closePage('pg-login'); toast('Signed in');
+  } finally { btn.textContent = _authMode === 'login' ? 'Sign in' : 'Create account'; btn.disabled = false; }
+}
+function doLogin() { doAuth(); }
+function renderAccount() {
+  const signed = !!S.user;
+  show('accSignedIn', signed); show('accGuest', !signed);
+  gset('setEmail', 'textContent', S.user || '—');
+}
+function confirmDeleteAccount() { $('dlg-delete-account').classList.add('show'); }
+async function deleteAccount() {
+  $('dlg-delete-account').classList.remove('show');
+  if (!online || !online.available()) { toast('Accounts are unavailable right now. Try again later.', 4000); return; }
+  toast('Deleting account…');
+  const r = await online.deleteAccount();
+  if (!r.ok) { toast(r.error, 6000); return; }
+  S.user = null; store.setAccount(null); renderAccount(); closePage('pg-settings');
+  toast('Account deleted. Your teams and match history remain on this device.', 5000);
+}
+async function signOut() {
+  if (online) await online.signOut();
+  S.user = null; store.setAccount(null); renderAccount(); closePage('pg-settings');
+  toast('Signed out. Your teams and match history stay on this device.', 3500);
+}
+
+// ════════════════════════════════════════════════════════
+// HOME
+// ════════════════════════════════════════════════════════
+function renderTeamListHome() {
+  const c = $('teamListHome');
+  if (S.teams.length === 0) { c.innerHTML = '<div class="teams-empty">No teams yet. Create one to get started.</div>'; return; }
+  c.innerHTML = S.teams.map(t => `<div class="team-item" role="button" tabindex="0" data-act="teamOpts" data-id="${esc(U.safeId(t.id))}"><div class="team-item-badge">${esc(t.name.substring(0, 2).toUpperCase())}</div><div class="team-item-info"><div class="team-item-name">${esc(t.name)}</div><div class="team-item-sub">${esc(t.league)}</div></div><div class="team-item-chv">›</div></div>`).join('');
+}
+function renderRecentMatches() {
+  const h = store.getHistory(), s = $('recentSection'), r = $('recentList');
+  if (h.length === 0) { s.style.display = 'none'; return; }
+  s.style.display = 'block';
+  r.innerHTML = h.map(m => `<div class="recent-item" role="button" tabindex="0" data-act="recentOpts" data-id="${esc(U.safeId(m.id))}"><div><div class="ri-teams">${esc(m.myTeam)} vs ${esc(m.opp)}</div><div class="ri-meta">${esc(m.date || '—')}${m.early ? ' · ended early' : ''}</div></div><div class="ri-score">${esc(m.scFor)}–${esc(m.scAg)}</div></div>`).join('');
+}
+function upcomingFixtures() { const t0 = new Date(new Date().toDateString()); return store.getFixtures().filter(f => new Date(f.date) >= t0); }
+function renderUpcomingMatches() {
+  const sec = $('upcomingSection'), list = $('upcomingList'); if (!sec || !list) return;
+  const up = upcomingFixtures().slice(0, 5);
+  if (!up.length) { sec.style.display = 'none'; return; }
+  sec.style.display = 'block'; const todayStr = new Date().toDateString();
+  list.innerHTML = up.map((f, i) => {
+    const d = new Date(f.date), isToday = d.toDateString() === todayStr;
+    const label = isToday ? 'Today' : d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
+    const teams = f.home && f.away ? `${f.home} vs ${f.away}` : f.summary;
+    return `<div class="upcoming-item${isToday ? ' today' : ''}"><div class="ui-left"><div class="ui-teams">${esc(teams)}</div>${f.location ? `<div class="ui-meta">${esc(f.location)}</div>` : ''}${isToday ? `<button class="ui-start-btn" data-act="fixtureStart" data-idx="${i}">Start match →</button>` : ''}</div><div class="ui-date${isToday ? ' today-lbl' : ''}">${esc(label)}</div></div>`;
+  }).join('');
+}
+function renderHomeActionCard() {
+  const c = $('homeActionCard');
+  if (S.teams.length > 0) {
+    const t = S.teams[0];
+    c.innerHTML = `<div class="home-card" role="button" tabindex="0" data-act="teamOpts" data-id="${esc(U.safeId(t.id))}"><div class="home-card-eyebrow">Quick Start</div><div class="home-card-title">Start match with ${esc(t.name)}</div><div class="home-card-sub">Tap to set up a new match with your team.</div><button class="home-cta">Start match →</button></div>`;
+  } else {
+    c.innerHTML = `<div class="home-card" role="button" tabindex="0" onclick="openSetup()"><div class="home-card-eyebrow">Match Tracker</div><div class="home-card-title">Track a match</div><div class="home-card-sub">Follow the score, log who scored, and share the result in real time.</div><button class="home-cta">Start match →</button></div>`;
+  }
+}
+function renderHome() { renderHomeActionCard(); renderTeamListHome(); renderRecentMatches(); renderUpcomingMatches(); }
+
+function showTeamOptions(id) { S._selectedTeamId = id; const t = S.teams.find(x => x.id === id); if (!t) return; gset('teamOptTeamName', 'textContent', t.name); openOvl('ovl-team-options'); }
+function showRecentMatchOptions(id) { S._selectedMatchId = id; const m = store.getHistory().find(x => x.id === id); if (!m) return; gset('matchOptTitle', 'textContent', `${m.myTeam} vs ${m.opp}`); openOvl('ovl-match-options'); }
+function startMatchWithTeam() {
+  const t = S.teams.find(x => x.id === S._selectedTeamId); if (!t) return;
+  S._setupForTeamName = t.name; S.mySquad = JSON.parse(JSON.stringify(t.squad || [])); S._setupForTeamKickers = JSON.parse(JSON.stringify(t.kickers || []));
+  S._setupOppTeamKickers = []; S._setupAgTeamName = ''; S.oppSquad = [];
+  closeOvl('ovl-team-options'); openSetup();
+  setTimeout(() => { const sel = $('setupForSel'); if (sel) sel.value = t.id; }, 100);
+}
+function editTeamFromOptions() { const id = S._selectedTeamId; closeOvl('ovl-team-options'); openEditTeam(id); }
+function deleteTeam() {
+  const id = S._selectedTeamId, t = S.teams.find(x => x.id === id); if (!t) return;
+  closeOvl('ovl-team-options');
+  askConfirm('Delete team?', `"${t.name}" and its saved squad will be removed. Past match history is not affected.`, 'Delete', () => {
+    S.teams = S.teams.filter(x => x.id !== id); saveTeams(); renderHome();
+  }, true);
+}
+function deleteMatch() {
+  const id = S._selectedMatchId; closeOvl('ovl-match-options');
+  askConfirm('Delete this match?', 'It will be removed from your match history.', 'Delete', () => { store.deleteMatch(id); renderRecentMatches(); }, true);
+}
+function openAddTeam() { S.editTeamId = null; openEditTeam(null); }
+function openSettings() {
+  openPage('pg-settings'); renderAccount();
+  $('setDir').value = S.settings.dir; $('setHalf').value = S.settings.half;
+  const u = store.getFixturesUrl(), inp = $('icsUrlInput'); if (inp && u) inp.value = u;
+}
+
+// ════════════════════════════════════════════════════════
+// TEAM EDITOR / SQUAD SHEETS (all names rendered through esc / textContent)
+// ════════════════════════════════════════════════════════
+function openEditTeam(id) {
+  S.editTeamId = id; const t = id ? S.teams.find(x => x.id === id) : null;
+  gset('teamEditNavTitle', 'textContent', t ? 'Edit Team' : 'Add Team');
+  $('teTeamName').value = t ? t.name : ''; $('teLeague').value = t ? t.league : '';
+  S._editTeamKickers = t ? JSON.parse(JSON.stringify(t.kickers || [])) : [];
+  renderSquadGrid(t ? t.squad : [], false); renderKickersList(S._editTeamKickers, false); openPage('pg-team-edit');
+}
+function renderSquadGrid(squad, inline) {
+  const g = $(inline ? 'squadGridInline' : 'squadGrid'); g.innerHTML = '';
+  for (let i = 1; i <= 23; i++) {
+    const p = squad.find(x => x.num === i);
+    const cell = document.createElement('div'); cell.className = 'sq-cell';
+    const n = document.createElement('span'); n.className = 'sq-num'; n.textContent = i;
+    const inp = document.createElement('input'); inp.type = 'text'; inp.className = 'sq-inp'; inp.id = 'sq_' + i; inp.placeholder = ' '; inp.value = p ? p.name : '';
+    inp.setAttribute('aria-label', 'Player ' + i + ' name'); inp.maxLength = 40;
+    cell.append(n, inp); g.appendChild(cell);
+  }
+}
+function readSquad(root) { const sq = []; for (let i = 1; i <= 23; i++) { const e = root.querySelector('#sq_' + i); const nm = e ? e.value.trim() : ''; if (nm) sq.push({ num: i, name: nm }); } return sq; }
+function kickerRows(kickers, inline) {
+  return '<div style="padding:8px 0">' + kickers.map((k, i) => `<div style="display:flex;align-items:center;justify-content:space-between;padding:8px 12px;border-bottom:.5px solid var(--sep);font-size:14px"><span>#${esc(k.num)} ${esc(k.name)}</span><button class="kick-x" aria-label="Remove kicker ${esc(k.name)}" data-act="removeKicker" data-idx="${i}" data-inline="${inline ? 1 : 0}">×</button></div>`).join('') + '</div>';
+}
+function renderKickersList(kickers, inline) { const c = $(inline ? 'kickersListInline' : 'kickersList'); c.innerHTML = kickers.length ? kickerRows(kickers, inline) : ''; }
+function renderKickersListInline() { renderKickersList(S._inlineTeamKickers || [], true); }
+function removeKicker(idx, inline) {
+  if (inline) { S._inlineTeamKickers.splice(idx, 1); renderKickersListInline(); }
+  else { S._editTeamKickers.splice(idx, 1); renderKickersList(S._editTeamKickers, false); }
+}
+function autoFillNums() { for (let i = 1; i <= 15; i++) { const e = $('sq_' + i); if (e && !e.value.trim()) e.value = 'Player ' + i; } }
+function autoFillInline() { const g = $('squadGridInline'); for (let i = 1; i <= 15; i++) { const e = g.querySelector('#sq_' + i); if (e && !e.value.trim()) e.value = 'Player ' + i; } }
+function kickerPickGrid(sq, inline) {
+  $('addKickerGrid').innerHTML = sq.map(p => `<button class="sc-btn" id="${inline ? 'aisel_' : 'aksel_'}${p.num}" data-act="kickAdd" data-num="${p.num}" data-inline="${inline ? 1 : 0}"><div class="sc-n">${p.num}</div><div class="sc-nm">${esc(p.name || 'Unnamed')}</div></button>`).join('');
+}
+function openAddKickerDialog() {
+  const sq = readSquad($('pg-team-edit'));
+  S._addKickerMode = 'edit'; S._editSquadForKickers = sq; kickerPickGrid(sq, false); openOvl('ovl-add-kicker');
+}
+function openAddKickerDialogInline() {
+  const sq = readSquad($('squadGridInline'));
+  if (sq.length === 0) { toast('Enter players first, then add kickers'); return; }
+  S._addKickerMode = 'inline'; S._inlineSquadForKickers = sq; kickerPickGrid(sq, true); openOvl('ovl-add-kicker');
+}
+function toggleKickerSelect(num, inline) {
+  const e = $((inline ? 'aisel_' : 'aksel_') + num); if (!e) return;
+  const arr = inline ? S._inlineTeamKickers : S._editTeamKickers, idx = arr.findIndex(x => x.num === num);
+  if (idx >= 0) { arr.splice(idx, 1); e.classList.remove('sel'); }
+  else { const sq = inline ? S._inlineSquadForKickers : S._editSquadForKickers, p = sq && sq.find(x => x.num === num); if (p) { arr.push(p); e.classList.add('sel'); } }
+}
+function toggleKickerSelectInline(num) { toggleKickerSelect(num, true); }
+function confirmAddKicker() {
+  if (S._addKickerMode === 'edit') renderKickersList(S._editTeamKickers, false);
+  else { if (S.inlineSheetSide === 'for') S._setupForTeamKickers = S._inlineTeamKickers; else S._setupOppTeamKickers = S._inlineTeamKickers; renderKickersListInline(); }
+  closeOvl('ovl-add-kicker');
+}
+function saveTeam() {
+  const name = $('teTeamName').value.trim(); if (!name) { toast('Team name required'); return; }
+  const squad = readSquad($('pg-team-edit'));
+  let t = S.editTeamId ? S.teams.find(x => x.id === S.editTeamId) : null;
+  if (!t) { t = { id: U.newId('t'), name, league: '', squad: [], kickers: [] }; S.teams.push(t); }
+  t.name = name; t.league = $('teLeague').value.trim(); t.squad = squad; t.kickers = S._editTeamKickers || [];
+  if (saveTeams().ok === false) return;
+  renderHome(); closePage('pg-team-edit');
+}
+
+// ════════════════════════════════════════════════════════
+// MATCH SETUP
+// ════════════════════════════════════════════════════════
+function openSetup() {
+  if (!S._setupForTeamName) $('setupForSel').value = '';
+  $('setupAgName').value = ''; show('setupAgNameRow', false); $('setupAgSel').value = ''; $('setupForName').value = '';
+  const std = ['40', '35', '30', '25', '20', '7', '10'], hv = String(S.settings.half || '40');
+  if (std.includes(hv)) { $('setupHalf').value = hv; show('customHalfRow', false); $('customHalfVal').value = ''; } else { $('setupHalf').value = 'custom'; show('customHalfRow', true); $('customHalfVal').value = hv; }
+  $('setupDir').value = S.settings.dir; $('setupYC').value = '10'; show('customYCRow', false); $('customYCVal').value = '';
+  renderSetupTeams();
+  setTimeout(() => { if (S._setupForTeamName) { const t = S.teams.find(t => t.name === S._setupForTeamName); if (t) $('setupForSel').value = t.id; } }, 50);
+  openPage('pg-setup');
+}
+function renderSetupTeams() {
+  const opts = '<option value="">Choose a saved team…</option>' + S.teams.map(t => `<option value="${esc(U.safeId(t.id))}">${esc(t.name)}</option>`).join('') + '<option value="_other">Type a team name or search England clubs…</option>';
+  $('setupForSel').innerHTML = opts; $('setupAgSel').innerHTML = opts;
+}
+function onSetupTeamSelect(side, id) {
+  const isFor = side === 'for', row = $(isFor ? 'setupForNameRow' : 'setupAgNameRow');
+  const set = (name, squad, kick) => { if (isFor) { S._setupForTeamName = name; S.mySquad = squad; S._setupForTeamKickers = kick; } else { S._setupAgTeamName = name; S.oppSquad = squad; S._setupOppTeamKickers = kick; } };
+  if (id === '_other') { set('', [], []); row.style.display = ''; setTimeout(() => $(isFor ? 'setupForName' : 'setupAgName').focus(), 50); return; }
+  row.style.display = 'none';
+  if (!id) { set('', [], []); return; }
+  const t = S.teams.find(x => x.id === id);
+  if (t) set(t.name, JSON.parse(JSON.stringify(t.squad || [])), JSON.parse(JSON.stringify(t.kickers || [])));
+}
+function handleKickoffToggle(side) { const f = $('toggleFor'), a = $('toggleAg'); if (f.checked && a.checked) { if (side === 'for') a.checked = false; else f.checked = false; } }
+function onHalfDurChange() { show('customHalfRow', $('setupHalf').value === 'custom'); }
+function onYCDurChange() { show('customYCRow', $('setupYC').value === 'custom'); }
+function openTeamSheetForSetup(side) {
+  S.inlineSheetSide = side;
+  if (side === 'for') {
+    const sel = $('setupForSel');
+    S._setupForTeamName = sel.value === '_other' ? $('setupForName').value.trim() : sel.value ? sel.options[sel.selectedIndex].text : '';
+    S._inlineTeamKickers = S._setupForTeamKickers || [];
+  } else {
+    const sel = $('setupAgSel');
+    if (sel.value === '_other' || !sel.value) S._setupAgTeamName = $('setupAgName').value.trim(); else S._setupAgTeamName = sel.options[sel.selectedIndex].text;
+    S._inlineTeamKickers = S._setupOppTeamKickers || [];
+  }
+  renderSquadGrid((side === 'for' ? S.mySquad : S.oppSquad) || [], true); renderKickersListInline();
+  gset('sheetInlineTitle', 'textContent', (side === 'for' ? (S._setupForTeamName || 'Home') : (S._setupAgTeamName || 'Away')) + ' – Team Sheet');
+  openPage('pg-sheet-inline');
+}
+function saveSheetInline() {
+  const squad = readSquad($('squadGridInline'));
+  if (S.inlineSheetSide === 'for') { S.mySquad = squad; S._setupForTeamKickers = S._inlineTeamKickers; } else { S.oppSquad = squad; S._setupOppTeamKickers = S._inlineTeamKickers; }
+  closePage('pg-sheet-inline');
+}
+function saveTeamFromSheet() {
+  const squad = readSquad($('squadGridInline')); if (!squad.length) { toast('Enter at least one player first'); return; }
+  let teamName = '';
+  if (S.inlineSheetSide === 'for') teamName = $('setupForSel').value === '_other' ? $('setupForName').value.trim() : (S._setupForTeamName || '');
+  else teamName = (!$('setupAgSel').value || $('setupAgSel').value === '_other') ? $('setupAgName').value.trim() : (S._setupAgTeamName || '');
+  if (!teamName) { toast('Enter a team name on the match setup page first'); return; }
+  const existing = S.teams.find(t => t.name.toLowerCase() === teamName.toLowerCase());
+  if (existing) {
+    askConfirm('Update saved team?', `Replace the saved squad for "${existing.name}" with this one?`, 'Update', () => {
+      existing.squad = squad; existing.kickers = S._inlineTeamKickers || []; saveTeams(); renderHome(); toast('Team updated');
+    });
+    return;
+  }
+  const t = { id: U.newId('t'), name: teamName, league: '', squad, kickers: S._inlineTeamKickers || [] };
+  S.teams.push(t); saveTeams(); renderHome(); renderSetupTeams();
+  if (S.inlineSheetSide === 'for') { S._setupForTeamName = teamName; setTimeout(() => { $('setupForSel').value = t.id; show('setupForNameRow', false); }, 50); }
+  toast('Team saved');
+}
+
+// ── Teamsheet import: deterministic LOCAL parsing only (no data leaves the device) ──
+const _loaded = {};
+function loadScript(src) {
+  if (_loaded[src]) return _loaded[src];
+  return (_loaded[src] = new Promise((res, rej) => { const s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = () => { delete _loaded[src]; rej(new Error('Could not load ' + src)); }; document.head.appendChild(s); }));
+}
+function triggerSheetUpload(side) { S.inlineSheetSide = side; const inp = $('sheetFileInput'); inp.value = ''; inp.click(); }
+async function handleSheetFileUpload(e) {
+  const file = e.target.files && e.target.files[0]; if (!file) return;
+  showUploadStatus('Reading file…');
+  try {
+    const name = file.name.toLowerCase(); let text = '';
+    if (name.endsWith('.pdf')) text = await extractPdfText(file);
+    else if (name.endsWith('.docx')) text = await extractDocxText(file);
+    else if (name.endsWith('.txt')) text = await file.text();
+    else { showUploadStatus('Please choose a .pdf, .docx or .txt file'); return; }
+    const squad = SQUAD.parseSquad(text);
+    if (!squad.length) { showUploadStatus('Could not find players in that file. You can type the team sheet in manually.'); setTimeout(hideUploadStatus, 4500); return; }
+    openTeamSheetForSetup(S.inlineSheetSide);
+    setTimeout(() => { squad.forEach(p => { const i = $('squadGridInline').querySelector('#sq_' + p.num); if (i) i.value = p.name; }); showUploadStatus('Imported ' + squad.length + ' players — please check the names'); setTimeout(hideUploadStatus, 3500); }, 200);
+  } catch (err) { console.error('Teamsheet import failed', err); showUploadStatus('Could not read that file. You can type the team sheet in manually.'); setTimeout(hideUploadStatus, 4500); }
+}
+async function extractPdfText(file) {
+  if (typeof pdfjsLib === 'undefined') await loadScript('vendor/pdf.min.js');
+  pdfjsLib.GlobalWorkerOptions.workerSrc = 'vendor/pdf.worker.min.js';
+  const pdf = await pdfjsLib.getDocument({ data: await file.arrayBuffer() }).promise; let text = '';
+  for (let i = 1; i <= pdf.numPages; i++) {
+    const content = await (await pdf.getPage(i)).getTextContent(); let lastY = null, line = '';
+    content.items.forEach(it => { const y = it.transform ? Math.round(it.transform[5]) : null; if (lastY !== null && y !== null && Math.abs(y - lastY) > 3) { text += line.trim() + '\n'; line = ''; } line += it.str + ' '; lastY = y; });
+    text += line.trim() + '\n';
+  }
+  return text;
+}
+async function extractDocxText(file) {
+  if (typeof mammoth === 'undefined') await loadScript('vendor/mammoth.browser.min.js');
+  return (await mammoth.extractRawText({ arrayBuffer: await file.arrayBuffer() })).value;
+}
+function showUploadStatus(msg) {
+  let el = $('uploadStatusMsg');
+  if (!el) { el = document.createElement('div'); el.id = 'uploadStatusMsg'; el.setAttribute('role', 'status'); el.style.cssText = 'position:fixed;bottom:100px;left:50%;transform:translateX(-50%);background:var(--lbl);color:var(--bg);padding:10px 20px;border-radius:20px;font-size:14px;font-weight:600;z-index:9999;max-width:90vw;text-align:center'; document.body.appendChild(el); }
+  el.textContent = msg; el.style.display = 'block';
+}
+function hideUploadStatus() { const el = $('uploadStatusMsg'); if (el) el.style.display = 'none'; }
+
+// ── Fixtures ──
+function fixtureStatus(msg, colour) { const st = $('fixtureImportStatus'); if (st) { st.textContent = msg; st.style.display = 'block'; st.style.color = colour || 'var(--lbl3)'; } }
+async function fetchCalendarText(url) {
+  const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null, t = setTimeout(() => ctrl && ctrl.abort(), 15000);
+  try {
+    const http = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.CapacitorHttp; // native fetch: no CORS limits
+    if (http && typeof http.get === 'function') { const r = await http.get({ url, responseType: 'text' }); if (r.status >= 200 && r.status < 300 && typeof r.data === 'string') return r.data; throw new Error('HTTP ' + r.status); }
+    const resp = await fetch(url, { signal: ctrl ? ctrl.signal : undefined, credentials: 'omit', redirect: 'follow' });
+    if (!resp.ok) throw new Error('HTTP ' + resp.status);
+    const txt = await resp.text(); if (txt.length > 2_000_000) throw new Error('too large'); return txt;
+  } finally { clearTimeout(t); }
+}
+function applyFixtures(fixtures, url) {
+  if (!fixtures.length) { fixtureStatus('No fixtures found in that calendar.', 'var(--red)'); return; }
+  const r = store.setFixtures(fixtures, url); if (storageProblem(r)) return;
+  fixtureStatus(`✓ ${fixtures.length} fixture${fixtures.length !== 1 ? 's' : ''} imported`, 'var(--blue)'); renderUpcomingMatches();
+}
+async function importFixturesFromUrl() {
+  const v = U.validateFixtureUrl($('icsUrlInput').value); if (!v.ok) { fixtureStatus(v.error, 'var(--red)'); return; }
+  fixtureStatus('Fetching fixtures…');
+  try { applyFixtures(ICS.parseICS(await fetchCalendarText(v.url)), v.url); }
+  catch (e) { fixtureStatus('Could not fetch fixtures from that link (it may block apps, or you may be offline). You can download the .ics file and use "Import .ics file" instead.', 'var(--red)'); }
+}
+async function handleFixtureFileUpload(e) {
+  const f = e.target.files && e.target.files[0]; if (!f) return;
+  if (f.size > 2_000_000) { fixtureStatus('That file is too large.', 'var(--red)'); return; }
+  try { applyFixtures(ICS.parseICS(await f.text()), ''); } catch (err) { fixtureStatus('Could not read that file.', 'var(--red)'); }
+  e.target.value = '';
+}
+function startMatchFromFixture(idx) {
+  const f = upcomingFixtures()[idx]; if (!f) return;
+  openSetup();
+  setTimeout(() => {
+    const fill = (selId, nameRowId, nameId, side, nm) => {
+      if (!nm) return; const sel = $(selId), m = Array.from(sel.options).find(o => o.text.toLowerCase() === nm.toLowerCase() && o.value && o.value !== '_other');
+      if (m) { sel.value = m.value; onSetupTeamSelect(side, m.value); } else { sel.value = '_other'; show(nameRowId, true); $(nameId).value = nm; }
+    };
+    fill('setupForSel', 'setupForNameRow', 'setupForName', 'for', f.home); fill('setupAgSel', 'setupAgNameRow', 'setupAgName', 'against', f.away);
+  }, 100);
+}
+
+// ════════════════════════════════════════════════════════
+// MATCH — UI driver on top of RC.engine
+// ════════════════════════════════════════════════════════
+const PAUSE_ICON = '<svg width="13" height="19" viewBox="0 0 13 19" aria-hidden="true" style="display:block;margin:auto"><rect x="0" y="0" width="4" height="19" rx="1.5" fill="currentColor"/><rect x="9" y="0" width="4" height="19" rx="1.5" fill="currentColor"/></svg>';
+let _uiTimer = null, _clockTxt = null, _hb = 0, _cardSig = '', _cardEls = new Map();
+
+function startUiTimer() { if (_uiTimer) return; _uiTimer = setInterval(uiTick, 250); }
+function stopUiTimer() { if (_uiTimer) { clearInterval(_uiTimer); _uiTimer = null; } }
+function uiTick() {
+  if (!M || S._recovering) { stopUiTimer(); return; }
+  const now = Date.now(), info = E.tick(M, now);
+  if (info.clockWentBackwards) { persistMatch(); toast('The phone’s clock changed. Match time has been preserved.', 4000); }
+  updClock(now); updCards(now);
+  if (info.newlyExpired.length) onCardsExpired(info.newlyExpired);
+  if (now - _hb >= 5000) { _hb = now; persistMatch(); }
+  if (M.phase !== 'running') stopUiTimer();
+}
+function updClock(now, force) {
+  const td = $('timerDisp'); if (!td || !M) return;
+  now = now || Date.now();
+  const abs = Math.abs(E.displayMs(M, now));
+  const txt = U.fmtMs(abs);
+  const over = E.isOvertime(M, now), key = txt + '|' + over;
+  if (!force && key === _clockTxt) return;       // only touch the DOM when the visible value changes
+  _clockTxt = key; td.textContent = txt;
+  td.classList.toggle('negative', over); const card = document.querySelector('.timer-card'); if (card) card.classList.toggle('overtime', over);
+  td.setAttribute('aria-label', (M.dir === 'down' ? 'Time remaining ' : 'Match time ') + txt);
+}
+// Yellow-card pills: rebuilt only when the card set changes; otherwise only the changed seconds text is touched.
+function renderCards(force) {
+  if (!M) return;
+  const sig = M.cards.map(c => c.id + (c.expired ? 'x' : '')).join(',');
+  if (!force && sig === _cardSig) return; _cardSig = sig; _cardEls = new Map();
+  [['for', 'ycPillsFor'], ['against', 'ycPillsAg']].forEach(([side, id]) => {
+    const el = $(id); if (!el) return; el.textContent = '';
+    M.cards.filter(c => c.side === side).forEach(c => {
+      const pill = document.createElement('div'); pill.className = 'yc-pill' + (c.expired ? ' expired' : ''); pill.setAttribute('role', 'button'); pill.tabIndex = 0;
+      const tm = document.createElement('span'); tm.className = 'yc-pill-time';
+      const nm = document.createElement('span'); nm.className = 'yc-pill-name'; nm.textContent = c.expired ? (c.playerName ? c.playerName + ' — back on' : 'Back on') : c.playerName;
+      pill.append(tm, nm);
+      if (c.expired) { pill.dataset.act = 'dismissCard'; pill.dataset.id = c.id; pill.setAttribute('aria-label', 'Yellow card expired. Tap to dismiss.'); tm.textContent = 'ON'; }
+      pill.dataset.t = ''; _cardEls.set(c.id, { tm, pill, last: null, card: c }); el.appendChild(pill);
+    });
+  });
+  updCards(Date.now(), true);
+}
+function updCards(now, force) {
+  if (!M) return;
+  if (!_cardSig && !M.cards.length) return;
+  const sig = M.cards.map(c => c.id + (c.expired ? 'x' : '')).join(',');
+  if (sig !== _cardSig) { renderCards(true); return; }
+  _cardEls.forEach((o, id) => {
+    const c = M.cards.find(x => x.id === id); if (!c || c.expired) return;
+    const rem = E.cardRemainingMs(M, c, now), txt = U.fmtMs(Math.ceil(rem / 1000) * 1000);
+    if (force || txt !== o.last) { o.tm.textContent = txt; o.last = txt; o.pill.setAttribute('aria-label', 'Yellow card ' + (c.playerName || '') + ', ' + txt + ' remaining'); }
+  });
+}
+function onCardsExpired(list) {
+  persistMatch(); renderCards(true);
+  list.forEach(c => toast('Yellow card over: ' + (c.playerName || '') + ' (' + sideName(c.side) + ') — back on', 6000));
+  notifyHaptic();
+}
+function notifyHaptic() {
+  try { const P = window.Capacitor && window.Capacitor.Plugins; if (P && P.Haptics) P.Haptics.notification({ type: 'WARNING' }); else if (navigator.vibrate) navigator.vibrate([200, 100, 200]); } catch (e) { /* optional */ }
+}
+// Optional native alert while the app is backgrounded. Only active if the LocalNotifications plugin is installed (see docs).
+function scheduleCardAlerts() {
+  try {
+    const LN = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.LocalNotifications; if (!LN || !M) return;
+    LN.getPending().then(p => { const ids = (p.notifications || []).filter(n => n.id >= 7000000 && n.id < 7100000); return ids.length ? LN.cancel({ notifications: ids }) : null; }).then(() => {
+      if (M.phase !== 'running') return; const now = Date.now(), items = [];
+      M.cards.filter(c => !c.expired).forEach((c, i) => items.push({ id: 7000000 + i, title: 'Yellow card over', body: (c.playerName || 'Player') + ' (' + sideName(c.side) + ') can return', schedule: { at: new Date(now + E.cardRemainingMs(M, c, now)) } }));
+      if (items.length) LN.schedule({ notifications: items });
+    }).catch(() => {});
+  } catch (e) { /* optional */ }
+}
+
+// ── Screen wake lock ──
+let _wl = null;
+async function acquireWakeLock() {
+  try {
+    const P = window.Capacitor && window.Capacitor.Plugins; if (P && P.KeepAwake) { P.KeepAwake.keepAwake(); return; }
+    if (!('wakeLock' in navigator) || _wl) return;
+    _wl = await navigator.wakeLock.request('screen'); _wl.addEventListener('release', () => { _wl = null; });
+  } catch (e) { _wl = null; }
+}
+function releaseWakeLock() {
+  try { const P = window.Capacitor && window.Capacitor.Plugins; if (P && P.KeepAwake) P.KeepAwake.allowSleep(); } catch (e) { /* ignore */ }
+  try { if (_wl) { _wl.release(); _wl = null; } } catch (e) { _wl = null; }
+}
+
+/** Single source of truth for button / label state, derived from M.phase. */
+function syncMatchUI() {
+  if (!M) return;
+  const ph = M.phase, running = ph === 'running', live = ph === 'running' || ph === 'paused';
+  const main = $('mainBtn'); main.innerHTML = running ? PAUSE_ICON : '▶'; main.setAttribute('aria-label', running ? 'Pause clock' : (ph === 'ready' ? 'Start match' : 'Resume clock'));
+  main.disabled = !(ph === 'ready' || live);
+  const hb = $('halfBtn'); hb.style.display = ''; hb.textContent = M.half === 1 ? 'HT' : 'FT'; hb.disabled = !live; hb.setAttribute('aria-label', M.half === 1 ? 'End first half' : 'End match (full time)');
+  $('ycBtn').disabled = !live; $('ycBtn').setAttribute('aria-label', 'Yellow card');
+  ['b_try', 'b_pengoal', 'b_dropgoal', 'b_penaltytry'].forEach(id => { $(id).disabled = !live; });
+  const td = $('timerDisp'); td.classList.toggle('live', running); td.classList.toggle('paused', ph === 'paused');
+  gset('timerLbl', 'textContent', ph === 'ready' ? 'Tap ▶ to begin — ' + M.halfMins + ' min halves' : running ? (M.half === 1 ? 'First half — in progress' : 'Second half — in progress') : ph === 'paused' ? 'Paused' : ph === 'halftime' ? 'Half time' : 'Full time');
+  gset('matchHalfLbl', 'textContent', ph === 'fulltime' || ph === 'halftime' || ph === 'ready' ? '' : (M.half === 1 ? '1st half' : '2nd half'));
+  gcls('htBanner', ph === 'halftime' ? 'add' : 'remove', 'show');
+  if (ph === 'halftime') { gset('htTimerLbl', 'textContent', 'First half ended at'); gset('htTimerDisp', 'textContent', fmtMs(M.firstHalfPlayedMs)); }
+  const ft = ph === 'fulltime'; gcls('ftBanner', ft ? 'add' : 'remove', 'show');
+  document.querySelector('.timer-ctrls').style.display = ft ? 'none' : ''; document.querySelector('.scoring-card').style.display = ft ? 'none' : '';
+  if (ft) gset('ftScore', 'textContent', scoreLine());
+  show('matchShareBtn', true); show('adjustClockBtn', ph === 'paused' || ph === 'running', 'inline-block');
+  updScore(); updUndo(); updClock(Date.now(), true); renderCards(true);
+  if (S._recovering) { updClock(M.lastSeenAt, true); return; }
+  if (running) startUiTimer(); else stopUiTimer();
+  if (live) acquireWakeLock(); else releaseWakeLock();
+  scheduleCardAlerts();
+}
+function scoreLine() { const s = E.score(M); return `${M.myTeam} ${s.for} – ${s.against} ${M.opp}`; }
+function updScore() { if (!M) return; const s = E.score(M); gset('scoreFor', 'textContent', String(s.for)); gset('scoreAg', 'textContent', String(s.against)); $('scoreFor').setAttribute('aria-label', M.myTeam + ' score ' + s.for); $('scoreAg').setAttribute('aria-label', M.opp + ' score ' + s.against); }
+function evLabel(e) {
+  const who = (name, num) => name ? `${name} (#${num})` : num ? `#${num}` : 'Unknown';
+  switch (e.type) {
+    case 'try': return 'Try by ' + who(e.scorerName, e.scorer);
+    case 'conversion': return 'Conversion by ' + who(e.kickerName, e.kicker);
+    case 'conversion-missed': return 'Conversion missed by ' + who(e.kickerName, e.kicker);
+    case 'pengoal': return 'Penalty goal by ' + who(e.kickerName, e.kicker);
+    case 'dropgoal': return 'Drop goal by ' + who(e.kickerName, e.kicker);
+    case 'penaltytry': return 'Penalty try';
+    case 'yc': return e.label || 'Yellow card';
+    default: return e.txt || 'Match event';
+  }
+}
+function tlRows(evs, editable) {
+  return evs.map(e => {
+    const dot = e.type === 'yc' ? 'yc' : e.type === 'sys' ? 'sys' : e.side === 'for' ? 'for' : 'ag';
+    const pending = e.type === 'try' && e.conv === 'pending' && editable ? ' <span class="tl-pend">conversion?</span>' : '';
+    const act = editable && e.type !== 'sys' ? ` data-act="evOpts" data-id="${esc(U.safeId(e.id))}" role="button" tabindex="0" aria-label="Event options: ${esc(evLabel(e))}"` : '';
+    return `<div class="tl-row${act ? ' tl-tap' : ''}"${act}><div class="tl-dot ${dot}"></div><div class="tl-t">${fmtMs(e.ts)}</div><div class="tl-chip">${esc(e.side === 'for' ? M.myTeam : e.side ? M.opp : 'Match')}</div><div class="tl-lbl">${esc(evLabel(e))}${pending}</div><div class="tl-score">${e.pts ? '+' + e.pts : '—'}</div></div>`;
+  }).join('');
+}
+function renderTl() { const b = $('tlBody'); if (!b || !M) return; b.innerHTML = M.evs.length ? tlRows(M.evs, M.phase !== 'fulltime') : '<div class="tl-empty">No events yet</div>'; }
+function updUndo() {
+  const b = $('undoBtn'); if (!b || !M) return; const e = E.lastUndoable(M);
+  b.disabled = !e || M.phase === 'fulltime'; b.textContent = e ? '↩ Undo: ' + evLabel(e) : '↩ Undo last event';
+}
+function afterChange() { persistMatch(); updScore(); renderTl(); updUndo(); renderCards(true); scheduleCardAlerts(); }
+
+function startMatch() {
+  const forSel = $('setupForSel').value;
+  let myTeam = forSel === '_other' ? ($('setupForName').value.trim() || 'Home') : (S._setupForTeamName || 'Home');
+  if (forSel && forSel !== '_other' && !S._setupForTeamName) { const t = S.teams.find(x => x.id === forSel); if (t) { myTeam = t.name; S.mySquad = JSON.parse(JSON.stringify(t.squad || [])); S._setupForTeamKickers = JSON.parse(JSON.stringify(t.kickers || [])); } }
+  const agSel = $('setupAgSel').value;
+  const opp = agSel && agSel !== '_other' ? (S._setupAgTeamName || 'Away Team') : ($('setupAgName').value.trim() || 'Away Team');
+  const hv = $('setupHalf').value, yv = $('setupYC').value;
+  const halfMins = hv === 'custom' ? parseInt($('customHalfVal').value || '40', 10) : parseInt(hv, 10);
+  const ycMins = yv === 'custom' ? parseInt($('customYCVal').value || '10', 10) : parseInt(yv, 10);
+  if (M && M.phase !== 'fulltime') { toast('A match is already open.'); return; }
+  M = E.create({ myTeam, opp, halfMins, ycMins, dir: $('setupDir').value, kickoffTeam: $('toggleAg').checked && !$('toggleFor').checked ? 'against' : 'for',
+    mySquad: S.mySquad || [], oppSquad: S.oppSquad || [], myKickers: S._setupForTeamKickers || [], oppKickers: S._setupOppTeamKickers || [] }, Date.now());
+  _clockTxt = null; _cardSig = ''; S._warnedQuota = false;
+  gset('matchTitle', 'textContent', `${M.myTeam} vs ${M.opp}`); gset('scoreMyName', 'textContent', M.myTeam); gset('scoreOppName', 'textContent', M.opp);
+  closePage('pg-setup'); openPage('pg-match'); renderTl(); syncMatchUI(); persistMatch();
+}
+function handleMain() {
+  if (!M) return; const now = Date.now();
+  if (M.phase === 'running') E.pause(M, now); else E.start(M, now);
+  persistMatch(); renderTl(); syncMatchUI();
+}
+function handleHalf() {
+  if (!M) return;
+  if (M.half === 1) askConfirm('End first half?', 'The clock stops and half time begins.', 'Half time', () => { E.endFirstHalf(M, Date.now()); persistMatch(); renderTl(); syncMatchUI(); });
+  else askConfirm('End the match?', 'This records full time and saves the match to your history.', 'Full time', finishMatch);
+}
+function resumeFromHT() { if (!M) return; E.startSecondHalf(M, Date.now()); persistMatch(); renderTl(); syncMatchUI(); }
+function saveMatchOnce() {
+  if (!M || M.savedToHistory) return true;
+  const r = store.addMatch(E.toHistoryRecord(M, Date.now()));
+  if (r.ok) { M.savedToHistory = true; store.clearActiveMatch(); return true; }
+  storageProblem(r); return false;
+}
+function finishMatch() {
+  if (!M) return; E.endMatch(M, Date.now());
+  const saved = saveMatchOnce(); if (!saved) persistMatch();  // keep the finished match recoverable if saving failed
+  renderTl(); syncMatchUI(); renderHome();
+  if (saved) toast('Match saved to history');
+}
+function scrollToTimeline() { const tl = document.querySelector('.tl-card'); if (tl) tl.scrollIntoView({ behavior: 'smooth' }); }
+
+// ── leaving ──
+function confirmLeave() {
+  if (!M || M.phase === 'fulltime' || (M.phase === 'ready' && !M.evs.some(e => e.type !== 'sys'))) { leaveToSetupOrHome(); return; }
+  $('dlg-leave').classList.add('show');   // NOTE: deliberately does not touch the match clock
+}
+function closeLeaveDlg() { $('dlg-leave').classList.remove('show'); }
+function leaveSaveAndExit() { closeLeaveDlg(); if (!M) return; E.endMatch(M, Date.now()); saveMatchOnce(); leaveToSetupOrHome(); }
+function leaveDiscard() {
+  closeLeaveDlg();
+  askConfirm('Discard this match?', 'The score and timeline will be deleted and cannot be recovered.', 'Discard', () => leaveToSetupOrHome(), true);
+}
+function leaveToSetupOrHome() {
+  const prev = M;
+  if (prev && !prev.viewOnly && prev.phase === 'fulltime' && !prev.savedToHistory && !saveMatchOnce()) return; // never drop an unsaved finished match
+  stopUiTimer(); releaseWakeLock(); store.clearActiveMatch(); M = null; _cardSig = ''; _clockTxt = null; scheduleCardAlertsCancel();
+  renderHome(); closePage('pg-match');
+  if (prev && !prev.viewOnly && prev.phase !== 'fulltime') restoreSetupFromMatch(prev);
+}
+function scheduleCardAlertsCancel() { try { const LN = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.LocalNotifications; if (LN) LN.getPending().then(p => { const ids = (p.notifications || []).filter(n => n.id >= 7000000 && n.id < 7100000); if (ids.length) LN.cancel({ notifications: ids }); }); } catch (e) { /* optional */ } }
+function restoreSetupFromMatch(m) {
+  openSetup();
+  const std = ['40', '35', '30', '25', '20', '7', '10'], hv = String(m.halfMins);
+  if (std.includes(hv)) { $('setupHalf').value = hv; show('customHalfRow', false); } else { $('setupHalf').value = 'custom'; $('customHalfVal').value = hv; show('customHalfRow', true); }
+  $('setupDir').value = m.dir || 'up';
+  const yv = String(m.ycMins || 10); if (['10', '5', '2'].includes(yv)) { $('setupYC').value = yv; show('customYCRow', false); } else { $('setupYC').value = 'custom'; $('customYCVal').value = yv; show('customYCRow', true); }
+  const pick = (selId, rowId, nameId, side, nm) => { const sel = $(selId), mt = Array.from(sel.options).find(o => o.text === nm && o.value && o.value !== '_other'); if (mt) { sel.value = mt.value; show(rowId, false); onSetupTeamSelect(side, mt.value); } else if (nm) { sel.value = '_other'; show(rowId, true); $(nameId).value = nm; } };
+  pick('setupForSel', 'setupForNameRow', 'setupForName', 'for', m.myTeam); pick('setupAgSel', 'setupAgNameRow', 'setupAgName', 'against', m.opp);
+  $('toggleFor').checked = m.kickoffTeam === 'for'; $('toggleAg').checked = m.kickoffTeam === 'against';
+}
+function returnHome() { stopUiTimer(); releaseWakeLock(); store.clearActiveMatch(); M = null; renderHome(); closePage('pg-match'); }
+
+// ── manual clock correction / crash recovery ──
+function openClockDialog(prefillMs) {
+  const t = prefillMs != null ? prefillMs : E.displayMs(M, Date.now()), abs = Math.max(0, Math.abs(t));
+  $('clkMin').value = Math.floor(abs / 60000); $('clkSec').value = Math.floor((abs % 60000) / 1000); $('dlg-clock').classList.add('show');
+}
+function applyClockDialog() {
+  const m = Math.max(0, parseInt($('clkMin').value || '0', 10)), s = Math.min(59, Math.max(0, parseInt($('clkSec').value || '0', 10)));
+  E.setDisplayClock(M, (m * 60 + s) * 1000, Date.now()); $('dlg-clock').classList.remove('show'); persistMatch(); syncMatchUI(); toast('Clock set to ' + U.fmtMs((m * 60 + s) * 1000));
+}
+function cancelClockDialog() { $('dlg-clock').classList.remove('show'); }
+function showRecoveryDialog(info) {
+  const away = Math.max(0, info.gapMs), mins = Math.round(away / 60000);
+  gset('recSub', 'textContent', `${scoreLine()}. The app was closed or suspended for about ${mins < 1 ? 'a minute' : mins + ' min'} while the clock was running. Was play continuing?`);
+  gset('recContinue', 'textContent', 'Yes — clock kept running');
+  gset('recLast', 'textContent', 'No — resume paused at ' + U.fmtMs(Math.abs(E.displayMs(M, M.lastSeenAt))));
+  $('dlg-recover').classList.add('show');
+}
+function recoverChoice(choice) {
+  $('dlg-recover').classList.remove('show');
+  if (choice === 'discard') {
+    askConfirm('Discard this match?', 'The score and timeline will be deleted and cannot be recovered.', 'Discard',
+      () => { S._recovering = false; store.clearActiveMatch(); M = null; closePage('pg-match'); renderHome(); }, true, () => $('dlg-recover').classList.add('show'));
+    return;
+  }
+  S._recovering = false; E.applyRecovery(M, choice, Date.now());
+  persistMatch(); renderTl(); syncMatchUI();
+  if (choice === 'manual') openClockDialog(E.displayMs(M, Date.now()));
+}
+
+function restoreActiveMatch() {
+  const saved = store.getActiveMatch(); if (!saved) return;
+  M = saved; _clockTxt = null; _cardSig = '';
+  if (M.phase === 'fulltime') { if (!M.savedToHistory) { saveMatchOnce(); renderHome(); } M = null; return; }
+  const info = E.recover(M, Date.now());
+  gset('matchTitle', 'textContent', `${M.myTeam} vs ${M.opp}`); gset('scoreMyName', 'textContent', M.myTeam); gset('scoreOppName', 'textContent', M.opp);
+  openPage('pg-match'); renderTl();
+  if (info.needsChoice) {
+    // freeze everything until the coach decides: no ticks, no saves, so the "last seen" time is preserved
+    S._recovering = true; syncMatchUI(); showRecoveryDialog(info);
+  } else syncMatchUI();
+  setTimeout(() => toast('Match restored', 2500), 300);
+}
+
+// ════════════════════════════════════════════════════════
+// SCORING FLOW
+// ════════════════════════════════════════════════════════
+function canScore() { return M && (M.phase === 'running' || M.phase === 'paused'); }
+function beginScore(ty) {
+  if (!canScore()) return;
+  S.pendType = ty; S.opId = U.newId('op'); S._convTryId = null;
+  if (ty === 'penaltytry') openWhoSheet(true, false, false); else if (ty === 'pengoal' || ty === 'dropgoal') openWhoSheet(false, false, true); else openWhoSheet(false, true, false);
+}
+function openWhoSheet(teamOnly, showScorer, kickerOnly) {
+  S._whoTeamOnly = teamOnly; S._whoShowScorer = showScorer; S._whoKickerOnly = kickerOnly;
+  gset('tpFor', 'textContent', M.myTeam); gset('tpAg', 'textContent', M.opp);
+  gset('whoTitle', 'textContent', S.pendType === 'yc' ? 'Yellow card — which team?' : kickerOnly ? 'Who took the kick?' : teamOnly ? 'Penalty try — which team?' : 'Who scored?');
+  const g = $('scorerGrid'); g.style.display = 'none'; g.innerHTML = ''; show('whoConfirmBtn', false); show('whoSkipBtn', false);
+  S.selScorerNum = null; S.whoTeamSelected = null; document.querySelectorAll('.tp-btn').forEach(b => b.classList.remove('sel')); openOvl('ovl-who');
+}
+function setWhoTeam(side) {
+  S.whoTeamSelected = side; document.querySelectorAll('.tp-btn').forEach(b => b.classList.remove('sel')); $(side === 'for' ? 'tpFor' : 'tpAg').classList.add('sel');
+  if (S._whoKickerOnly) { S.pendSide = side; openKickerSheet(side); }
+  else if (S._whoTeamOnly) confirmWho();
+  else { buildPlayerGrid('scorerGrid', side === 'for' ? M.mySquad : M.oppSquad, num => { S.selScorerNum = num; confirmWho(); }, true); show('whoConfirmBtn', true); show('whoSkipBtn', true); }
+}
+/** Build a tappable player grid with textContent only. A tap selects AND proceeds (undo makes this safe, and it is much faster). */
+function buildPlayerGrid(gridId, squad, onPick, withSelection) {
+  const g = $(gridId); g.innerHTML = ''; g.style.display = 'grid';
+  const list = squad && squad.length ? squad : Array.from({ length: 23 }, (_, i) => ({ num: i + 1, name: '' }));
+  list.forEach(p => {
+    const b = document.createElement('button'); b.className = 'sc-btn'; b.type = 'button';
+    const n = document.createElement('div'); n.className = 'sc-n'; n.textContent = p.num || '—'; b.appendChild(n);
+    if (p.name) { const nm = document.createElement('div'); nm.className = 'sc-nm'; nm.textContent = p.name; b.appendChild(nm); }
+    b.setAttribute('aria-label', 'Number ' + p.num + (p.name ? ' ' + p.name : ''));
+    b.onclick = () => { g.querySelectorAll('.sc-btn').forEach(x => x.classList.remove('sel')); b.classList.add('sel'); onPick(p.num); };
+    g.appendChild(b);
+  });
+}
+function confirmWho(skip) {
+  if (!M) return;
+  if (!S.whoTeamSelected) { toast('Select a team first'); return; }
+  S.pendSide = S.whoTeamSelected;
+  if (!S._whoTeamOnly) S.pendScorer = skip ? null : S.selScorerNum;
+  const now = Date.now();
+  if (S.pendType === 'yc') { closeOvl('ovl-who'); logYC(); return; }
+  if (S.pendType === 'penaltytry') {
+    const r = E.recordPenaltyTry(M, { side: S.pendSide }, now, S.opId); closeOvl('ovl-who'); if (!r.duplicate) afterChange(); S.pendType = null; return;
+  }
+  if (S.pendType === 'try') {
+    const r = E.recordTry(M, { side: S.pendSide, scorer: S.pendScorer }, now, S.opId);
+    if (r.duplicate) return;                      // rapid double tap: ignore
+    if (!r.ok) { closeOvl('ovl-who'); return; }
+    S._convTryId = r.event.id; afterChange(); closeOvl('ovl-who');
+    gset('convSub', 'textContent', 'For ' + sideName(S.pendSide)); openOvl('ovl-conv'); return;
+  }
+  openKickerSheet(S.pendSide);
+}
+function resolveConv(outcome) {
+  // outcome: true = made, false = missed, null = no attempt, 'later' = decide later (try stays recorded as pending)
+  if (outcome === 'later') { closeOvl('ovl-conv'); S.pendType = null; S._convTryId = null; toast('Try recorded — tap it in the timeline to add the conversion'); return; }
+  const t = M.evs.find(e => e.id === S._convTryId); if (!t) { closeOvl('ovl-conv'); return; }
+  if (outcome === null) { E.resolveConversion(M, t.id, 'none', null, Date.now()); closeOvl('ovl-conv'); S.pendType = null; S._convTryId = null; afterChange(); return; }
+  S._convOutcome = outcome ? 'made' : 'missed'; S.pendSide = t.side; S.pendType = 'try'; openKickerSheet(t.side);
+}
+function openKickerSheet(side) {
+  const kickers = (side === 'for' ? M.myKickers : M.oppKickers) || [], sq = side === 'for' ? M.mySquad : M.oppSquad;
+  S.selKickerSide = side; S.selKickerNum = null; closeOvl('ovl-conv');
+  const g = $('kickerGrid');
+  const onPick = num => { S.selKickerNum = num; confirmKicker(); };
+  if (kickers.length) {
+    buildPlayerGrid('kickerGrid', kickers, onPick);
+    const more = document.createElement('button'); more.className = 'sc-btn'; more.style.cssText = 'grid-column:1/-1;margin-top:6px'; more.textContent = 'Other players →'; more.onclick = () => buildPlayerGrid('kickerGrid', sq, onPick);
+    g.appendChild(more);
+  } else buildPlayerGrid('kickerGrid', sq, onPick);
+  openOvl('ovl-kicker');
+}
+function selectKickerEl(num) { S.selKickerNum = num; }
+function confirmKicker() { finishKick(S.selKickerNum || null); }
+function skipKicker() { finishKick(null); }
+function finishKick(kicker) {
+  closeOvl('ovl-kicker'); if (!M) return; const now = Date.now();
+  if (S.pendType === 'try' && S._convTryId) { E.resolveConversion(M, S._convTryId, S._convOutcome || 'made', kicker, now); }
+  else if (S.pendType === 'pengoal' || S.pendType === 'dropgoal') { const r = E.recordKick(M, { type: S.pendType, side: S.pendSide, kicker }, now, S.opId); if (r.duplicate) return; }
+  S.pendType = null; S.pendSide = null; S.pendScorer = null; S.selKickerNum = null; S._convTryId = null; S._convOutcome = null; afterChange();
+}
+function backFromKicker() { closeOvl('ovl-kicker'); if (S.pendType === 'try') openOvl('ovl-conv'); else if (S._whoKickerOnly) openWhoSheet(false, false, true); }
+
+// ── undo / correction ──
+function undoLast() {
+  if (!canScore()) return; const e = E.lastUndoable(M); if (!e) return;
+  const label = evLabel(e), r = E.undoLast(M); if (r.ok) { afterChange(); toast('Undone: ' + label, 3000); }
+}
+function openEvOpts(id) {
+  const e = M && M.evs.find(x => x.id === id); if (!e || M.phase === 'fulltime') return;
+  S._evId = id; gset('evOptTitle', 'textContent', evLabel(e)); gset('evOptSub', 'textContent', fmtMs(e.ts) + ' · ' + sideName(e.side));
+  show('evOptConv', e.type === 'try', 'block'); gset('evOptConv', 'textContent', e.conv === 'pending' ? 'Add conversion result' : 'Change conversion result');
+  openOvl('ovl-ev-opts');
+}
+function evOptConv() { const e = M.evs.find(x => x.id === S._evId); closeOvl('ovl-ev-opts'); if (!e) return; S._convTryId = e.id; S.pendSide = e.side; S.pendType = 'try'; gset('convSub', 'textContent', 'For ' + sideName(e.side)); openOvl('ovl-conv'); }
+function evOptShare() { const e = M.evs.find(x => x.id === S._evId); closeOvl('ovl-ev-opts'); if (e) openShare(shareEventFor(e)); }
+function evOptDelete() {
+  const e = M.evs.find(x => x.id === S._evId); closeOvl('ovl-ev-opts'); if (!e) return;
+  askConfirm('Delete this event?', evLabel(e) + ' will be removed and the score corrected.', 'Delete', () => { E.removeEvent(M, e.id); afterChange(); toast('Event deleted'); }, true);
+}
+function shareEventFor(e) {
+  if (e.type === 'try') { const c = M.evs.find(x => x.forTry === e.id && x.type === 'conversion'); return { type: c ? 'try+conv' : 'try', side: e.side, ts: e.ts, scorerName: e.scorerName, scorer: e.scorer, kickerName: c ? c.kickerName : '', kicker: c ? c.kicker : null }; }
+  return { type: e.type, side: e.side, ts: e.ts, kickerName: e.kickerName, kicker: e.kicker };
+}
+
+// ── yellow cards ──
+function handleYC() { if (!canScore()) return; S.pendType = 'yc'; S.opId = U.newId('op'); openWhoSheet(false, true, false); show('whoSkipBtn', false); }
+function logYC() {
+  const r = E.addCard(M, { side: S.pendSide, playerNum: S.pendScorer }, Date.now(), S.opId);
+  if (r.reason === 'duplicate') toast('That yellow card was already recorded.');
+  S.pendType = null; S.pendSide = null; S.pendScorer = null; if (r.ok && !r.duplicate) { afterChange(); notifyHaptic(); }
+  if (M.phase === 'running') startUiTimer();
+}
+
+// ── stats / timeline viewers (escaped) ──
+function viewHalfTimeStats() {
+  const evs = M.evs.filter(e => e.type !== 'sys' && e.type !== 'conversion-missed' && e.type !== 'yc'); const mk = () => ({ try: [], pengoal: [], dropgoal: [], conversion: [], penaltytry: [] });
+  const A = { for: mk(), against: mk() };
+  evs.forEach(e => { const b = A[e.side] && A[e.side][e.type]; if (!b) return; const who = (n, num) => n ? `${n} (#${num})` : num ? `#${num}` : 'Unknown'; b.push({ min: Math.floor((e.ts || 0) / 60000) + "'", label: e.type === 'try' ? who(e.scorerName, e.scorer) : e.type === 'penaltytry' ? 'Penalty try' : who(e.kickerName, e.kicker) }); });
+  const block = (label, items) => `<div style="border-bottom:.5px solid var(--sep)"><div class="stats-row" style="border-bottom:none"><span class="stats-label">${label}</span><span class="stats-val">${items.length}</span></div>${items.map(p => `<div style="padding:2px 16px 4px 28px;font-size:12px;color:var(--lbl3)"><span style="font-weight:600;color:var(--lbl);display:inline-block;min-width:30px">${esc(p.min)}</span>${esc(p.label)}</div>`).join('')}${items.length ? '<div style="height:8px"></div>' : ''}</div>`;
+  const card = (name, a) => `<div class="stats-card"><div class="stats-card-hdr"><div class="stats-card-title">${esc(name)}</div></div>${block('Tries', a.try)}${block('Penalty goals', a.pengoal)}${block('Drop goals', a.dropgoal)}${block('Conversions', a.conversion)}${block('Penalty tries', a.penaltytry)}</div>`;
+  const sc = E.score(M);
+  showSubPage('pg-halftime-stats', 'Match Stats', `<div class="page-body"><div class="stats-card"><div class="stats-card-hdr"><div class="stats-card-title">Score</div></div><div style="display:flex;align-items:center;justify-content:space-between;padding:16px;border-bottom:.5px solid var(--sep)"><div><div class="stats-big-score"><span class="stats-team-name">${esc(M.myTeam)}</span>${sc.for}</div></div><div style="text-align:center;color:var(--lbl3)">–</div><div><div class="stats-big-score"><span class="stats-team-name">${esc(M.opp)}</span>${sc.against}</div></div></div></div>${card(M.myTeam, A.for)}${card(M.opp, A.against)}</div>`);
+}
+function showSubPage(id, title, bodyHtml) {
+  closeSubPage(id);
+  const pg = document.createElement('div'); pg.className = 'page open'; pg.id = id; pg.style.backgroundColor = 'var(--bg)';
+  pg.innerHTML = `<div class="nav"><button class="nb" data-close="${id}">← Back</button><div class="nav-title">${esc(title)}</div><div></div></div>` + bodyHtml;
+  $('app').appendChild(pg);
+}
+function closeSubPage(id) { const pg = $(id); if (pg) pg.remove(); }
+function closeStatsModal() { closeSubPage('pg-halftime-stats'); }
+function closeTimelineModal() { closeSubPage('pg-halftime-timeline'); }
+document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-close]'); if (b) closeSubPage(b.dataset.close); });
+function viewHalfTimeTimeline() {
+  showSubPage('pg-halftime-timeline', 'Timeline', `<div class="tl-card" style="margin:8px 12px;flex:1"><div id="htTimelineBody" style="padding:0">${M.evs.length ? tlRows(M.evs, false) : '<div class="tl-empty">No events</div>'}</div></div>`);
+}
+function viewMatchTimeline() {
+  const rec = store.getHistory().find(x => x.id === S._selectedMatchId); closeOvl('ovl-match-options'); if (!rec) return;
+  if (M && M.phase !== 'fulltime') { toast('Finish or leave the current match first.'); return; }
+  const v = E.create({ id: rec.id, myTeam: rec.myTeam, opp: rec.opp, halfMins: rec.halfMins || 40 }, Date.now()); v.evs = rec.evs; v.phase = 'fulltime'; v.half = rec.early ? 1 : 2; v.savedToHistory = true; v.viewOnly = true; M = v;
+  gset('matchTitle', 'textContent', `${rec.myTeam} vs ${rec.opp}`); gset('scoreMyName', 'textContent', rec.myTeam); gset('scoreOppName', 'textContent', rec.opp);
+  _cardSig = ''; renderTl(); syncMatchUI(); gset('scoreFor', 'textContent', String(rec.scFor)); gset('scoreAg', 'textContent', String(rec.scAg)); gset('ftScore', 'textContent', `${rec.myTeam} ${rec.scFor} – ${rec.scAg} ${rec.opp}`); openPage('pg-match');
+}
+
+// ════════════════════════════════════════════════════════
+// SHARE (always explicit and user-initiated — no interruptions after scoring)
+// ════════════════════════════════════════════════════════
+function buildShareText(ev) {
+  const home = M.myTeam, away = M.opp, sc = E.score(M), score = `${home} ${sc.for} – ${sc.against} ${away}`;
+  const min = Math.floor((ev.ts || 0) / 60000) + "'", tag = '\n\nScore update via RugbyCoach.AI — live match tracking for grassroots rugby';
+  const p = (n, num) => n ? n : num ? `Number ${num}` : 'the team', k = (n, num) => n ? n : num ? `Number ${num}` : 'the kicker', team = ev.side === 'for' ? home : away;
+  let h;
+  if (ev.type === 'try') h = `🏉 TRY! ${p(ev.scorerName, ev.scorer)} touches down for ${team}!`;
+  else if (ev.type === 'try+conv') h = `🏉 TRY & CONVERSION! ${p(ev.scorerName, ev.scorer)} scores, ${k(ev.kickerName, ev.kicker)} adds the extras for ${team}!`;
+  else if (ev.type === 'pengoal') h = `🎯 PENALTY! ${k(ev.kickerName, ev.kicker)} splits the posts for ${team}!`;
+  else if (ev.type === 'dropgoal') h = `🎯 DROP GOAL! ${k(ev.kickerName, ev.kicker)} for ${team}!`;
+  else if (ev.type === 'penaltytry') h = `🏉 PENALTY TRY! ${team} awarded 7 points!`;
+  else h = `📊 Score update — ${team}`;
+  return `${h}\n${score} | ${min}${tag}`;
+}
+function openShare(ev) {
+  if (!M) return;
+  const sc = E.score(M), txt = ev ? buildShareText(ev) : `${M.phase === 'fulltime' ? 'Full time: ' : ''}${M.myTeam} ${sc.for} – ${sc.against} ${M.opp}\n\nScore update via RugbyCoach.AI — live match tracking for grassroots rugby`;
+  gset('sharePreview', 'textContent', txt); openOvl('ovl-share');
+}
+function getShareText() { const el = $('sharePreview'); return el ? el.textContent : ''; }
+function openExternal(url) { if (U.isSafeExternalUrl(url)) window.open(url, '_blank', 'noopener'); }
+function shareWhatsApp() { openExternal('https://wa.me/?text=' + encodeURIComponent(getShareText())); closeOvl('ovl-share'); }
+function shareFacebook() { openExternal('https://www.facebook.com/sharer/sharer.php?quote=' + encodeURIComponent(getShareText())); closeOvl('ovl-share'); }
+function shareX() { openExternal('https://twitter.com/intent/tweet?text=' + encodeURIComponent(getShareText())); closeOvl('ovl-share'); }
+function shareNative() { const txt = getShareText(); if (navigator.share) navigator.share({ text: txt }).then(() => closeOvl('ovl-share')).catch(() => {}); else copyShare(); }
+function copyShare() {
+  const txt = getShareText(), done = () => { toast('Copied'); closeOvl('ovl-share'); };
+  if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).then(done, () => toast('Could not copy')); else toast('Copy is not available on this device');
+}
+
+// ════════════════════════════════════════════════════════
+// BACKUP / EXPORT (local only)
+// ════════════════════════════════════════════════════════
+async function exportBackup() {
+  const json = JSON.stringify(store.exportAll(), null, 2), name = 'rugbycoach-backup-' + new Date().toISOString().slice(0, 10) + '.json';
+  try {
+    if (typeof File === 'function' && navigator.canShare && navigator.canShare({ files: [new File([json], name, { type: 'application/json' })] })) { await navigator.share({ files: [new File([json], name, { type: 'application/json' })], title: 'RugbyCoach.AI backup' }); return; }
+  } catch (e) { if (e && e.name === 'AbortError') return; }
+  try { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([json], { type: 'application/json' })); a.download = name; document.body.appendChild(a); a.click(); a.remove(); toast('Backup saved'); return; } catch (e) { /* fall through */ }
+  try { await navigator.clipboard.writeText(json); toast('Backup copied to the clipboard — paste it into Notes or an email to keep it safe.', 5000); } catch (e) { toast('Could not export on this device.'); }
+}
+async function importBackupFile(e) {
+  const f = e.target.files && e.target.files[0]; if (!f) return;
+  try { const r = store.importAll(JSON.parse(await f.text())); if (!r.ok) toast(r.error, 5000); else { S.teams = store.getTeams(); renderHome(); toast(`Imported ${r.teamsAdded} team(s) and ${r.matchesAdded} match(es).`, 4000); } }
+  catch (err) { toast('That file could not be read as a RugbyCoach.AI backup.', 5000); }
+  e.target.value = '';
+}
+
+// ════════════════════════════════════════════════════════
+// CLUB AUTOCOMPLETE (optional; silently disabled when offline)
+// ════════════════════════════════════════════════════════
+let _acTimer = null, _acInput = null, _acList = [];
+function initClubAutocomplete(inputId) {
+  const inp = $(inputId); if (!inp) return;
+  inp.addEventListener('input', function () { clearTimeout(_acTimer); const q = this.value.trim(); if (q.length < 2 || !online || !online.available()) { hideClubAc(); return; } _acTimer = setTimeout(() => fetchClubAc(inp, q), 300); });
+  inp.addEventListener('blur', () => setTimeout(hideClubAc, 300));
+}
+async function fetchClubAc(inp, q) { const names = await online.searchClubs(q); if (!names.length || document.activeElement !== inp) { hideClubAc(); return; } renderClubAc(inp, names); }
+function renderClubAc(inp, names) {
+  const drop = $('clubAcDrop'); if (!drop) return; _acInput = inp; _acList = names;
+  const rect = inp.getBoundingClientRect(), vvh = window.visualViewport ? window.visualViewport.height : window.innerHeight, below = vvh - rect.bottom - 8, h = Math.min(220, names.length * 49);
+  Object.assign(drop.style, { position: 'fixed', left: '14px', right: '14px', maxHeight: '220px', bottom: 'auto', top: (below >= 100 ? rect.bottom + 4 : Math.max(8, rect.top - h - 4)) + 'px' });
+  drop.textContent = ''; names.forEach((n, i) => { const d = document.createElement('div'); d.className = 'club-sug-item'; d.textContent = n; d.dataset.i = i; drop.appendChild(d); });
+  drop.style.display = 'block';
+}
+function hideClubAc() { const d = $('clubAcDrop'); if (d) d.style.display = 'none'; _acInput = null; }
+document.addEventListener('pointerdown', e => {
+  const it = e.target.closest && e.target.closest('#clubAcDrop .club-sug-item'); if (!it || !_acInput) return; e.preventDefault();
+  const name = _acList[+it.dataset.i]; if (name) { _acInput.value = name; if (_acInput.id === 'setupForName') S._setupForTeamName = name; else if (_acInput.id === 'setupAgName') S._setupAgTeamName = name; _acInput.focus(); } hideClubAc();
+});
+
+// ════════════════════════════════════════════════════════
+// LIFECYCLE
+// ════════════════════════════════════════════════════════
+/* iOS may suspend JavaScript at any moment. Nothing here depends on timers firing: the engine derives
+ * the clock from wall-clock timestamps, state is persisted on every transition and on every hide, and the
+ * UI re-syncs from the engine whenever the page becomes visible again. */
+function onHidden() { if (M && M.phase !== 'fulltime') persistMatch(); }
+function onVisible() {
+  if (!M) return;
+  if (S._recovering) return;
+  if (M.phase === 'running') { uiTick(); startUiTimer(); }
+  if (M.phase === 'running' || M.phase === 'paused') acquireWakeLock();
+  updClock(Date.now(), true);
+}
+document.addEventListener('visibilitychange', () => { if (document.hidden) onHidden(); else onVisible(); });
+window.addEventListener('pagehide', onHidden);
+window.addEventListener('pageshow', e => { if (e.persisted) onVisible(); });
+window.addEventListener('beforeunload', onHidden);
+
+function bindSettings() {
+  $('setDir').addEventListener('change', e => saveSetting('dir', e.target.value));
+  $('setHalf').addEventListener('change', e => saveSetting('half', e.target.value));
+}
+
+// ════════════════════════════════════════════════════════
+// INIT — fully offline; online services start afterwards and can fail without consequence
+// ════════════════════════════════════════════════════════
+function init() {
+  try { load(); } catch (e) { console.error('load failed', e); }
+  renderAccount(); renderHome(); bindSettings();
+  initClubAutocomplete('setupForName'); initClubAutocomplete('setupAgName');
+  try { restoreActiveMatch(); } catch (e) { console.error('restore failed', e); }
+  setTimeout(initOnline, 0);
+}
+init();
