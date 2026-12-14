@@ -18,13 +18,13 @@ Legend: **P0** before next App Store release · **P1** next sprint · **P2** lat
 11. ☐ **Edit event** (change scorer/team/minute) — today you can delete & re-add, change a conversion result, and undo.
 12. ☐ **Event-less score correction** ("set score to 12–7") if coaches want it; currently corrections go through events so score ≡ timeline.
 13. ☐ History: "resume a finished match by mistake" (re-open from history) — risky for data integrity; design first.
-14. ☐ Teamsheet import: paste-text box and a review screen; test against 5 real PDFs/DOCX from clubs (parser is heuristic).
+14. ☐ Teamsheet import: **unhide the ↑ Upload buttons** (code is ready and unit-tested, UI entry is hidden as in the baseline) after testing against 5 real club PDFs/DOCX; paste-text box and a review screen; test against 5 real PDFs/DOCX from clubs (parser is heuristic).
 15. ☐ Squad > 23 players / non-numeric shirt (sevens, subs) — current model is slots 1–23.
 
 ## P2 — structure & performance
 16. ☐ **Remove the 98 inline `onclick=`** (delegated handlers like the dynamic lists) → then enable a strict **CSP** and test it in WKWebView.
 17. ☐ Split `index.html` CSS into `styles.css` and the markup of overlays into templates; move `app.js` rendering into `ui-*.js` modules (match, setup, settings).
-18. ☐ IndexedDB: **not needed now** — localStorage holds ~5 MB; a match is ~5–15 KB so ≈ 300+ matches fit; export + quota warnings exist. Revisit when branded-scorecard images or season analytics need blob storage (see monetisation).
+18. ☐ IndexedDB: **not needed now** — localStorage holds ~5 MB; a match is a few KB (estimate, not measured on device); export + quota warnings exist. Revisit when branded-scorecard images or season analytics need blob storage (see monetisation).
 19. ☐ Lazy-load `vendor/supabase.js` (222 KB) only when the Account page or club search is first used.
 20. ☐ Android: decide support; remove or use the unused foreground-service plugin; build in Android Studio.
 21. ☐ Dependabot/`npm audit` (Capacitor 8.x, sharp) — `npm install` reported advisories; triage.

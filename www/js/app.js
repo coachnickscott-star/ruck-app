@@ -212,6 +212,8 @@ function deleteMatch() {
   const id = S._selectedMatchId; closeOvl('ovl-match-options');
   askConfirm('Delete this match?', 'It will be removed from your match history.', 'Delete', () => { store.deleteMatch(id); renderRecentMatches(); }, true);
 }
+function openPrivacyPage() { openPage('pg-privacy'); }
+function openHelpPage() { openPage('pg-help'); }
 function openAddTeam() { S.editTeamId = null; openEditTeam(null); }
 function openSettings() {
   openPage('pg-settings'); renderAccount();
