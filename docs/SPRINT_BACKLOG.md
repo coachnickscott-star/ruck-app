@@ -11,23 +11,23 @@ Legend: **P0** before next App Store release · **P1** next sprint · **P2** lat
 6. ☐ Push to GitHub triggers CI for the first time — fix anything it surfaces.
 
 ## P1 — reliability & match-day polish
-7. ☐ **Install native plugins** and test on device: `@capacitor-community/keep-awake` (if WKWebView wake-lock proves unreliable), `@capacitor/local-notifications` (yellow-card expiry while locked — iOS cannot run JS in the background, so a *scheduled local notification* is the only way), `@capacitor/haptics`. JS hooks already exist (`scheduleCardAlerts`, `acquireWakeLock`, `notifyHaptic`). Needs notification-permission prompt wording and `NSUserNotificationsUsageDescription`-style copy review.
-8. ☐ **Real-browser E2E** (Playwright WebKit) replacing jsdom for layout/touch checks and a screenshot pass on iPhone SE/13/15 Pro Max viewports.
-9. ☐ **Dark-mode / outdoor contrast audit** with a measured tool (only the light-mode `--lbl3` and card pill colours were adjusted).
-10. ☐ **Accessibility pass with VoiceOver**: ovl/dialog focus management (`role=dialog` added, but focus is not trapped/restored), live-region announcements for score changes, Dynamic Type.
-11. ☐ **Edit event** (change scorer/team/minute) — today you can delete & re-add, change a conversion result, and undo.
+7. ◐ **Native plugins installed (Capacitor-8-compatible: keep-awake 8.0.1, local-notifications 8.3.1, haptics 8.0.2) and wired; logic is tested with faked plugins. STILL NEEDS a device test** (locked-phone notification delivery, wake lock, haptics — `MANUAL_TEST_CHECKLIST.md` D/H). Original note: **Install native plugins** and test on device: `@capacitor-community/keep-awake` (if WKWebView wake-lock proves unreliable), `@capacitor/local-notifications` (yellow-card expiry while locked — iOS cannot run JS in the background, so a *scheduled local notification* is the only way), `@capacitor/haptics`. JS hooks already exist (`scheduleCardAlerts`, `acquireWakeLock`, `notifyHaptic`). Needs notification-permission prompt wording and `NSUserNotificationsUsageDescription`-style copy review.
+8. ✔ **Real-browser E2E** done: Playwright WebKit at 375×667, 390×844, 430×932, network mocked (`npm run test:e2e`, CI job `e2e`). Remaining: Playwright WebKit is not WKWebView, so device runs are still needed. Original: **Real-browser E2E** (Playwright WebKit) replacing jsdom for layout/touch checks and a screenshot pass on iPhone SE/13/15 Pro Max viewports.
+9. ✔ **Dark mode (Auto/Light/Dark setting) + measured contrast** (axe WCAG AA, light and dark, 3 viewports). Outdoor sunlight legibility still needs a real-sun check. Original: **Dark-mode / outdoor contrast audit** with a measured tool (only the light-mode `--lbl3` and card pill colours were adjusted).
+10. ◐ **Accessibility**: dialog focus moved/trapped/restored, background inert, Escape, live-region score announcements, labels, 44pt targets, pinch-zoom allowed — automated; VoiceOver and Dynamic Type on device still to do. Original: **Accessibility pass with VoiceOver**: ovl/dialog focus management (`role=dialog` added, but focus is not trapped/restored), live-region announcements for score changes, Dynamic Type.
+11. ✔ **Edit event** (team, scorer/kicker, type, minute, conversion outcome; undo/delete kept; works for finished/history matches). Original: **Edit event** (change scorer/team/minute) — today you can delete & re-add, change a conversion result, and undo.
 12. ☐ **Event-less score correction** ("set score to 12–7") if coaches want it; currently corrections go through events so score ≡ timeline.
 13. ☐ History: "resume a finished match by mistake" (re-open from history) — risky for data integrity; design first.
 14. ☐ Teamsheet import: **unhide the ↑ Upload buttons** (code is ready and unit-tested, UI entry is hidden as in the baseline) after testing against 5 real club PDFs/DOCX; paste-text box and a review screen; test against 5 real PDFs/DOCX from clubs (parser is heuristic).
 15. ☐ Squad > 23 players / non-numeric shirt (sevens, subs) — current model is slots 1–23.
 
 ## P2 — structure & performance
-16. ☐ **Remove the 98 inline `onclick=`** (delegated handlers like the dynamic lists) → then enable a strict **CSP** and test it in WKWebView.
+16. ◐ Inline handlers **removed** (registry-dispatched). CSP **investigated, not enforced** — see `SECURITY_CSP_AND_DEPENDENCIES.md`; enforcement needs a WKWebView test.
 17. ☐ Split `index.html` CSS into `styles.css` and the markup of overlays into templates; move `app.js` rendering into `ui-*.js` modules (match, setup, settings).
 18. ☐ IndexedDB: **not needed now** — localStorage holds ~5 MB; a match is a few KB (estimate, not measured on device); export + quota warnings exist. Revisit when branded-scorecard images or season analytics need blob storage (see monetisation).
 19. ☐ Lazy-load `vendor/supabase.js` (222 KB): **no longer an option** — authentication is mandatory and needed at launch for the gate/verification.
 20. ☐ Android: decide support; remove or use the unused foreground-service plugin; build in Android Studio.
-21. ☐ Dependabot/`npm audit` (Capacitor 8.x, sharp) — `npm install` reported advisories; triage.
+21. ✔ `npm audit` triaged: all dev/build-tooling, none in the shipped bundle (`SECURITY_CSP_AND_DEPENDENCIES.md`). Open: deliberate Capacitor 8.3→8.7 upgrade with device test.
 
 ## Product / growth
 22. ☐ Monetisation sprint using `MONETISATION_PLAN.md`.
@@ -36,7 +36,9 @@ Legend: **P0** before next App Store release · **P1** next sprint · **P2** lat
 ## Decisions awaiting the owner
 * **D1** Merge `feature/reliability-optimisation` into `main`? (no merge was done)
 * **D2** Privacy wording & single contact address (`PRIVACY_REVIEW.md`).
-* **D3** Install the three optional native plugins (item 7)? Recommended: yes — notifications are the only way to alert a locked phone.
+* **D3** Native plugins: installed as approved; accept after device test.
+* **D8** Pinch-zoom is now allowed (viewport no longer has `user-scalable=no`) for accessibility. Accept?
+* **D9** Enforce a CSP in a TestFlight build first?
 * **D4** Legacy in-progress matches restore *paused* (clock value saved at last event). Accept?
 * **D5** Recovery threshold: ask the coach when the app was away > 15 s with the clock running (adjustable constant `RECOVERY_GAP_MS`).
 * **D6** Keep JSON backup free (recommended) or make it premium.

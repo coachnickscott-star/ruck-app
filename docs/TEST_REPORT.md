@@ -3,7 +3,8 @@
 Run date: 14 Dec 2026 (also green on GitHub Actions, Node 22) · Node v26.14 · macOS (Darwin 27.2) · jsdom 31.3 · `npm test`
 Command: `node --test --test-force-exit test/`
 
-## Automated results — **143 / 143 passing** (counts updated for mandatory authentication)
+## Automated results — **182 / 182 jsdom tests + 150 / 150 real-browser tests passing** (was 143 jsdom; 39 added this sprint)
+Latest status for this branch is in the section “Sprint: native, editing, usability, e2e, security” at the end; the table below is the original per-suite description.
 
 | Suite | Tests | Covers |
 |-------|------:|--------|
@@ -52,3 +53,34 @@ Mutation spot-checks (temporarily breaking the code and confirming tests fail): 
 * Real Keychain round-trip through the app's own adapter: stored in the Keychain, **not** in localStorage, removed on request (throwaway self-test injected into the git-ignored build copy only, then removed).
 * `ai.rugbycoach.app://` is recognised by iOS (“Open in RugbyCoach.AI?”).
 * Not exercisable without human taps / a real mailbox: see `docs/MANUAL_TEST_CHECKLIST.md`.
+
+
+## Sprint: native, editing, usability, e2e, security
+Run on Linux, Node 22, jsdom + Playwright 1.63 WebKit. All network is mocked; no production account or Supabase project was touched.
+
+### jsdom (`npm test`) — 182 / 182
+New: `native.test.js` 16 (keep-awake, haptics, notification scheduling/cancel/permission with faked plugins), `edit.test.js` 13 (incl. a randomised score/stats invariant), `edit-ui.test.js` 8, `handlers.test.js` 2 (no inline handlers; every action registered), +1 regression in `smoke.test.js` (who-sheet left open after the kicker sheet).
+Mutation spot-checks: removing the `phase==='running'` check or the `enabled` check in `syncCardAlerts` made `native.test.js` fail.
+
+### Real browser (`npm run test:e2e`) — 150 / 150 (50 tests × 3 viewports)
+WebKit, iPhone 15 profile at 375×667 (SE), 390×844 (standard), 430×932 (Pro Max). Mock backend in `e2e/fixtures.js`; any request to an unmocked host fails the test.
+| Spec | Covers |
+|---|---|
+| `auth.spec.js` | gate with no guest path, sign-up/confirm, sign-in errors, offline returning user |
+| `match.spec.js` | setup, try+conversion, penalty goal, undo, yellow cards, HT/FT, event edit (team, scorer, minute, conversion) with score/timeline/stats consistency, delete |
+| `native.spec.js` | fake Capacitor bridge: wake lock acquire/release, haptics, permission explainer (never at launch), notification schedule/cancel on pause/resume/remove/finish |
+| `session.spec.js` | kill & relaunch recovery, history open/delete, settings, JSON backup export/import |
+| `usability.spec.js` | axe WCAG AA scan (light+dark), ≥44pt targets, no horizontal overflow, small-screen layout, ≥16px inputs, accidental-press protection, ghost-tap guard, focus trap/restore/Escape/inert, live-region announcements, dark mode |
+| `csp.spec.js` | candidate CSP raises zero violations; proves it is enforced (not shipped) |
+
+### Bugs found by this work and fixed
+* **Pre-existing:** after choosing Penalty/Drop goal the “Who took the kick?” sheet stayed open (found by WebKit run; confirmed on the original code).
+* **Pre-existing:** deleting the last match from History left the stale row in the DOM (`renderRecentMatches`).
+* Match screen was not scrollable on small phones: the timeline was unreachable at 667pt height.
+* Several tap targets <44pt; hidden sheets were in the tab order/accessibility tree; many unlabelled fields.
+
+### NOT verified (needs Xcode / a physical device)
+Real locked-phone notification delivery, WKWebView wake lock, real haptics, VoiceOver and Dynamic Type, outdoor sunlight legibility, pinch/focus zoom, Capacitor CSP compatibility, Android behaviour. See `MANUAL_TEST_CHECKLIST.md` D and H. Playwright WebKit is the same engine family but not WKWebView.
+
+### Dependencies
+`npm audit`: 9 findings, all build tooling (Capacitor CLI chain, `sharp`); none shipped. Triage in `docs/SECURITY_CSP_AND_DEPENDENCIES.md`.

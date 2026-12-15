@@ -39,7 +39,7 @@ Do these on a **physical iPhone** (ideally also an iPhone SE/mini-size screen) w
 - [ ] Give a card at ~3 min from half time; HT; start 2nd half: remaining time is what was left, not reset.
 - [ ] Pause the clock: card time stops. Resume: continues.
 - [ ] Let a card expire in the foreground: pill turns red "back on" and the phone buzzes (if haptics reach WKWebView). Tap pill to dismiss.
-- [ ] Let a card expire while **locked**: nothing happens until unlock (expected — local notifications are not installed yet); on unlock the expiry is flagged immediately.
+- [ ] Enable *Settings → Match Day → Yellow-card alerts*: the explanation appears first, then the iOS permission prompt (never at launch). Lock the phone with a card running: a notification arrives at expiry. Pause → no notification; resume → rescheduled; remove the card or finish the match → cancelled.
 
 ## E. Scoring / one-handed use
 - [ ] Try → tap scorer → "Decide later" → later tap the try in the timeline → add conversion. Score correct.
@@ -59,3 +59,15 @@ Do these on a **physical iPhone** (ideally also an iPhone SE/mini-size screen) w
 ## G. Release hygiene
 - [ ] No ATT ("Allow tracking") prompt on first launch.
 - [ ] App Store Connect: app privacy answers updated (no ads/tracking) — see `docs/PRIVACY_REVIEW.md`.
+
+## H. Native functionality and accessibility added on this branch (device only — NOT verified by automation)
+- [ ] Keep-awake: screen stays on while a match runs/paused and is released after full time / leaving (Auto-Lock 30 s). Toggle off in Settings and confirm it can lock.
+- [ ] Haptics: subtle taps on scoring, clock controls, undo, half/full time and card expiry; none when disabled in Settings.
+- [ ] Notification permission copy reads well; declining leaves the app fully usable; re-enable path works (iOS Settings if denied).
+- [ ] Android 13+: POST_NOTIFICATIONS prompt, exact-alarm behaviour while Doze; review manifest permissions for Play policy.
+- [ ] VoiceOver: dialogs announce, focus enters and returns, score changes are announced, timeline rows are operable.
+- [ ] Dynamic Type at the largest sizes on iPhone SE: nothing clipped.
+- [ ] Viewport meta changed: pinch-zoom now works; focusing an input does not zoom the page.
+- [ ] Dark mode (system + Settings → Appearance) and outdoor readability in sunlight.
+- [ ] Edit event on a finished match from History, then re-open: score and timeline agree.
+- [ ] If a CSP is trialled (`SECURITY_CSP_AND_DEPENDENCIES.md`): zero violations in Web Inspector in a TestFlight build.
