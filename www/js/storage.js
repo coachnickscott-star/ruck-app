@@ -26,7 +26,7 @@
     user: 'rk_user2', userOld: 'rk_user', settings: 'rk_settings2', teams: 'rk_teams2', hist: 'rk_hist2',
     match: 'rk_match_state', fixtures: 'rk_fixtures', fixturesUrl: 'rk_fixtures_url'
   };
-  var DEFAULT_SETTINGS = { dir: 'up', half: '40' };
+  var DEFAULT_SETTINGS = { dir: 'up', half: '40', keepAwake: true, haptics: true, ycAlerts: 'unset' };
 
   // ───────────── pure normalisers (also used by tests) ─────────────
   function asArray(v) { return Array.isArray(v) ? v : []; }

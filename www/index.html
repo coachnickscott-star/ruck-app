@@ -416,6 +416,10 @@ html,body{height:100%;font-family:-apple-system,'Inter',sans-serif;background:#f
 
 .toggle-row{display:flex;align-items:center;justify-content:space-between;padding:12px 16px;border-top:.5px solid var(--sep)}
 .toggle-lbl{font-size:14px;font-weight:500;color:var(--lbl)}
+.set-row{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:12px 18px;min-height:60px;border-bottom:.5px solid var(--sep);cursor:pointer}
+.set-row:last-child{border-bottom:none}
+.set-row-t{font-size:16px;color:var(--lbl);line-height:1.3}
+.set-row-t small{display:block;font-size:12.5px;color:var(--lbl3);margin-top:2px;line-height:1.35}
 .toggle-wrap{position:relative;width:51px;height:31px;flex-shrink:0}
 .toggle-wrap input{opacity:0;width:0;height:0;position:absolute}
 .toggle-slider{position:absolute;inset:0;border-radius:100px;background:#e5e5ea;transition:background .2s;cursor:pointer}
@@ -473,7 +477,7 @@ html,body{height:100%;font-family:-apple-system,'Inter',sans-serif;background:#f
     <div class="screen on" id="s-home">
       <div class="home-header">
         <div class="home-title"><span>RugbyCoach.AI</span></div>
-        <button class="home-cog" onclick="openSettings()"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58c.18-.14.23-.41.12-.62l-1.92-3.32c-.12-.22-.37-.29-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54c-.04-.24-.24-.41-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.48.1.62l2.03 1.58c-.05.3-.07.62-.07.94s.02.64.07.94l-2.03 1.58c-.18.14-.23.41-.12.62l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.48-.1-.62l-2.01-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z"/></svg></button>
+        <button class="home-cog" data-click="openSettings"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58c.18-.14.23-.41.12-.62l-1.92-3.32c-.12-.22-.37-.29-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54c-.04-.24-.24-.41-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.48.1.62l2.03 1.58c-.05.3-.07.62-.07.94s.02.64.07.94l-2.03 1.58c-.18.14-.23.41-.12.62l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.48-.1-.62l-2.01-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z"/></svg></button>
       </div>
       <div class="auth-banner" id="authBanner" style="display:none" role="status"></div>
       <div class="home-body">
@@ -483,7 +487,7 @@ html,body{height:100%;font-family:-apple-system,'Inter',sans-serif;background:#f
         <div class="my-teams-card">
           <div class="my-teams-hdr">
             <div class="my-teams-title">Your Teams</div>
-            <button class="my-teams-add-btn" onclick="openAddTeam()">+ Add team</button>
+            <button class="my-teams-add-btn" data-click="openAddTeam">+ Add team</button>
           </div>
           <div id="teamListHome"></div>
         </div>
@@ -505,7 +509,7 @@ html,body{height:100%;font-family:-apple-system,'Inter',sans-serif;background:#f
   <!-- SETTINGS PAGE -->
   <div class="page" id="pg-settings">
     <div class="nav">
-      <button class="nb" onclick="closePage('pg-settings')">← Back</button>
+      <button class="nb" data-click="closePage" data-args='["pg-settings"]'>← Back</button>
       <div class="nav-title">Settings</div>
       <div style="min-width:48px"></div>
     </div>
@@ -529,13 +533,21 @@ html,body{height:100%;font-family:-apple-system,'Inter',sans-serif;background:#f
         </div>
       </div>
       <div>
+        <div class="sg-hdr">Match Day</div>
+        <div class="card">
+          <label class="set-row" for="setKeepAwake"><span class="set-row-t">Keep screen on during a match<small>Stops the phone locking while the clock is running or paused</small></span><span class="toggle-wrap"><input type="checkbox" id="setKeepAwake" data-change="onToggleKeepAwake" data-args='["$checked"]'><span class="toggle-slider"></span></span></label>
+          <label class="set-row" for="setHaptics"><span class="set-row-t">Haptic feedback<small>A light tap for scores, the clock and expired cards</small></span><span class="toggle-wrap"><input type="checkbox" id="setHaptics" data-change="onToggleHaptics" data-args='["$checked"]'><span class="toggle-slider"></span></span></label>
+          <label class="set-row" id="ycAlertRow" style="display:none" for="setYcAlerts"><span class="set-row-t">Yellow-card alerts when locked<small>A notification when a card is up, even if the phone is locked</small></span><span class="toggle-wrap"><input type="checkbox" id="setYcAlerts" data-change="onToggleYcAlerts" data-args='["$checked"]'><span class="toggle-slider"></span></span></label>
+        </div>
+      </div>
+      <div>
         <div class="sg-hdr">Fixtures</div>
         <div class="card">
           <div style="padding:4px 16px 14px">
             <div style="font-size:13px;color:var(--lbl3);margin-bottom:10px">On englandrugby.com, find your team's fixtures, tap <strong>Sync to calendar</strong> → choose <strong>Other</strong>, then copy and paste the link below.</div>
             <input id="icsUrlInput" type="url" placeholder="Paste webcal:// or https:// link…" style="width:100%;padding:11px 12px;border:1.5px solid var(--sep);border-radius:var(--r);font-family:inherit;font-size:14px;color:var(--lbl);background:var(--fill2);box-sizing:border-box;outline:none;margin-bottom:8px">
-            <button class="btn-primary" onclick="importFixturesFromUrl()" style="margin:0">Import fixtures</button>
-            <button class="btn-primary" onclick="document.getElementById('fixtureFileInput').click()" style="margin:8px 0 0;background:var(--fill2);color:var(--lbl)">Import .ics file</button>
+            <button class="btn-primary" data-click="importFixturesFromUrl" style="margin:0">Import fixtures</button>
+            <button class="btn-primary" data-click="clickEl" data-args='["fixtureFileInput"]' style="margin:8px 0 0;background:var(--fill2);color:var(--lbl)">Import .ics file</button>
             <div id="fixtureImportStatus" style="font-size:12px;color:var(--blue);margin-top:8px;display:none"></div>
           </div>
         </div>
@@ -546,16 +558,16 @@ html,body{height:100%;font-family:-apple-system,'Inter',sans-serif;background:#f
           <div id="accSignedIn">
             <div class="row"><div>Email</div><div id="setEmail" style="font-size:14px;color:var(--lbl3)">—</div></div>
             <div class="row"><div>Status</div><div id="setAuthState" style="font-size:13px;color:var(--lbl3);text-align:right;max-width:60%">—</div></div>
-            <div class="row" onclick="signOut()" style="cursor:pointer"><div style="color:var(--red);font-weight:500">Sign out</div></div>
-            <div class="row" onclick="confirmDeleteAccount()" style="cursor:pointer"><div style="color:var(--red);font-weight:500">Delete account</div></div>
+            <div class="row" data-click="signOut" style="cursor:pointer"><div style="color:var(--red);font-weight:500">Sign out</div></div>
+            <div class="row" data-click="confirmDeleteAccount" style="cursor:pointer"><div style="color:var(--red);font-weight:500">Delete account</div></div>
           </div>
         </div>
       </div>
       <div>
         <div class="sg-hdr">Your data</div>
         <div class="card">
-          <div class="row" onclick="exportBackup()" style="cursor:pointer"><div style="color:var(--blue);font-weight:500">Export backup</div><div class="team-item-chv">›</div></div>
-          <div class="row" onclick="document.getElementById('backupFileInput').click()" style="cursor:pointer"><div style="color:var(--blue);font-weight:500">Import backup</div><div class="team-item-chv">›</div></div>
+          <div class="row" data-click="exportBackup" style="cursor:pointer"><div style="color:var(--blue);font-weight:500">Export backup</div><div class="team-item-chv">›</div></div>
+          <div class="row" data-click="clickEl" data-args='["backupFileInput"]' style="cursor:pointer"><div style="color:var(--blue);font-weight:500">Import backup</div><div class="team-item-chv">›</div></div>
           <div style="padding:0 16px 12px;font-size:12px;color:var(--lbl3);line-height:1.4">Teams, squads and match history are stored only on this device. Export a backup before changing phone.</div>
         </div>
       </div>
@@ -563,11 +575,11 @@ html,body{height:100%;font-family:-apple-system,'Inter',sans-serif;background:#f
         <div class="sg-hdr">About</div>
         <div class="card">
           <div class="row"><div>App Version</div><div style="font-size:14px;color:var(--lbl3)">1.3.0</div></div>
-          <div class="row" onclick="openHelpPage()" style="cursor:pointer">
+          <div class="row" data-click="openHelpPage" style="cursor:pointer">
             <div style="color:var(--blue);font-weight:500">Help &amp; Guide</div>
             <div class="team-item-chv">›</div>
           </div>
-          <div class="row" onclick="openPrivacyPage()" style="cursor:pointer">
+          <div class="row" data-click="openPrivacyPage" style="cursor:pointer">
             <div style="color:var(--blue);font-weight:500">Privacy Policy</div>
             <div class="team-item-chv">›</div>
           </div>
@@ -583,8 +595,8 @@ html,body{height:100%;font-family:-apple-system,'Inter',sans-serif;background:#f
     <div class="dlg-sub">This permanently deletes your RugbyCoach.AI account (your email and sign-in). It needs an internet connection and cannot be undone. After deleting, you will need a new account to use the app.</div>
     <label style="display:flex;gap:10px;align-items:flex-start;padding:4px 18px 12px;font-size:13px;color:var(--lbl2);line-height:1.4;text-align:left"><input type="checkbox" id="delEraseLocal" style="margin-top:2px"><span>Also erase my teams, match history and settings from this device. If unticked they stay on this device (export a backup first in Settings).</span></label>
     <div class="dlg-btns">
-      <button class="dlg-cancel" onclick="document.getElementById('dlg-delete-account').classList.remove('show')">Cancel</button>
-      <button class="dlg-ok" style="background:var(--red)" onclick="deleteAccount()">Delete</button>
+      <button class="dlg-cancel" data-click="closeDlg" data-args='["dlg-delete-account"]'>Cancel</button>
+      <button class="dlg-ok" style="background:var(--red)" data-click="deleteAccount">Delete</button>
     </div>
   </div>
 </div>
@@ -594,51 +606,51 @@ html,body{height:100%;font-family:-apple-system,'Inter',sans-serif;background:#f
 
       <div class="auth-view on" id="av-boot" aria-hidden="true"><div class="auth-p">Loading…</div></div>
 
-      <form class="auth-view" id="av-signin" onsubmit="authSubmit('signin');return false" novalidate>
+      <form class="auth-view" id="av-signin" data-submit="authSubmit" data-args='["signin"]' novalidate>
         <div class="auth-h">Sign in</div>
         <div class="auth-field"><label for="siEmail">Email</label><input class="auth-input" id="siEmail" type="email" autocomplete="username" inputmode="email" autocapitalize="none" autocorrect="off" placeholder="you@example.com"></div>
-        <div class="auth-field"><label for="siPass">Password</label><div class="auth-pw"><input class="auth-input" id="siPass" type="password" autocomplete="current-password" placeholder="Your password"><button type="button" onclick="togglePw('siPass',this)" aria-label="Show password">Show</button></div></div>
+        <div class="auth-field"><label for="siPass">Password</label><div class="auth-pw"><input class="auth-input" id="siPass" type="password" autocomplete="current-password" placeholder="Your password"><button type="button" data-click="togglePw" data-args='["siPass","$el"]' aria-label="Show password">Show</button></div></div>
         <div class="auth-msg" id="siMsg" role="alert" aria-live="polite"></div>
         <button class="auth-cta" id="siBtn" type="submit">Sign in</button>
-        <button class="auth-link" type="button" id="siRetry" style="display:none" onclick="authSubmit('signin')">Try again</button>
-        <button class="auth-link" type="button" onclick="authView('forgot')">Forgot password?</button>
-        <button class="auth-link" type="button" onclick="authView('signup')">New here? Create an account</button>
+        <button class="auth-link" type="button" id="siRetry" style="display:none" data-click="authSubmit" data-args='["signin"]'>Try again</button>
+        <button class="auth-link" type="button" data-click="authView" data-args='["forgot"]'>Forgot password?</button>
+        <button class="auth-link" type="button" data-click="authView" data-args='["signup"]'>New here? Create an account</button>
       </form>
 
-      <form class="auth-view" id="av-signup" onsubmit="authSubmit('signup');return false" novalidate>
+      <form class="auth-view" id="av-signup" data-submit="authSubmit" data-args='["signup"]' novalidate>
         <div class="auth-h">Create your account</div>
         <div class="auth-p">An account is needed to use RugbyCoach.AI. Your teams and matches still live on this device and work without internet.</div>
         <div class="auth-field"><label for="suEmail">Email</label><input class="auth-input" id="suEmail" type="email" autocomplete="username" inputmode="email" autocapitalize="none" autocorrect="off" placeholder="you@example.com"></div>
-        <div class="auth-field"><label for="suPass">Password (8+ characters)</label><div class="auth-pw"><input class="auth-input" id="suPass" type="password" autocomplete="new-password" placeholder="Choose a password"><button type="button" onclick="togglePw('suPass',this)" aria-label="Show password">Show</button></div></div>
+        <div class="auth-field"><label for="suPass">Password (8+ characters)</label><div class="auth-pw"><input class="auth-input" id="suPass" type="password" autocomplete="new-password" placeholder="Choose a password"><button type="button" data-click="togglePw" data-args='["suPass","$el"]' aria-label="Show password">Show</button></div></div>
         <div class="auth-field"><label for="suPass2">Confirm password</label><input class="auth-input" id="suPass2" type="password" autocomplete="new-password" placeholder="Repeat password"></div>
         <div class="auth-msg" id="suMsg" role="alert" aria-live="polite"></div>
         <button class="auth-cta" id="suBtn" type="submit">Create account</button>
-        <button class="auth-link" type="button" id="suRetry" style="display:none" onclick="authSubmit('signup')">Try again</button>
-        <div class="auth-fine">By creating an account you agree to our <a href="#" onclick="openPrivacyPage();return false" style="color:var(--blue)">Privacy Policy</a>.</div>
-        <button class="auth-link" type="button" onclick="authView('signin')">Already have an account? Sign in</button>
+        <button class="auth-link" type="button" id="suRetry" style="display:none" data-click="authSubmit" data-args='["signup"]'>Try again</button>
+        <div class="auth-fine">By creating an account you agree to our <a href="#" data-click="openPrivacyPage" style="color:var(--blue)">Privacy Policy</a>.</div>
+        <button class="auth-link" type="button" data-click="authView" data-args='["signin"]'>Already have an account? Sign in</button>
       </form>
 
       <div class="auth-view" id="av-confirm">
         <div class="auth-h">Check your email</div>
         <div class="auth-p">We sent a confirmation link to <b id="cfEmail"></b>. Open it on this phone, then come back here.</div>
         <div class="auth-msg" id="cfMsg" role="alert" aria-live="polite"></div>
-        <button class="auth-cta" type="button" id="cfSignin" onclick="confirmedContinue()">I have confirmed — sign in</button>
-        <button class="auth-sec" type="button" id="cfResend" onclick="resendConfirm()">Resend email</button>
-        <button class="auth-link" type="button" onclick="authView('signup')">Use a different email</button>
+        <button class="auth-cta" type="button" id="cfSignin" data-click="confirmedContinue">I have confirmed — sign in</button>
+        <button class="auth-sec" type="button" id="cfResend" data-click="resendConfirm">Resend email</button>
+        <button class="auth-link" type="button" data-click="authView" data-args='["signup"]'>Use a different email</button>
       </div>
 
-      <form class="auth-view" id="av-forgot" onsubmit="authSubmit('forgot');return false" novalidate>
+      <form class="auth-view" id="av-forgot" data-submit="authSubmit" data-args='["forgot"]' novalidate>
         <div class="auth-h">Reset your password</div>
         <div class="auth-p">Enter your account email and we will send you a link to choose a new password.</div>
         <div class="auth-field"><label for="fgEmail">Email</label><input class="auth-input" id="fgEmail" type="email" autocomplete="username" inputmode="email" autocapitalize="none" autocorrect="off" placeholder="you@example.com"></div>
         <div class="auth-msg" id="fgMsg" role="alert" aria-live="polite"></div>
         <button class="auth-cta" id="fgBtn" type="submit">Send reset link</button>
-        <button class="auth-link" type="button" id="fgRetry" style="display:none" onclick="authSubmit('forgot')">Try again</button>
-        <button class="auth-link" type="button" onclick="authView('code')">I have a code from the email</button>
-        <button class="auth-link" type="button" onclick="authView('signin')">← Back to sign in</button>
+        <button class="auth-link" type="button" id="fgRetry" style="display:none" data-click="authSubmit" data-args='["forgot"]'>Try again</button>
+        <button class="auth-link" type="button" data-click="authView" data-args='["code"]'>I have a code from the email</button>
+        <button class="auth-link" type="button" data-click="authView" data-args='["signin"]'>← Back to sign in</button>
       </form>
 
-      <form class="auth-view" id="av-code" onsubmit="authSubmit('code');return false" novalidate>
+      <form class="auth-view" id="av-code" data-submit="authSubmit" data-args='["code"]' novalidate>
         <div class="auth-h">Enter your reset code</div>
         <div class="auth-p">Type the code from the reset email, then choose a new password.</div>
         <div class="auth-field"><label for="cdEmail">Email</label><input class="auth-input" id="cdEmail" type="email" autocomplete="username" inputmode="email" autocapitalize="none" autocorrect="off"></div>
@@ -646,12 +658,12 @@ html,body{height:100%;font-family:-apple-system,'Inter',sans-serif;background:#f
         <div class="auth-field"><label for="cdPass">New password (8+ characters)</label><input class="auth-input" id="cdPass" type="password" autocomplete="new-password"></div>
         <div class="auth-msg" id="cdMsg" role="alert" aria-live="polite"></div>
         <button class="auth-cta" id="cdBtn" type="submit">Set new password</button>
-        <button class="auth-link" type="button" onclick="authView('forgot')">← Back</button>
+        <button class="auth-link" type="button" data-click="authView" data-args='["forgot"]'>← Back</button>
       </form>
 
-      <form class="auth-view" id="av-newpass" onsubmit="authSubmit('newpass');return false" novalidate>
+      <form class="auth-view" id="av-newpass" data-submit="authSubmit" data-args='["newpass"]' novalidate>
         <div class="auth-h">Choose a new password</div>
-        <div class="auth-field"><label for="npPass">New password (8+ characters)</label><div class="auth-pw"><input class="auth-input" id="npPass" type="password" autocomplete="new-password"><button type="button" onclick="togglePw('npPass',this)" aria-label="Show password">Show</button></div></div>
+        <div class="auth-field"><label for="npPass">New password (8+ characters)</label><div class="auth-pw"><input class="auth-input" id="npPass" type="password" autocomplete="new-password"><button type="button" data-click="togglePw" data-args='["npPass","$el"]' aria-label="Show password">Show</button></div></div>
         <div class="auth-field"><label for="npPass2">Confirm password</label><input class="auth-input" id="npPass2" type="password" autocomplete="new-password"></div>
         <div class="auth-msg" id="npMsg" role="alert" aria-live="polite"></div>
         <button class="auth-cta" id="npBtn" type="submit">Save password</button>
@@ -661,8 +673,8 @@ html,body{height:100%;font-family:-apple-system,'Inter',sans-serif;background:#f
         <div class="auth-h" id="vfTitle">Checking your account…</div>
         <div class="auth-p" id="vfText">Please wait.</div>
         <div class="auth-msg" id="vfMsg" role="alert" aria-live="polite"></div>
-        <button class="auth-cta" type="button" id="vfRetry" onclick="retryVerify()">Try again</button>
-        <button class="auth-link" type="button" onclick="signOut()">Sign out</button>
+        <button class="auth-cta" type="button" id="vfRetry" data-click="retryVerify">Try again</button>
+        <button class="auth-link" type="button" data-click="signOut">Sign out</button>
       </div>
     </div>
   </div>
@@ -670,9 +682,9 @@ html,body{height:100%;font-family:-apple-system,'Inter',sans-serif;background:#f
   <!-- TEAM EDITOR (from home) -->
   <div class="page" id="pg-team-edit">
     <div class="nav">
-      <button class="nb" onclick="closePage('pg-team-edit')">← Back</button>
+      <button class="nb" data-click="closePage" data-args='["pg-team-edit"]'>← Back</button>
       <div class="nav-title" id="teamEditNavTitle">Add Team</div>
-      <button class="nb r" onclick="saveTeam()">Save</button>
+      <button class="nb r" data-click="saveTeam">Save</button>
     </div>
     <div class="page-body">
       <div class="card">
@@ -683,25 +695,25 @@ html,body{height:100%;font-family:-apple-system,'Inter',sans-serif;background:#f
       <div class="card">
         <div style="display:flex;align-items:center;justify-content:space-between;padding:11px 18px 6px">
           <div class="sec-hdr" style="padding:0">Team Sheet</div>
-          <button style="font-size:13px;font-weight:500;color:var(--blue);background:none;border:none;cursor:pointer;font-family:inherit" onclick="autoFillNums()">Auto-fill #1–15</button>
+          <button style="font-size:13px;font-weight:500;color:var(--blue);background:none;border:none;cursor:pointer;font-family:inherit" data-click="autoFillNums">Auto-fill #1–15</button>
         </div>
         <div class="squad-grid" id="squadGrid"></div>
       </div>
       <div class="card">
         <div style="display:flex;align-items:center;justify-content:space-between;padding:11px 18px 6px">
           <div class="sec-hdr" style="padding:0">Kickers</div>
-          <button style="font-size:13px;font-weight:500;color:var(--blue);background:none;border:none;cursor:pointer;font-family:inherit" onclick="openAddKickerDialog()">Add a kicker</button>
+          <button style="font-size:13px;font-weight:500;color:var(--blue);background:none;border:none;cursor:pointer;font-family:inherit" data-click="openAddKickerDialog">Add a kicker</button>
         </div>
         <div id="kickersList" style="padding:8px 0"></div>
       </div>
-      <button class="btn-primary" onclick="saveTeam()">Save team</button>
+      <button class="btn-primary" data-click="saveTeam">Save team</button>
     </div>
   </div>
 
   <!-- MATCH SETUP -->
   <div class="page" id="pg-setup">
     <div class="nav">
-      <button class="nb" onclick="closePage('pg-setup')">← Back</button>
+      <button class="nb" data-click="closePage" data-args='["pg-setup"]'>← Back</button>
       <div class="nav-title">New Match</div>
       <div></div>
     </div>
@@ -712,7 +724,7 @@ html,body{height:100%;font-family:-apple-system,'Inter',sans-serif;background:#f
           <div class="setup-team-name-lbl">Home Team</div>
         </div>
         <div class="field"><label>Select Team</label>
-          <select id="setupForSel" onchange="onSetupTeamSelect('for',this.value)" style="width:100%;padding:4px 0 9px;font-size:17px;color:var(--lbl);background:transparent;border:none;outline:none;-webkit-appearance:none;font-family:inherit;cursor:pointer">
+          <select id="setupForSel" data-change="onSetupTeamSelect" data-args='["for","$value"]' style="width:100%;padding:4px 0 9px;font-size:17px;color:var(--lbl);background:transparent;border:none;outline:none;-webkit-appearance:none;font-family:inherit;cursor:pointer">
             <option value="">Choose a saved team…</option>
           </select>
           <span class="chv">›</span>
@@ -720,11 +732,11 @@ html,body{height:100%;font-family:-apple-system,'Inter',sans-serif;background:#f
         <div class="field" id="setupForNameRow" style="display:none"><label>Team Name</label><input id="setupForName" type="text" placeholder="e.g. Reading RFC" maxlength="25"></div>
         <div class="toggle-row">
           <div class="toggle-lbl">Kick off</div>
-          <label class="toggle-wrap"><input type="checkbox" id="toggleFor" onchange="handleKickoffToggle('for')"><div class="toggle-slider"></div></label>
+          <label class="toggle-wrap"><input type="checkbox" id="toggleFor" data-change="handleKickoffToggle" data-args='["for"]'><div class="toggle-slider"></div></label>
         </div>
         <div style="display:flex;gap:8px;padding:0 12px 12px">
-          <button class="edit-sheet-btn" style="flex:1;margin:0" onclick="openTeamSheetForSetup('for')">Edit team sheet</button>
-          <button class="edit-sheet-btn" style="flex:1;margin:0;background:var(--fill2);border-radius:var(--r);display:none" onclick="triggerSheetUpload('for')">↑ Upload</button>
+          <button class="edit-sheet-btn" style="flex:1;margin:0" data-click="openTeamSheetForSetup" data-args='["for"]'>Edit team sheet</button>
+          <button class="edit-sheet-btn" style="flex:1;margin:0;background:var(--fill2);border-radius:var(--r);display:none" data-click="triggerSheetUpload" data-args='["for"]'>↑ Upload</button>
         </div>
       </div>
       <div class="setup-team-card" id="setupTeamAgCard">
@@ -733,7 +745,7 @@ html,body{height:100%;font-family:-apple-system,'Inter',sans-serif;background:#f
           <div class="setup-team-name-lbl" id="setupAgNameLbl">Away Team</div>
         </div>
         <div class="field"><label>Select Team</label>
-          <select id="setupAgSel" onchange="onSetupTeamSelect('against',this.value)" style="width:100%;padding:4px 0 9px;font-size:17px;color:var(--lbl);background:transparent;border:none;outline:none;-webkit-appearance:none;font-family:inherit;cursor:pointer">
+          <select id="setupAgSel" data-change="onSetupTeamSelect" data-args='["against","$value"]' style="width:100%;padding:4px 0 9px;font-size:17px;color:var(--lbl);background:transparent;border:none;outline:none;-webkit-appearance:none;font-family:inherit;cursor:pointer">
             <option value="">Choose a saved team…</option>
           </select>
           <span class="chv">›</span>
@@ -741,18 +753,18 @@ html,body{height:100%;font-family:-apple-system,'Inter',sans-serif;background:#f
         <div class="field" id="setupAgNameRow" style="display:none"><label>Team Name</label><input id="setupAgName" type="text" placeholder="e.g. Henley RFC" maxlength="25"></div>
         <div class="toggle-row">
           <div class="toggle-lbl">Kick off</div>
-          <label class="toggle-wrap"><input type="checkbox" id="toggleAg" onchange="handleKickoffToggle('against')"><div class="toggle-slider"></div></label>
+          <label class="toggle-wrap"><input type="checkbox" id="toggleAg" data-change="handleKickoffToggle" data-args='["against"]'><div class="toggle-slider"></div></label>
         </div>
         <div style="display:flex;gap:8px;padding:0 12px 12px">
-          <button class="edit-sheet-btn" style="flex:1;margin:0" onclick="openTeamSheetForSetup('against')">Edit team sheet</button>
-          <button class="edit-sheet-btn" style="flex:1;margin:0;background:var(--fill2);border-radius:var(--r);display:none" onclick="triggerSheetUpload('against')">↑ Upload</button>
+          <button class="edit-sheet-btn" style="flex:1;margin:0" data-click="openTeamSheetForSetup" data-args='["against"]'>Edit team sheet</button>
+          <button class="edit-sheet-btn" style="flex:1;margin:0;background:var(--fill2);border-radius:var(--r);display:none" data-click="triggerSheetUpload" data-args='["against"]'>↑ Upload</button>
         </div>
       </div>
       <div class="card">
         <div class="sec-hdr">Options</div>
         <div class="field">
           <label>Half Duration</label>
-          <select id="setupHalf" onchange="onHalfDurChange()">
+          <select id="setupHalf" data-change="onHalfDurChange">
             <option value="40">40 min — Adult</option><option value="35">35 min — U18</option>
             <option value="30">30 min — U16</option><option value="25">25 min — U14</option>
             <option value="20">20 min — U12</option><option value="7">7 min — Sevens</option>
@@ -768,7 +780,7 @@ html,body{height:100%;font-family:-apple-system,'Inter',sans-serif;background:#f
         </div>
         <div class="field">
           <label>Yellow Card Duration</label>
-          <select id="setupYC" onchange="onYCDurChange()">
+          <select id="setupYC" data-change="onYCDurChange">
             <option value="10" selected>10 min — Senior</option>
             <option value="5">5 min</option>
             <option value="2">2 min</option>
@@ -778,42 +790,42 @@ html,body{height:100%;font-family:-apple-system,'Inter',sans-serif;background:#f
         </div>
         <div class="field" id="customYCRow" style="display:none"><label>Custom yellow card minutes</label><input id="customYCVal" type="number" min="1" max="99" placeholder="e.g. 7"></div>
       </div>
-      <button class="btn-primary" onclick="startMatch()">Kick off →</button>
+      <button class="btn-primary" data-click="startMatch">Kick off →</button>
     </div>
   </div>
 
   <!-- INLINE TEAM SHEET EDITOR (from setup) -->
   <div class="page" id="pg-sheet-inline">
     <div class="nav">
-      <button class="nb" onclick="closePage('pg-sheet-inline')">← Back</button>
+      <button class="nb" data-click="closePage" data-args='["pg-sheet-inline"]'>← Back</button>
       <div class="nav-title" id="sheetInlineTitle">Team Sheet</div>
-      <button class="nb r" onclick="saveSheetInline()">Done</button>
+      <button class="nb r" data-click="saveSheetInline">Done</button>
     </div>
     <div class="page-body">
       <div class="card">
         <div style="display:flex;align-items:center;justify-content:space-between;padding:11px 18px 6px">
           <div class="sec-hdr" style="padding:0">Players #1–23</div>
-          <button style="font-size:13px;font-weight:500;color:var(--blue);background:none;border:none;cursor:pointer;font-family:inherit" onclick="autoFillInline()">Fill #1–15</button>
+          <button style="font-size:13px;font-weight:500;color:var(--blue);background:none;border:none;cursor:pointer;font-family:inherit" data-click="autoFillInline">Fill #1–15</button>
         </div>
         <div class="squad-grid" id="squadGridInline"></div>
       </div>
       <div class="card">
         <div style="display:flex;align-items:center;justify-content:space-between;padding:11px 18px 6px">
           <div class="sec-hdr" style="padding:0">Kickers</div>
-          <button style="font-size:13px;font-weight:500;color:var(--blue);background:none;border:none;cursor:pointer;font-family:inherit" onclick="openAddKickerDialogInline()">Add kickers</button>
+          <button style="font-size:13px;font-weight:500;color:var(--blue);background:none;border:none;cursor:pointer;font-family:inherit" data-click="openAddKickerDialogInline">Add kickers</button>
         </div>
         <div id="kickersListInline" style="padding:8px 0"></div>
       </div>
-      <button style="width:100%;padding:13px;background:var(--fill2);color:var(--lbl);font-size:15px;font-weight:600;border:none;border-radius:var(--r);cursor:pointer;font-family:inherit" onclick="saveTeamFromSheet()">Save as new team</button>
+      <button style="width:100%;padding:13px;background:var(--fill2);color:var(--lbl);font-size:15px;font-weight:600;border:none;border-radius:var(--r);cursor:pointer;font-family:inherit" data-click="saveTeamFromSheet">Save as new team</button>
     </div>
   </div>
 
   <!-- MATCH PAGE -->
   <div class="page" id="pg-match">
     <div class="nav">
-      <button class="nb" onclick="confirmLeave()">← Back</button>
+      <button class="nb" data-click="confirmLeave">← Back</button>
       <div class="nav-title" id="matchTitle">—</div>
-      <button class="nb r" id="matchShareBtn" onclick="openShare(null)" aria-label="Share score">Share</button>
+      <button class="nb r" id="matchShareBtn" data-click="openShare" data-args='[null]' aria-label="Share score">Share</button>
     </div>
 
     <div class="timer-card">
@@ -821,11 +833,11 @@ html,body{height:100%;font-family:-apple-system,'Inter',sans-serif;background:#f
       <div class="timer-big" id="timerDisp" role="timer">00:00</div>
       <div class="timer-lbl" id="timerLbl">Tap ▶ to begin</div>
       <div id="matchHalfLbl" style="font-size:12px;color:var(--lbl3);margin-bottom:8px"></div>
-      <button id="adjustClockBtn" class="adj-btn" onclick="openClockDialog()" style="display:none">Adjust clock</button>
+      <button id="adjustClockBtn" class="adj-btn" data-click="openClockDialog" style="display:none">Adjust clock</button>
       <div class="timer-ctrls">
-        <button class="ctrl-btn ctrl-sm ctrl-neutral" id="halfBtn" onclick="handleHalf()" disabled style="display:none">HT</button>
-        <button class="ctrl-btn ctrl-lg ctrl-go" id="mainBtn" onclick="handleMain()">▶</button>
-        <button class="ctrl-btn ctrl-sm ctrl-yc" id="ycBtn" onclick="handleYC()" disabled>YC</button>
+        <button class="ctrl-btn ctrl-sm ctrl-neutral" id="halfBtn" data-click="handleHalf" disabled style="display:none">HT</button>
+        <button class="ctrl-btn ctrl-lg ctrl-go" id="mainBtn" data-click="handleMain">▶</button>
+        <button class="ctrl-btn ctrl-sm ctrl-yc" id="ycBtn" data-click="handleYC" disabled>YC</button>
       </div>
     </div>
 
@@ -846,37 +858,37 @@ html,body{height:100%;font-family:-apple-system,'Inter',sans-serif;background:#f
       <div class="ht-title">Half time</div>
       <div class="ht-timer-lbl" id="htTimerLbl"></div>
       <div class="ht-timer" id="htTimerDisp">00:00</div>
-      <button style="width:100%;padding:11px;background:var(--blue);color:#fff;font-size:15px;font-weight:600;border:none;border-radius:var(--r);cursor:pointer;font-family:inherit;margin-bottom:8px" onclick="resumeFromHT()">Start 2nd half</button>
-      <button style="width:100%;padding:11px;background:var(--fill2);color:var(--lbl);font-size:15px;font-weight:600;border:none;border-radius:var(--r);cursor:pointer;font-family:inherit;margin-bottom:8px" onclick="viewHalfTimeStats()">View Stats</button>
-      <button style="width:100%;padding:11px;background:var(--fill2);color:var(--lbl);font-size:15px;font-weight:600;border:none;border-radius:var(--r);cursor:pointer;font-family:inherit;margin-bottom:8px" onclick="viewHalfTimeTimeline()">View Timeline</button>
+      <button style="width:100%;padding:11px;background:var(--blue);color:#fff;font-size:15px;font-weight:600;border:none;border-radius:var(--r);cursor:pointer;font-family:inherit;margin-bottom:8px" data-click="resumeFromHT">Start 2nd half</button>
+      <button style="width:100%;padding:11px;background:var(--fill2);color:var(--lbl);font-size:15px;font-weight:600;border:none;border-radius:var(--r);cursor:pointer;font-family:inherit;margin-bottom:8px" data-click="viewHalfTimeStats">View Stats</button>
+      <button style="width:100%;padding:11px;background:var(--fill2);color:var(--lbl);font-size:15px;font-weight:600;border:none;border-radius:var(--r);cursor:pointer;font-family:inherit;margin-bottom:8px" data-click="viewHalfTimeTimeline">View Timeline</button>
     </div>
 
     <div class="scoring-card">
       <div class="ev-btns">
-        <button class="ev-btn" id="b_try" onclick="beginScore('try')" disabled>
+        <button class="ev-btn" id="b_try" data-click="beginScore" data-args='["try"]' disabled>
           <div class="ev-btn-val" style="color:var(--green)">+5</div>
           <div class="ev-btn-lbl">Try</div>
         </button>
-        <button class="ev-btn" id="b_pengoal" onclick="beginScore('pengoal')" disabled>
+        <button class="ev-btn" id="b_pengoal" data-click="beginScore" data-args='["pengoal"]' disabled>
           <div class="ev-btn-val" style="color:var(--orange)">+3</div>
           <div class="ev-btn-lbl">Penalty goal</div>
         </button>
-        <button class="ev-btn" id="b_dropgoal" onclick="beginScore('dropgoal')" disabled>
+        <button class="ev-btn" id="b_dropgoal" data-click="beginScore" data-args='["dropgoal"]' disabled>
           <div class="ev-btn-val" style="color:var(--orange)">+3</div>
           <div class="ev-btn-lbl">Drop goal</div>
         </button>
-        <button class="ev-btn" id="b_penaltytry" onclick="beginScore('penaltytry')" disabled>
+        <button class="ev-btn" id="b_penaltytry" data-click="beginScore" data-args='["penaltytry"]' disabled>
           <div class="ev-btn-val" style="color:var(--blue)">+7</div>
           <div class="ev-btn-lbl">Penalty try</div>
         </button>
       </div>
-      <button class="undo-btn" id="undoBtn" onclick="undoLast()" disabled>↩ Undo last event</button>
+      <button class="undo-btn" id="undoBtn" data-click="undoLast" disabled>↩ Undo last event</button>
     </div>
 
     <div class="tl-card">
       <div class="tl-hdr">
         <div class="tl-title">Timeline</div>
-        <button style="background:none;border:none;color:var(--blue);font-size:13px;font-weight:500;cursor:pointer;font-family:inherit" onclick="scrollToTimeline()">Latest</button>
+        <button style="background:none;border:none;color:var(--blue);font-size:13px;font-weight:500;cursor:pointer;font-family:inherit" data-click="scrollToTimeline">Latest</button>
       </div>
       <div id="tlBody"></div>
     </div>
@@ -884,17 +896,17 @@ html,body{height:100%;font-family:-apple-system,'Inter',sans-serif;background:#f
     <div class="ft-banner" id="ftBanner">
       <div class="ft-title">Full Time</div>
       <div class="ft-sub" id="ftScore">—</div>
-      <button class="ft-share-btn" onclick="openShare(null)">Share result</button>
-      <button class="ft-new-btn" onclick="viewHalfTimeStats()">View Stats</button>
-      <button class="ft-new-btn" onclick="viewHalfTimeTimeline()">View Timeline</button>
-      <button class="ft-new-btn" onclick="returnHome()" style="margin-top:4px">New Match</button>
+      <button class="ft-share-btn" data-click="openShare" data-args='[null]'>Share result</button>
+      <button class="ft-new-btn" data-click="viewHalfTimeStats">View Stats</button>
+      <button class="ft-new-btn" data-click="viewHalfTimeTimeline">View Timeline</button>
+      <button class="ft-new-btn" data-click="returnHome" style="margin-top:4px">New Match</button>
     </div>
   </div>
 
   <!-- STATS PAGE -->
   <div class="page" id="pg-stats">
     <div class="nav">
-      <button class="nb" onclick="closePage('pg-stats')">← Back</button>
+      <button class="nb" data-click="closePage" data-args='["pg-stats"]'>← Back</button>
       <div class="nav-title">Match Stats</div>
       <div></div>
     </div>
@@ -904,7 +916,7 @@ html,body{height:100%;font-family:-apple-system,'Inter',sans-serif;background:#f
   <!-- PRIVACY PAGE -->
   <div class="page" id="pg-privacy">
     <div class="nav">
-      <button class="nb" onclick="closePage('pg-privacy')">← Back</button>
+      <button class="nb" data-click="closePage" data-args='["pg-privacy"]'>← Back</button>
       <div class="nav-title">Privacy Policy</div>
       <div></div>
     </div>
@@ -938,7 +950,7 @@ html,body{height:100%;font-family:-apple-system,'Inter',sans-serif;background:#f
   <!-- HELP PAGE -->
   <div class="page" id="pg-help">
     <div class="nav">
-      <button class="nb" onclick="closePage('pg-help')">← Back</button>
+      <button class="nb" data-click="closePage" data-args='["pg-help"]'>← Back</button>
       <div class="nav-title">Help &amp; Guide</div>
       <div></div>
     </div>
@@ -1013,9 +1025,9 @@ html,body{height:100%;font-family:-apple-system,'Inter',sans-serif;background:#f
       <div class="dlg-title" id="leaveTitle">Leave match?</div>
       <div class="dlg-sub">The clock keeps its time. Choose what to do with this match.</div>
       <div class="dlg-stack">
-        <button class="dlg-ok" onclick="leaveSaveAndExit()">Save to history &amp; leave</button>
-        <button class="dlg-ok" style="background:var(--red)" onclick="leaveDiscard()">Discard match…</button>
-        <button class="dlg-cancel" onclick="closeLeaveDlg()">Keep playing</button>
+        <button class="dlg-ok" data-click="leaveSaveAndExit">Save to history &amp; leave</button>
+        <button class="dlg-ok" style="background:var(--red)" data-click="leaveDiscard">Discard match…</button>
+        <button class="dlg-cancel" data-click="closeLeaveDlg">Keep playing</button>
       </div>
     </div>
   </div>
@@ -1023,19 +1035,23 @@ html,body{height:100%;font-family:-apple-system,'Inter',sans-serif;background:#f
     <div class="dlg-box"><div class="dlg-title" id="cfmTitle"></div><div class="dlg-sub" id="cfmSub"></div>
       <div class="dlg-btns"><button class="dlg-cancel" id="cfmCancel">Cancel</button><button class="dlg-ok" id="cfmOk">OK</button></div></div>
   </div>
+  <div class="dlg-overlay" id="dlg-alerts" role="alertdialog" aria-modal="true" aria-labelledby="alertsTitle" aria-describedby="alertsSub">
+    <div class="dlg-box"><div class="dlg-title" id="alertsTitle">Yellow-card alerts?</div><div class="dlg-sub" id="alertsSub"></div>
+      <div class="dlg-stack"><button class="dlg-ok" id="alertsYes" data-click="alertsExplainerChoice" data-args="[true]">Turn on alerts</button><button class="dlg-cancel" id="alertsNo" data-click="alertsExplainerChoice" data-args="[false]">Not now</button></div></div>
+  </div>
   <div class="dlg-overlay" id="dlg-recover" role="alertdialog" aria-modal="true" aria-labelledby="recTitle">
     <div class="dlg-box"><div class="dlg-title" id="recTitle">Match recovered</div><div class="dlg-sub" id="recSub"></div>
       <div class="dlg-stack">
-        <button class="dlg-ok" id="recContinue" onclick="recoverChoice('continue')">Yes — clock kept running</button>
-        <button class="dlg-ok" id="recLast" onclick="recoverChoice('lastSeen')">No — resume from last saved time</button>
-        <button class="dlg-ok" style="background:var(--purple)" onclick="recoverChoice('manual')">Set the clock myself</button>
-        <button class="dlg-cancel" style="color:var(--red)" onclick="recoverChoice('discard')">Discard match</button>
+        <button class="dlg-ok" id="recContinue" data-click="recoverChoice" data-args='["continue"]'>Yes — clock kept running</button>
+        <button class="dlg-ok" id="recLast" data-click="recoverChoice" data-args='["lastSeen"]'>No — resume from last saved time</button>
+        <button class="dlg-ok" style="background:var(--purple)" data-click="recoverChoice" data-args='["manual"]'>Set the clock myself</button>
+        <button class="dlg-cancel" style="color:var(--red)" data-click="recoverChoice" data-args='["discard"]'>Discard match</button>
       </div></div>
   </div>
   <div class="dlg-overlay" id="dlg-clock" role="dialog" aria-modal="true" aria-labelledby="clkTitle">
     <div class="dlg-box"><div class="dlg-title" id="clkTitle">Set the match clock</div><div class="dlg-sub">Enter the time that should be showing now. Yellow cards stay in step with playing time.</div>
       <div style="display:flex;gap:8px;align-items:center;justify-content:center;margin-bottom:18px"><input id="clkMin" type="number" inputmode="numeric" min="0" max="199" aria-label="Minutes" class="clk-inp"><span style="font-size:22px;font-weight:700">:</span><input id="clkSec" type="number" inputmode="numeric" min="0" max="59" aria-label="Seconds" class="clk-inp"></div>
-      <div class="dlg-btns"><button class="dlg-cancel" onclick="cancelClockDialog()">Cancel</button><button class="dlg-ok" onclick="applyClockDialog()">Set clock</button></div></div>
+      <div class="dlg-btns"><button class="dlg-cancel" data-click="cancelClockDialog">Cancel</button><button class="dlg-ok" data-click="applyClockDialog">Set clock</button></div></div>
   </div>
 
   <div class="ovl" id="ovl-who">
@@ -1045,13 +1061,13 @@ html,body{height:100%;font-family:-apple-system,'Inter',sans-serif;background:#f
       <div class="sh-sub">Select team, then player</div>
       <div class="sh-div"></div>
       <div class="team-pick-row">
-        <button class="tp-btn" id="tpFor" onclick="setWhoTeam('for')">Loading…</button>
-        <button class="tp-btn" id="tpAg" onclick="setWhoTeam('against')">Loading…</button>
+        <button class="tp-btn" id="tpFor" data-click="setWhoTeam" data-args='["for"]'>Loading…</button>
+        <button class="tp-btn" id="tpAg" data-click="setWhoTeam" data-args='["against"]'>Loading…</button>
       </div>
       <div class="scorer-grid" id="scorerGrid"></div>
-      <button class="sc-confirm" id="whoConfirmBtn" onclick="confirmWho()" style="display:none">Confirm</button>
-      <button class="sc-skip" id="whoSkipBtn" onclick="confirmWho(true)" style="display:none">Skip scorer</button>
-      <button class="sc-back" onclick="closeOvl('ovl-who')">← Back</button>
+      <button class="sc-confirm" id="whoConfirmBtn" data-click="confirmWho" style="display:none">Confirm</button>
+      <button class="sc-skip" id="whoSkipBtn" data-click="confirmWho" data-args='[true]' style="display:none">Skip scorer</button>
+      <button class="sc-back" data-click="closeOvl" data-args='["ovl-who"]'>← Back</button>
     </div>
   </div>
 
@@ -1062,12 +1078,12 @@ html,body{height:100%;font-family:-apple-system,'Inter',sans-serif;background:#f
       <div class="sh-sub" id="convSub">Select outcome</div>
       <div class="sh-div"></div>
       <div class="conv-opts">
-        <button class="conv-btn conv-ok" onclick="resolveConv(true)">Successful <span class="conv-pts">+2 pts</span></button>
-        <button class="conv-btn conv-no" onclick="resolveConv(false)">Unsuccessful</button>
-        <button class="conv-btn conv-sk" onclick="resolveConv(null)">No attempt</button>
-        <button class="conv-btn conv-sk" onclick="resolveConv('later')">Decide later</button>
+        <button class="conv-btn conv-ok" data-click="resolveConv" data-args='[true]'>Successful <span class="conv-pts">+2 pts</span></button>
+        <button class="conv-btn conv-no" data-click="resolveConv" data-args='[false]'>Unsuccessful</button>
+        <button class="conv-btn conv-sk" data-click="resolveConv" data-args='[null]'>No attempt</button>
+        <button class="conv-btn conv-sk" data-click="resolveConv" data-args='["later"]'>Decide later</button>
       </div>
-      <button class="sc-back" onclick="resolveConv('later')">← Back (try is already recorded)</button>
+      <button class="sc-back" data-click="resolveConv" data-args='["later"]'>← Back (try is already recorded)</button>
     </div>
   </div>
 
@@ -1078,9 +1094,9 @@ html,body{height:100%;font-family:-apple-system,'Inter',sans-serif;background:#f
       <div class="sh-sub">Who took the kick?</div>
       <div class="sh-div"></div>
       <div class="scorer-grid" id="kickerGrid"></div>
-      <button class="sc-confirm" onclick="confirmKicker()">Confirm</button>
-      <button class="sc-skip" onclick="skipKicker()">Skip</button>
-      <button class="sc-back" onclick="backFromKicker()">← Back</button>
+      <button class="sc-confirm" data-click="confirmKicker">Confirm</button>
+      <button class="sc-skip" data-click="skipKicker">Skip</button>
+      <button class="sc-back" data-click="backFromKicker">← Back</button>
     </div>
   </div>
 
@@ -1091,8 +1107,8 @@ html,body{height:100%;font-family:-apple-system,'Inter',sans-serif;background:#f
       <div class="sh-sub">Select player(s) to add to kickers list</div>
       <div class="sh-div"></div>
       <div class="scorer-grid" id="addKickerGrid"></div>
-      <button class="sc-confirm" onclick="confirmAddKicker()">Add Selected</button>
-      <button class="sc-skip" onclick="closeOvl('ovl-add-kicker')">Cancel</button>
+      <button class="sc-confirm" data-click="confirmAddKicker">Add Selected</button>
+      <button class="sc-skip" data-click="closeOvl" data-args='["ovl-add-kicker"]'>Cancel</button>
     </div>
   </div>
 
@@ -1103,11 +1119,11 @@ html,body{height:100%;font-family:-apple-system,'Inter',sans-serif;background:#f
       <div class="sh-sub" id="evOptSub"></div>
       <div class="sh-div"></div>
       <div style="display:flex;flex-direction:column;gap:8px;padding:0 12px 12px">
-        <button class="btn-primary" id="evOptConv" onclick="evOptConv()">Conversion result</button>
-        <button class="opt-btn" onclick="evOptShare()">Share this score</button>
-        <button class="opt-btn danger" onclick="evOptDelete()">Delete event…</button>
+        <button class="btn-primary" id="evOptConv" data-click="evOptConv">Conversion result</button>
+        <button class="opt-btn" data-click="evOptShare">Share this score</button>
+        <button class="opt-btn danger" data-click="evOptDelete">Delete event…</button>
       </div>
-      <button class="sh-cancel" onclick="closeOvl('ovl-ev-opts')">Cancel</button>
+      <button class="sh-cancel" data-click="closeOvl" data-args='["ovl-ev-opts"]'>Cancel</button>
     </div>
   </div>
 
@@ -1118,24 +1134,24 @@ html,body{height:100%;font-family:-apple-system,'Inter',sans-serif;background:#f
       <div class="sh-div"></div>
       <div class="share-preview" id="sharePreview"></div>
       <div class="share-opts">
-        <button class="share-btn share-wa" onclick="shareWhatsApp()">
+        <button class="share-btn share-wa" data-click="shareWhatsApp">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="white"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347z"/><path d="M12 0C5.373 0 0 5.373 0 12c0 2.107.546 4.09 1.502 5.819L.057 23.428a.5.5 0 00.515.572l5.761-1.512A11.943 11.943 0 0012 24c6.627 0 12-5.373 12-12S18.627 0 12 0zm0 21.882a9.875 9.875 0 01-5.031-1.375l-.361-.214-3.733.979.997-3.648-.235-.374A9.847 9.847 0 012.118 12C2.118 6.533 6.533 2.118 12 2.118S21.882 6.533 21.882 12 17.467 21.882 12 21.882z"/></svg>
           WhatsApp
         </button>
-        <button class="share-btn share-fb" onclick="shareFacebook()">
+        <button class="share-btn share-fb" data-click="shareFacebook">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="white"><path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z"/></svg>
           Facebook
         </button>
-        <button class="share-btn share-native" onclick="shareNative()">
+        <button class="share-btn share-native" data-click="shareNative">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2"><path d="M4 12v8a2 2 0 002 2h12a2 2 0 002-2v-8"/><polyline points="16 6 12 2 8 6"/><line x1="12" y1="2" x2="12" y2="15"/></svg>
           Share…
         </button>
-        <button class="share-btn share-copy" onclick="copyShare()">
+        <button class="share-btn share-copy" data-click="copyShare">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"/></svg>
           Copy
         </button>
       </div>
-      <button class="sh-cancel" onclick="closeOvl('ovl-share')">Cancel</button>
+      <button class="sh-cancel" data-click="closeOvl" data-args='["ovl-share"]'>Cancel</button>
     </div>
   </div>
 
@@ -1145,11 +1161,11 @@ html,body{height:100%;font-family:-apple-system,'Inter',sans-serif;background:#f
       <div class="sh-title" id="teamOptTeamName">Team</div>
       <div class="sh-div"></div>
       <div style="display:flex;flex-direction:column;gap:8px;padding:0 12px 12px">
-        <button class="btn-primary" onclick="startMatchWithTeam()">Start match</button>
-        <button style="font-family:inherit;font-size:15px;font-weight:500;padding:13px;background:var(--fill);color:var(--lbl);border:none;border-radius:var(--r);cursor:pointer;width:100%" onclick="editTeamFromOptions()">Edit</button>
-        <button style="font-family:inherit;font-size:15px;font-weight:500;padding:13px;background:rgba(255,59,48,.12);color:var(--red);border:none;border-radius:var(--r);cursor:pointer;width:100%" onclick="deleteTeam()">Delete team</button>
+        <button class="btn-primary" data-click="startMatchWithTeam">Start match</button>
+        <button style="font-family:inherit;font-size:15px;font-weight:500;padding:13px;background:var(--fill);color:var(--lbl);border:none;border-radius:var(--r);cursor:pointer;width:100%" data-click="editTeamFromOptions">Edit</button>
+        <button style="font-family:inherit;font-size:15px;font-weight:500;padding:13px;background:rgba(255,59,48,.12);color:var(--red);border:none;border-radius:var(--r);cursor:pointer;width:100%" data-click="deleteTeam">Delete team</button>
       </div>
-      <button class="sh-cancel" onclick="closeOvl('ovl-team-options')">Cancel</button>
+      <button class="sh-cancel" data-click="closeOvl" data-args='["ovl-team-options"]'>Cancel</button>
     </div>
   </div>
 
@@ -1159,19 +1175,19 @@ html,body{height:100%;font-family:-apple-system,'Inter',sans-serif;background:#f
       <div class="sh-title" id="matchOptTitle">Match</div>
       <div class="sh-div"></div>
       <div style="display:flex;flex-direction:column;gap:8px;padding:0 12px 12px">
-        <button class="btn-primary" onclick="viewMatchTimeline()">View timeline</button>
-        <button style="font-family:inherit;font-size:15px;font-weight:500;padding:13px;background:rgba(255,59,48,.12);color:var(--red);border:none;border-radius:var(--r);cursor:pointer;width:100%" onclick="deleteMatch()">Delete match</button>
+        <button class="btn-primary" data-click="viewMatchTimeline">View timeline</button>
+        <button style="font-family:inherit;font-size:15px;font-weight:500;padding:13px;background:rgba(255,59,48,.12);color:var(--red);border:none;border-radius:var(--r);cursor:pointer;width:100%" data-click="deleteMatch">Delete match</button>
       </div>
-      <button class="sh-cancel" onclick="closeOvl('ovl-match-options')">Cancel</button>
+      <button class="sh-cancel" data-click="closeOvl" data-args='["ovl-match-options"]'>Cancel</button>
     </div>
   </div>
 
 </div>
 
 <!-- Hidden file inputs for teamsheet and fixture upload -->
-<input type="file" id="sheetFileInput" accept=".pdf,.docx,.txt" style="display:none" onchange="handleSheetFileUpload(event)">
-<input type="file" id="backupFileInput" accept=".json,application/json" style="display:none" onchange="importBackupFile(event)">
-<input type="file" id="fixtureFileInput" accept=".ics" style="display:none" onchange="handleFixtureFileUpload(event)">
+<input type="file" id="sheetFileInput" accept=".pdf,.docx,.txt" style="display:none" data-change="handleSheetFileUpload" data-args='["$event"]'>
+<input type="file" id="backupFileInput" accept=".json,application/json" style="display:none" data-change="importBackupFile" data-args='["$event"]'>
+<input type="file" id="fixtureFileInput" accept=".ics" style="display:none" data-change="handleFixtureFileUpload" data-args='["$event"]'>
 
 <script src="vendor/supabase.js"></script>
 <script src="js/util.js"></script>
@@ -1181,6 +1197,7 @@ html,body{height:100%;font-family:-apple-system,'Inter',sans-serif;background:#f
 <script src="js/squad.js"></script>
 <script src="js/session.js"></script>
 <script src="js/online.js"></script>
+<script src="js/native.js"></script>
 <script src="js/app.js"></script>
 <div id="clubAcDrop"></div>
 </body>

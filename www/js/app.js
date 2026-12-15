@@ -1,7 +1,7 @@
 /* RugbyCoach.AI — UI layer. Core logic lives in util/engine/storage/ics/squad (unit-tested);
  * online services live in online.js and are strictly optional. This file must never depend on the network. */
 'use strict';
-const U = RC.util, E = RC.engine, ICS = RC.ics, SQUAD = RC.squad;
+const U = RC.util, E = RC.engine, ICS = RC.ics, SQUAD = RC.squad, NATIVE = RC.native.create({ log: (m, e) => console.warn(m, e) });
 
 // ════════════════════════════════════════════════════════
 // STORAGE (falls back to memory if localStorage is blocked)
@@ -34,7 +34,7 @@ let M = null;   // the active match (RC.engine state). null when no match is ope
 function load() {
   const rep = store.init();
   S.teams = store.getTeams();
-  S.settings = store.getSettings();
+  S.settings = store.getSettings(); applyNativeSettings();
   if (!_st.persistent) setTimeout(() => toast('Storage is unavailable: matches will not be saved if you close the app.', 6000), 500);
   if (store.status.warnings.length) setTimeout(() => toast('Some saved data could not be read and was set aside safely.', 6000), 800);
   return rep;
@@ -412,7 +412,7 @@ function renderHomeActionCard() {
     const t = S.teams[0];
     c.innerHTML = `<div class="home-card" role="button" tabindex="0" data-act="teamOpts" data-id="${esc(U.safeId(t.id))}"><div class="home-card-eyebrow">Quick Start</div><div class="home-card-title">Start match with ${esc(t.name)}</div><div class="home-card-sub">Tap to set up a new match with your team.</div><button class="home-cta">Start match →</button></div>`;
   } else {
-    c.innerHTML = `<div class="home-card" role="button" tabindex="0" onclick="openSetup()"><div class="home-card-eyebrow">Match Tracker</div><div class="home-card-title">Track a match</div><div class="home-card-sub">Follow the score, log who scored, and share the result in real time.</div><button class="home-cta">Start match →</button></div>`;
+    c.innerHTML = `<div class="home-card" role="button" tabindex="0" data-click="openSetup"><div class="home-card-eyebrow">Match Tracker</div><div class="home-card-title">Track a match</div><div class="home-card-sub">Follow the score, log who scored, and share the result in real time.</div><button class="home-cta">Start match →</button></div>`;
   }
 }
 function renderHome() { renderHomeActionCard(); renderTeamListHome(); renderRecentMatches(); renderUpcomingMatches(); }
@@ -443,7 +443,7 @@ function openHelpPage() { openPage('pg-help'); }
 function openAddTeam() { S.editTeamId = null; openEditTeam(null); }
 function openSettings() {
   openPage('pg-settings'); renderAccount();
-  $('setDir').value = S.settings.dir; $('setHalf').value = S.settings.half;
+  $('setDir').value = S.settings.dir; $('setHalf').value = S.settings.half; syncSettingsToggles();
   const u = store.getFixturesUrl(), inp = $('icsUrlInput'); if (inp && u) inp.value = u;
 }
 
@@ -727,35 +727,50 @@ function updCards(now, force) {
 function onCardsExpired(list) {
   persistMatch(); renderCards(true);
   list.forEach(c => toast('Yellow card over: ' + (c.playerName || '') + ' (' + sideName(c.side) + ') — back on', 6000));
-  notifyHaptic();
-}
-function notifyHaptic() {
-  try { const P = window.Capacitor && window.Capacitor.Plugins; if (P && P.Haptics) P.Haptics.notification({ type: 'WARNING' }); else if (navigator.vibrate) navigator.vibrate([200, 100, 200]); } catch (e) { /* optional */ }
-}
-// Optional native alert while the app is backgrounded. Only active if the LocalNotifications plugin is installed (see docs).
-function scheduleCardAlerts() {
-  try {
-    const LN = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.LocalNotifications; if (!LN || !M) return;
-    LN.getPending().then(p => { const ids = (p.notifications || []).filter(n => n.id >= 7000000 && n.id < 7100000); return ids.length ? LN.cancel({ notifications: ids }) : null; }).then(() => {
-      if (M.phase !== 'running') return; const now = Date.now(), items = [];
-      M.cards.filter(c => !c.expired).forEach((c, i) => items.push({ id: 7000000 + i, title: 'Yellow card over', body: (c.playerName || 'Player') + ' (' + sideName(c.side) + ') can return', schedule: { at: new Date(now + E.cardRemainingMs(M, c, now)) } }));
-      if (items.length) LN.schedule({ notifications: items });
-    }).catch(() => {});
-  } catch (e) { /* optional */ }
+  NATIVE.haptic.warning();
 }
 
-// ── Screen wake lock ──
-let _wl = null;
-async function acquireWakeLock() {
-  try {
-    const P = window.Capacitor && window.Capacitor.Plugins; if (P && P.KeepAwake) { P.KeepAwake.keepAwake(); return; }
-    if (!('wakeLock' in navigator) || _wl) return;
-    _wl = await navigator.wakeLock.request('screen'); _wl.addEventListener('release', () => { _wl = null; });
-  } catch (e) { _wl = null; }
+// ── Native: wake lock, haptics, yellow-card notifications (all optional; see js/native.js) ──
+function applyNativeSettings() { NATIVE.configure({ haptics: S.settings.haptics !== false, keepAwake: S.settings.keepAwake !== false }); }
+function alertsOn() { return S.settings.ycAlerts === 'on'; }
+/** Re-sync OS notifications with the engine. Cheap and idempotent: call after anything that can move a card expiry. */
+function scheduleCardAlerts() { return NATIVE.syncCardAlerts(M, E, alertsOn(), Date.now(), sideName); }
+function scheduleCardAlertsCancel() { return NATIVE.cancelCardAlerts(); }
+function acquireWakeLock() { return NATIVE.keepAwake(); }
+function releaseWakeLock() { return NATIVE.allowSleep(); }
+
+/** Explain the benefit FIRST, then (only if the coach agrees) show the system permission prompt. */
+function openAlertsExplainer(after) {
+  S._alertsAfter = after || null;
+  gset('alertsSub', 'textContent', 'A yellow card is timed on playing time. If your phone locks while the clock runs, the app cannot beep — but iOS can show a notification the moment the card is up, so you never miss when a player can come back. Nothing is sent over the internet and you can turn it off at any time.');
+  $('dlg-alerts').classList.add('show');
 }
-function releaseWakeLock() {
-  try { const P = window.Capacitor && window.Capacitor.Plugins; if (P && P.KeepAwake) P.KeepAwake.allowSleep(); } catch (e) { /* ignore */ }
-  try { if (_wl) { _wl.release(); _wl = null; } } catch (e) { _wl = null; }
+async function alertsExplainerChoice(on) {
+  $('dlg-alerts').classList.remove('show');
+  const after = S._alertsAfter; S._alertsAfter = null;
+  if (!on) { saveSetting('ycAlerts', 'off'); syncSettingsToggles(); if (after) after(); return; }
+  const perm = await NATIVE.requestAlertPermission();
+  if (perm === 'granted') { await NATIVE.ensureChannel(); saveSetting('ycAlerts', 'on'); toast('Yellow-card alerts are on'); }
+  else { saveSetting('ycAlerts', 'off'); toast('Notifications are blocked. You can allow them in your phone\'s Settings → RugbyCoach.AI.', 6000); }
+  syncSettingsToggles(); scheduleCardAlerts(); if (after) after();
+}
+function syncSettingsToggles() {
+  const set = (id, v) => { const el = $(id); if (el) el.checked = v; };
+  set('setKeepAwake', S.settings.keepAwake !== false); set('setHaptics', S.settings.haptics !== false); set('setYcAlerts', alertsOn());
+  show('ycAlertRow', NATIVE.supportsAlerts(), '');
+}
+function onToggleKeepAwake(on) { saveSetting('keepAwake', !!on); applyNativeSettings(); if (M && (M.phase === 'running' || M.phase === 'paused')) { if (on) acquireWakeLock(); else releaseWakeLock(); } }
+function onToggleHaptics(on) { saveSetting('haptics', !!on); applyNativeSettings(); if (on) NATIVE.haptic.light(); }
+function onToggleYcAlerts(on) {
+  if (!on) { saveSetting('ycAlerts', 'off'); scheduleCardAlerts(); return; }
+  $('setYcAlerts').checked = false;           // stays off until permission is actually granted
+  openAlertsExplainer();
+}
+/** First yellow card of a new install: offer the alerts once (never at startup, never again if declined). */
+function maybeOfferAlerts() {
+  if (S.settings.ycAlerts && S.settings.ycAlerts !== 'unset') return;
+  if (!NATIVE.supportsAlerts()) return;
+  NATIVE.alertPermission().then(p => { if (p === 'denied') { saveSetting('ycAlerts', 'off'); return; } openAlertsExplainer(); });
 }
 
 /** Single source of truth for button / label state, derived from M.phase. */
@@ -831,14 +846,14 @@ function startMatch() {
 function handleMain() {
   if (!M) return; const now = Date.now();
   if (M.phase === 'running') E.pause(M, now); else E.start(M, now);
-  persistMatch(); renderTl(); syncMatchUI();
+  persistMatch(); renderTl(); syncMatchUI(); NATIVE.haptic.light();
 }
 function handleHalf() {
   if (!M) return;
-  if (M.half === 1) askConfirm('End first half?', 'The clock stops and half time begins.', 'Half time', () => { E.endFirstHalf(M, Date.now()); persistMatch(); renderTl(); syncMatchUI(); });
+  if (M.half === 1) askConfirm('End first half?', 'The clock stops and half time begins.', 'Half time', () => { E.endFirstHalf(M, Date.now()); persistMatch(); renderTl(); syncMatchUI(); NATIVE.haptic.medium(); });
   else askConfirm('End the match?', 'This records full time and saves the match to your history.', 'Full time', finishMatch);
 }
-function resumeFromHT() { if (!M) return; E.startSecondHalf(M, Date.now()); persistMatch(); renderTl(); syncMatchUI(); }
+function resumeFromHT() { if (!M) return; E.startSecondHalf(M, Date.now()); persistMatch(); renderTl(); syncMatchUI(); NATIVE.haptic.light(); }
 function saveMatchOnce() {
   if (!M || M.savedToHistory) return true;
   const r = store.addMatch(E.toHistoryRecord(M, Date.now()));
@@ -850,6 +865,7 @@ function finishMatch() {
   const saved = saveMatchOnce(); if (!saved) persistMatch();  // keep the finished match recoverable if saving failed
   renderTl(); syncMatchUI(); renderHome();
   if (saved) toast('Match saved to history');
+  NATIVE.haptic.medium();
 }
 function scrollToTimeline() { const tl = document.querySelector('.tl-card'); if (tl) tl.scrollIntoView({ behavior: 'smooth' }); }
 
@@ -871,7 +887,6 @@ function leaveToSetupOrHome() {
   renderHome(); closePage('pg-match');
   if (prev && !prev.viewOnly && prev.phase !== 'fulltime') restoreSetupFromMatch(prev);
 }
-function scheduleCardAlertsCancel() { try { const LN = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.LocalNotifications; if (LN) LN.getPending().then(p => { const ids = (p.notifications || []).filter(n => n.id >= 7000000 && n.id < 7100000); if (ids.length) LN.cancel({ notifications: ids }); }); } catch (e) { /* optional */ } }
 function restoreSetupFromMatch(m) {
   openSetup();
   const std = ['40', '35', '30', '25', '20', '7', '10'], hv = String(m.halfMins);
@@ -882,7 +897,7 @@ function restoreSetupFromMatch(m) {
   pick('setupForSel', 'setupForNameRow', 'setupForName', 'for', m.myTeam); pick('setupAgSel', 'setupAgNameRow', 'setupAgName', 'against', m.opp);
   $('toggleFor').checked = m.kickoffTeam === 'for'; $('toggleAg').checked = m.kickoffTeam === 'against';
 }
-function returnHome() { stopUiTimer(); releaseWakeLock(); store.clearActiveMatch(); M = null; renderHome(); closePage('pg-match'); }
+function returnHome() { stopUiTimer(); releaseWakeLock(); scheduleCardAlertsCancel(); store.clearActiveMatch(); M = null; renderHome(); closePage('pg-match'); }
 
 // ── manual clock correction / crash recovery ──
 function openClockDialog(prefillMs) {
@@ -891,7 +906,7 @@ function openClockDialog(prefillMs) {
 }
 function applyClockDialog() {
   const m = Math.max(0, parseInt($('clkMin').value || '0', 10)), s = Math.min(59, Math.max(0, parseInt($('clkSec').value || '0', 10)));
-  E.setDisplayClock(M, (m * 60 + s) * 1000, Date.now()); $('dlg-clock').classList.remove('show'); persistMatch(); syncMatchUI(); toast('Clock set to ' + U.fmtMs((m * 60 + s) * 1000));
+  E.setDisplayClock(M, (m * 60 + s) * 1000, Date.now()); $('dlg-clock').classList.remove('show'); persistMatch(); syncMatchUI(); NATIVE.haptic.light(); toast('Clock set to ' + U.fmtMs((m * 60 + s) * 1000));
 }
 function cancelClockDialog() { $('dlg-clock').classList.remove('show'); }
 function showRecoveryDialog(info) {
@@ -905,7 +920,7 @@ function recoverChoice(choice) {
   $('dlg-recover').classList.remove('show');
   if (choice === 'discard') {
     askConfirm('Discard this match?', 'The score and timeline will be deleted and cannot be recovered.', 'Discard',
-      () => { S._recovering = false; store.clearActiveMatch(); M = null; closePage('pg-match'); renderHome(); }, true, () => $('dlg-recover').classList.add('show'));
+      () => { S._recovering = false; store.clearActiveMatch(); M = null; scheduleCardAlertsCancel(); releaseWakeLock(); closePage('pg-match'); renderHome(); }, true, () => $('dlg-recover').classList.add('show'));
     return;
   }
   S._recovering = false; E.applyRecovery(M, choice, Date.now());
@@ -970,13 +985,13 @@ function confirmWho(skip) {
   const now = Date.now();
   if (S.pendType === 'yc') { closeOvl('ovl-who'); logYC(); return; }
   if (S.pendType === 'penaltytry') {
-    const r = E.recordPenaltyTry(M, { side: S.pendSide }, now, S.opId); closeOvl('ovl-who'); if (!r.duplicate) afterChange(); S.pendType = null; return;
+    const r = E.recordPenaltyTry(M, { side: S.pendSide }, now, S.opId); closeOvl('ovl-who'); if (!r.duplicate) { afterChange(); NATIVE.haptic.success(); } S.pendType = null; return;
   }
   if (S.pendType === 'try') {
     const r = E.recordTry(M, { side: S.pendSide, scorer: S.pendScorer }, now, S.opId);
     if (r.duplicate) return;                      // rapid double tap: ignore
     if (!r.ok) { closeOvl('ovl-who'); return; }
-    S._convTryId = r.event.id; afterChange(); closeOvl('ovl-who');
+    S._convTryId = r.event.id; afterChange(); NATIVE.haptic.success(); closeOvl('ovl-who');
     gset('convSub', 'textContent', 'For ' + sideName(S.pendSide)); openOvl('ovl-conv'); return;
   }
   openKickerSheet(S.pendSide);
@@ -1007,14 +1022,14 @@ function finishKick(kicker) {
   closeOvl('ovl-kicker'); if (!M) return; const now = Date.now();
   if (S.pendType === 'try' && S._convTryId) { E.resolveConversion(M, S._convTryId, S._convOutcome || 'made', kicker, now); }
   else if (S.pendType === 'pengoal' || S.pendType === 'dropgoal') { const r = E.recordKick(M, { type: S.pendType, side: S.pendSide, kicker }, now, S.opId); if (r.duplicate) return; }
-  S.pendType = null; S.pendSide = null; S.pendScorer = null; S.selKickerNum = null; S._convTryId = null; S._convOutcome = null; afterChange();
+  S.pendType = null; S.pendSide = null; S.pendScorer = null; S.selKickerNum = null; S._convTryId = null; S._convOutcome = null; afterChange(); NATIVE.haptic.success();
 }
 function backFromKicker() { closeOvl('ovl-kicker'); if (S.pendType === 'try') openOvl('ovl-conv'); else if (S._whoKickerOnly) openWhoSheet(false, false, true); }
 
 // ── undo / correction ──
 function undoLast() {
   if (!canScore()) return; const e = E.lastUndoable(M); if (!e) return;
-  const label = evLabel(e), r = E.undoLast(M); if (r.ok) { afterChange(); toast('Undone: ' + label, 3000); }
+  const label = evLabel(e), r = E.undoLast(M); if (r.ok) { afterChange(); NATIVE.haptic.light(); toast('Undone: ' + label, 3000); }
 }
 function openEvOpts(id) {
   const e = M && M.evs.find(x => x.id === id); if (!e || M.phase === 'fulltime') return;
@@ -1038,7 +1053,7 @@ function handleYC() { if (!canScore()) return; S.pendType = 'yc'; S.opId = U.new
 function logYC() {
   const r = E.addCard(M, { side: S.pendSide, playerNum: S.pendScorer }, Date.now(), S.opId);
   if (r.reason === 'duplicate') toast('That yellow card was already recorded.');
-  S.pendType = null; S.pendSide = null; S.pendScorer = null; if (r.ok && !r.duplicate) { afterChange(); notifyHaptic(); }
+  S.pendType = null; S.pendSide = null; S.pendScorer = null; if (r.ok && !r.duplicate) { afterChange(); NATIVE.haptic.medium(); maybeOfferAlerts(); }
   if (M.phase === 'running') startUiTimer();
 }
 
@@ -1170,6 +1185,111 @@ function bindSettings() {
   $('setDir').addEventListener('change', e => saveSetting('dir', e.target.value));
   $('setHalf').addEventListener('change', e => saveSetting('half', e.target.value));
 }
+
+/* Explicit registry of the functions markup may invoke via data-click / data-change / data-submit (no inline handlers,
+ * so a strict Content-Security-Policy without 'unsafe-inline' scripts is possible). Names not listed here can never be called from markup. */
+const MARKUP_ACTIONS = {
+  alertsExplainerChoice,
+  applyClockDialog,
+  authSubmit,
+  authView,
+  autoFillInline,
+  autoFillNums,
+  backFromKicker,
+  beginScore,
+  cancelClockDialog,
+  clickEl,
+  closeDlg,
+  closeLeaveDlg,
+  closeOvl,
+  closePage,
+  confirmAddKicker,
+  confirmDeleteAccount,
+  confirmKicker,
+  confirmLeave,
+  confirmWho,
+  confirmedContinue,
+  copyShare,
+  deleteAccount,
+  deleteMatch,
+  deleteTeam,
+  editTeamFromOptions,
+  evOptConv,
+  evOptDelete,
+  evOptShare,
+  exportBackup,
+  handleFixtureFileUpload,
+  handleHalf,
+  handleKickoffToggle,
+  handleMain,
+  handleSheetFileUpload,
+  handleYC,
+  importBackupFile,
+  importFixturesFromUrl,
+  leaveDiscard,
+  leaveSaveAndExit,
+  onHalfDurChange,
+  onSetupTeamSelect,
+  onToggleHaptics,
+  onToggleKeepAwake,
+  onToggleYcAlerts,
+  onYCDurChange,
+  openAddKickerDialog,
+  openAddKickerDialogInline,
+  openAddTeam,
+  openClockDialog,
+  openHelpPage,
+  openPrivacyPage,
+  openSettings,
+  openSetup,
+  openShare,
+  openTeamSheetForSetup,
+  recoverChoice,
+  resendConfirm,
+  resolveConv,
+  resumeFromHT,
+  retryVerify,
+  returnHome,
+  saveSheetInline,
+  saveTeam,
+  saveTeamFromSheet,
+  scrollToTimeline,
+  setWhoTeam,
+  shareFacebook,
+  shareNative,
+  shareWhatsApp,
+  signOut,
+  skipKicker,
+  startMatch,
+  startMatchWithTeam,
+  togglePw,
+  triggerSheetUpload,
+  undoLast,
+  viewHalfTimeStats,
+  viewHalfTimeTimeline,
+  viewMatchTimeline
+};
+function clickEl(id) { const el = $(id); if (el) el.click(); }
+function closeDlg(id) { const el = $(id); if (el) el.classList.remove('show'); }
+function markupArgs(el, ev) {
+  let args = []; try { args = JSON.parse(el.dataset.args || '[]'); } catch (e) { args = []; }
+  return args.map(a => a === '$el' ? el : a === '$value' ? el.value : a === '$checked' ? el.checked : a === '$event' ? ev : a);
+}
+function dispatchMarkup(kind, ev) {
+  const el = ev.target.closest && ev.target.closest('[data-' + kind + ']'); if (!el) return;
+  const f = MARKUP_ACTIONS[el.dataset[kind]]; if (typeof f !== 'function') return;
+  if (kind === 'submit' || el.tagName === 'A') ev.preventDefault();
+  if (el.disabled) return;
+  f.apply(null, markupArgs(el, ev));
+}
+document.addEventListener('click', e => dispatchMarkup('click', e));
+document.addEventListener('change', e => dispatchMarkup('change', e));
+document.addEventListener('submit', e => dispatchMarkup('submit', e));
+// role="button" elements that are not real buttons must work from the keyboard / VoiceOver activation too
+document.addEventListener('keydown', e => {
+  if ((e.key !== 'Enter' && e.key !== ' ') || !e.target.matches) return;
+  if (e.target.matches('[role="button"][tabindex]:not(button)')) { e.preventDefault(); e.target.click(); }
+});
 
 // ════════════════════════════════════════════════════════
 // INIT — fully offline: the sign-in gate is decided from the locally stored session, the server is consulted afterwards

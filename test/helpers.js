@@ -129,6 +129,24 @@ function fakeCapacitor() {
   // Mirrors the real iOS bridge (verified on device): plugins live on Capacitor.Plugins and registerPlugin does NOT exist.
   return { store, calls, listeners, isNativePlatform: () => true, Plugins: { SecureStorage: plugin, App: app } };
 }
+/** Fake of the three optional native plugins (KeepAwake, Haptics, LocalNotifications) on top of fakeCapacitor(). `perm` = initial notification permission. */
+function fakeNative(perm = 'prompt') {
+  const cap = fakeCapacitor(), log = [], pending = new Map(); let permission = perm;
+  cap.nlog = log; cap.pending = pending; cap.setPermission = p => { permission = p; };
+  Object.assign(cap.Plugins, {
+    KeepAwake: { keepAwake: async () => { log.push('keepAwake'); }, allowSleep: async () => { log.push('allowSleep'); }, isSupported: async () => ({ isSupported: true }) },
+    Haptics: { impact: async o => { log.push('impact:' + o.style); }, notification: async o => { log.push('notification:' + o.type); }, vibrate: async () => {} },
+    LocalNotifications: {
+      checkPermissions: async () => { log.push('checkPermissions'); return { display: permission }; },
+      requestPermissions: async () => { log.push('requestPermissions'); if (permission === 'prompt') permission = cap.willGrant === false ? 'denied' : 'granted'; return { display: permission }; },
+      getPending: async () => ({ notifications: [...pending.values()].map(n => ({ id: n.id })) }),
+      cancel: async o => { log.push('cancel:' + o.notifications.map(n => n.id).join(',')); o.notifications.forEach(n => pending.delete(n.id)); },
+      schedule: async o => { o.notifications.forEach(n => { pending.set(n.id, n); log.push('schedule:' + n.id); }); return { notifications: o.notifications }; },
+      createChannel: async () => { log.push('createChannel'); }
+    }
+  });
+  return cap;
+}
 const flush = async (n = 6) => { for (let i = 0; i < n; i++) await new Promise(r => setTimeout(r, 5)); };
 
-module.exports = { makeNet, fakeLib, fakeCapacitor, flush, boot, text, playerBtn, startQuick, confirmYes, signedInSeed, fakeSession, AUTH_KEY, T0, MIN, WWW };
+module.exports = { makeNet, fakeLib, fakeCapacitor, fakeNative, flush, boot, text, playerBtn, startQuick, confirmYes, signedInSeed, fakeSession, AUTH_KEY, T0, MIN, WWW };

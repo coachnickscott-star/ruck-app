@@ -1,7 +1,7 @@
 {
   "name": "ruck-app",
   "version": "1.0.0",
-  "description": "RugbyCoach.AI \u2014 offline-first rugby match tracker (Capacitor, HTML/CSS/JS)",
+  "description": "RugbyCoach.AI — offline-first rugby match tracker (Capacitor, HTML/CSS/JS)",
   "main": "index.js",
   "scripts": {
     "test": "node --test --test-force-exit test/*.test.js",
@@ -16,11 +16,14 @@
   "type": "commonjs",
   "dependencies": {
     "@aparajita/capacitor-secure-storage": "^8.0.1",
+    "@capacitor-community/keep-awake": "^8.0.1",
     "@capacitor/android": "^8.3.0",
     "@capacitor/app": "^8.1.2",
     "@capacitor/cli": "^8.3.0",
     "@capacitor/core": "^8.3.0",
+    "@capacitor/haptics": "^8.0.2",
     "@capacitor/ios": "^8.3.0",
+    "@capacitor/local-notifications": "^8.3.1",
     "@capawesome-team/capacitor-android-foreground-service": "^8.1.0"
   },
   "devDependencies": {
