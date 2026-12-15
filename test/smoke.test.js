@@ -151,3 +151,12 @@ test('wake lock is requested while a match is live and released at full time', a
   await startQuick(b); b.click('mainBtn'); await new Promise(r => setTimeout(r, 10)); assert.ok(calls.includes('request'));
   b.w.finishMatch(); assert.ok(calls.includes('release'));
 });
+
+test('regression: after a penalty goal / drop goal no sheet is left open underneath (found by the WebKit run)', async () => {
+  const b = await boot({ noSupabase: true }); await startQuick(b); b.click('mainBtn');
+  for (const ty of ['pengoal', 'dropgoal']) {
+    b.w.beginScore(ty); b.w.setWhoTeam('for'); playerBtn(b, 'kickerGrid', 10).click();
+    assert.ok(!b.$('ovl-who').classList.contains('show'), ty + ': who-sheet closed'); assert.ok(!b.$('ovl-kicker').classList.contains('show'));
+  }
+  assert.equal(b.ev('E.score(M).for'), 6);
+});

@@ -34,7 +34,7 @@ let M = null;   // the active match (RC.engine state). null when no match is ope
 function load() {
   const rep = store.init();
   S.teams = store.getTeams();
-  S.settings = store.getSettings(); applyNativeSettings();
+  S.settings = store.getSettings(); applyTheme(); applyNativeSettings();
   if (!_st.persistent) setTimeout(() => toast('Storage is unavailable: matches will not be saved if you close the app.', 6000), 500);
   if (store.status.warnings.length) setTimeout(() => toast('Some saved data could not be read and was set aside safely.', 6000), 800);
   return rep;
@@ -389,7 +389,7 @@ function renderTeamListHome() {
 }
 function renderRecentMatches() {
   const h = store.getHistory(), s = $('recentSection'), r = $('recentList');
-  if (h.length === 0) { s.style.display = 'none'; return; }
+  if (h.length === 0) { s.style.display = 'none'; r.innerHTML = ''; return; }
   s.style.display = 'block';
   r.innerHTML = h.map(m => `<div class="recent-item" role="button" tabindex="0" data-act="recentOpts" data-id="${esc(U.safeId(m.id))}"><div><div class="ri-teams">${esc(m.myTeam)} vs ${esc(m.opp)}</div><div class="ri-meta">${esc(m.date || '—')}${m.early ? ' · ended early' : ''}</div></div><div class="ri-score">${esc(m.scFor)}–${esc(m.scAg)}</div></div>`).join('');
 }
@@ -410,9 +410,9 @@ function renderHomeActionCard() {
   const c = $('homeActionCard');
   if (S.teams.length > 0) {
     const t = S.teams[0];
-    c.innerHTML = `<div class="home-card" role="button" tabindex="0" data-act="teamOpts" data-id="${esc(U.safeId(t.id))}"><div class="home-card-eyebrow">Quick Start</div><div class="home-card-title">Start match with ${esc(t.name)}</div><div class="home-card-sub">Tap to set up a new match with your team.</div><button class="home-cta">Start match →</button></div>`;
+    c.innerHTML = `<div class="home-card" data-act="teamOpts" data-id="${esc(U.safeId(t.id))}"><div class="home-card-eyebrow">Quick Start</div><div class="home-card-title">Start match with ${esc(t.name)}</div><div class="home-card-sub">Tap to set up a new match with your team.</div><button class="home-cta">Start match →</button></div>`;
   } else {
-    c.innerHTML = `<div class="home-card" role="button" tabindex="0" data-click="openSetup"><div class="home-card-eyebrow">Match Tracker</div><div class="home-card-title">Track a match</div><div class="home-card-sub">Follow the score, log who scored, and share the result in real time.</div><button class="home-cta">Start match →</button></div>`;
+    c.innerHTML = `<div class="home-card" data-click="openSetup"><div class="home-card-eyebrow">Match Tracker</div><div class="home-card-title">Track a match</div><div class="home-card-sub">Follow the score, log who scored, and share the result in real time.</div><button class="home-cta">Start match →</button></div>`;
   }
 }
 function renderHome() { renderHomeActionCard(); renderTeamListHome(); renderRecentMatches(); renderUpcomingMatches(); }
@@ -726,11 +726,16 @@ function updCards(now, force) {
 }
 function onCardsExpired(list) {
   persistMatch(); renderCards(true);
-  list.forEach(c => toast('Yellow card over: ' + (c.playerName || '') + ' (' + sideName(c.side) + ') — back on', 6000));
+  list.forEach(c => { const m = 'Yellow card over: ' + (c.playerName || '') + ' (' + sideName(c.side) + ') — back on'; toast(m, 6000); announce(m); });
   NATIVE.haptic.warning();
 }
 
 // ── Native: wake lock, haptics, yellow-card notifications (all optional; see js/native.js) ──
+function applyTheme() { const t = S.settings.theme; if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; else delete document.documentElement.dataset.theme; }
+function onThemeChange(v) { saveSetting('theme', v === 'light' || v === 'dark' ? v : 'auto'); applyTheme(); }
+/** Spoken (VoiceOver) status updates that have no visible focus change: score changes, card expiries. */
+let _annT = null;
+function announce(msg) { const el = $('announcer'); if (!el) return; clearTimeout(_annT); el.textContent = ''; _annT = setTimeout(() => { el.textContent = msg; }, 60); }
 function applyNativeSettings() { NATIVE.configure({ haptics: S.settings.haptics !== false, keepAwake: S.settings.keepAwake !== false }); }
 function alertsOn() { return S.settings.ycAlerts === 'on'; }
 /** Re-sync OS notifications with the engine. Cheap and idempotent: call after anything that can move a card expiry. */
@@ -756,6 +761,7 @@ async function alertsExplainerChoice(on) {
 }
 function syncSettingsToggles() {
   const set = (id, v) => { const el = $(id); if (el) el.checked = v; };
+  { const t = $('setTheme'); if (t) t.value = S.settings.theme === 'light' || S.settings.theme === 'dark' ? S.settings.theme : 'auto'; }
   set('setKeepAwake', S.settings.keepAwake !== false); set('setHaptics', S.settings.haptics !== false); set('setYcAlerts', alertsOn());
   show('ycAlertRow', NATIVE.supportsAlerts(), '');
 }
@@ -825,7 +831,7 @@ function updUndo() {
   const b = $('undoBtn'); if (!b || !M) return; const e = E.lastUndoable(M);
   b.disabled = !e || M.phase === 'fulltime'; b.textContent = e ? '↩ Undo: ' + evLabel(e) : '↩ Undo last event';
 }
-function afterChange() { persistMatch(); updScore(); renderTl(); updUndo(); renderCards(true); scheduleCardAlerts(); if (M && M.phase === 'fulltime') gset('ftScore', 'textContent', scoreLine()); }
+function afterChange() { persistMatch(); updScore(); renderTl(); updUndo(); renderCards(true); scheduleCardAlerts(); if (M && M.phase === 'fulltime') gset('ftScore', 'textContent', scoreLine()); announce(scoreLine()); }
 
 function startMatch() {
   const forSel = $('setupForSel').value;
@@ -960,7 +966,7 @@ function openWhoSheet(teamOnly, showScorer, kickerOnly) {
 }
 function setWhoTeam(side) {
   S.whoTeamSelected = side; document.querySelectorAll('.tp-btn').forEach(b => b.classList.remove('sel')); $(side === 'for' ? 'tpFor' : 'tpAg').classList.add('sel');
-  if (S._whoKickerOnly) { S.pendSide = side; openKickerSheet(side); }
+  if (S._whoKickerOnly) { S.pendSide = side; closeOvl('ovl-who'); openKickerSheet(side); }   // the 'who' sheet must not stay open underneath (found by the WebKit E2E run)
   else if (S._whoTeamOnly) confirmWho();
   else { buildPlayerGrid('scorerGrid', side === 'for' ? M.mySquad : M.oppSquad, num => { S.selScorerNum = num; confirmWho(); }, true); show('whoConfirmBtn', true); show('whoSkipBtn', true); }
 }
@@ -1006,6 +1012,9 @@ function resolveConv(outcome) {
 function openKickerSheet(side) {
   const kickers = (side === 'for' ? M.myKickers : M.oppKickers) || [], sq = side === 'for' ? M.mySquad : M.oppSquad;
   S.selKickerSide = side; S.selKickerNum = null; closeOvl('ovl-conv');
+  if (kickers.length === 1) {          // one designated kicker: skip the picker (saves a tap on every conversion / penalty); Edit event fixes a rare exception
+    const k = kickers[0]; finishKick(k.num); toast('Kicker: ' + (k.name || '#' + k.num) + ' — tap the event in the timeline to change', 3500); return;
+  }
   const g = $('kickerGrid');
   const onPick = num => { S.selKickerNum = num; confirmKicker(); };
   if (kickers.length) {
@@ -1129,7 +1138,7 @@ function viewHalfTimeStats() {
 function showSubPage(id, title, bodyHtml) {
   closeSubPage(id);
   const pg = document.createElement('div'); pg.className = 'page open'; pg.id = id; pg.style.backgroundColor = 'var(--bg)';
-  pg.innerHTML = `<div class="nav"><button class="nb" data-close="${id}">← Back</button><div class="nav-title">${esc(title)}</div><div></div></div>` + bodyHtml;
+  pg.innerHTML = `<div class="nav"><button class="nb" data-close="${id}">← Back</button><div class="nav-title" role="heading" aria-level="1">${esc(title)}</div><div></div></div>` + bodyHtml;
   $('app').appendChild(pg);
 }
 function closeSubPage(id) { const pg = $(id); if (pg) pg.remove(); }
@@ -1280,6 +1289,7 @@ const MARKUP_ACTIONS = {
   evEditSetTeam,
   evEditRefresh,
   evEditSave,
+  onThemeChange,
   evOptShare,
   exportBackup,
   handleFixtureFileUpload,
@@ -1361,6 +1371,7 @@ document.addEventListener('keydown', e => {
 function init() {
   try { load(); } catch (e) { console.error('load failed', e); }
   renderHome(); bindSettings();
+  try { RC.a11y.init(document); } catch (e) { console.error('a11y init failed', e); }
   initClubAutocomplete('setupForName'); initClubAutocomplete('setupAgName');
   try { restoreActiveMatch(); } catch (e) { console.error('restore failed', e); }
   initAuth().catch(e => { console.error('auth init failed', e); showAuth('signin'); });

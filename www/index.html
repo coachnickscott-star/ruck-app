@@ -2,7 +2,8 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>RugbyCoach.AI - Rugby Match Tracker</title>
 <style>
 /* RugbyCoach.AI - Rugby Match Tracking App */
@@ -13,18 +14,28 @@
 /* ────────────────────────────────────────────────────────────────────────────── */
 
 *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
-html,body{height:100%;font-family:-apple-system,'Inter',sans-serif;background:#f2f2f7;color:#1c1c1e;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;touch-action:manipulation;font-family:-apple-system,'Inter',sans-serif;background:var(--bg);color:var(--lbl);-webkit-tap-highlight-color:transparent}
 
 :root{
   --bg:#f2f2f7;--card:#fff;--sep:rgba(60,60,67,.12);
-  --lbl:#1c1c1e;--lbl2:#3c3c43;--lbl3:rgba(60,60,67,.72);--lbl4:rgba(60,60,67,.16);
-  --blue:#007aff;--green:#34c759;--red:#ff3b30;--orange:#ff9500;--purple:#5856d6;
+  --lbl:#1c1c1e;--lbl2:#3c3c43;--lbl3:rgba(60,60,67,.8);--lbl4:rgba(60,60,67,.16);
+  --blue:#0062cc;--green:#1e8e3e;--red:#d70015;--orange:#b25000;--purple:#5856d6;--on-accent:#fff;--yc-fg:#6b4a00;--ok-fg:#0f5c25;
+  --bar:rgba(255,255,255,.92);--bar2:rgba(242,242,247,.94);--toggle-off:#d1d1d6;--warn-bg:#fff4e0;--warn-fg:#7a4f00;--field:#fff;
   --fill:rgba(120,120,128,.12);--fill2:rgba(120,120,128,.18);
   --pitch:#0e1f13;--pitch2:#1a3620;
   --r:14px;--rl:20px;--rxl:28px;
   --sh:0 1px 2px rgba(0,0,0,.05),0 4px 14px rgba(0,0,0,.06);
   --tab:56px;--safe:env(safe-area-inset-bottom,0px);
 }
+
+/* Dark theme: follows the system unless the user picks Light/Dark in Settings (data-theme on <html>). Values follow iOS dark. */
+:root[data-theme="dark"]{--bg:#000;--card:#1c1c1e;--sep:rgba(84,84,88,.65);--lbl:#fff;--lbl2:#ebebf5;--lbl3:rgba(235,235,245,.72);--lbl4:rgba(235,235,245,.34);
+  --blue:#4da3ff;--green:#30d158;--red:#ff6961;--orange:#ff9f0a;--purple:#8e8cf0;--on-accent:#00162e;--yc-fg:#ffd60a;--ok-fg:#7ee2a0;--fill:rgba(120,120,128,.28);--fill2:rgba(120,120,128,.38);
+  --bar:rgba(28,28,30,.94);--bar2:rgba(0,0,0,.9);--toggle-off:#48484a;--warn-bg:#3a2a00;--warn-fg:#ffd479;--field:#2c2c2e;--sh:0 0 0 .5px rgba(255,255,255,.06);color-scheme:dark}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#000;--card:#1c1c1e;--sep:rgba(84,84,88,.65);--lbl:#fff;--lbl2:#ebebf5;--lbl3:rgba(235,235,245,.72);--lbl4:rgba(235,235,245,.34);
+  --blue:#4da3ff;--green:#30d158;--red:#ff6961;--orange:#ff9f0a;--purple:#8e8cf0;--on-accent:#00162e;--yc-fg:#ffd60a;--ok-fg:#7ee2a0;--fill:rgba(120,120,128,.28);--fill2:rgba(120,120,128,.38);
+  --bar:rgba(28,28,30,.94);--bar2:rgba(0,0,0,.9);--toggle-off:#48484a;--warn-bg:#3a2a00;--warn-fg:#ffd479;--field:#2c2c2e;--sh:0 0 0 .5px rgba(255,255,255,.06);color-scheme:dark}}
+:root[data-theme="light"]{color-scheme:light}
 
 #app{height:100%;display:flex;flex-direction:column}
 .pane{flex:1;overflow-y:auto;padding-bottom:calc(var(--safe) + 8px)}
@@ -34,16 +45,16 @@ html,body{height:100%;font-family:-apple-system,'Inter',sans-serif;background:#f
 /* ────────────────────────────────────────────────────────────────────────────── */
 
 .tabbar{position:fixed;bottom:0;left:0;right:0;height:calc(var(--tab) + var(--safe));
-  background:rgba(255,255,255,.92);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);
+  background:var(--bar);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);
   border-top:.5px solid var(--sep);display:flex;align-items:flex-start;
   padding:6px 0 0;padding-bottom:var(--safe);z-index:90}
 .tb{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;
   background:none;border:none;cursor:pointer;padding:4px 0;font-family:inherit}
 .tb svg{width:22px;height:22px;stroke-width:1.5;stroke:var(--lbl3);fill:none;transition:stroke .15s}
-.tb span{font-size:10px;font-weight:500;color:var(--lbl3);transition:color .15s}
+.tb span{font-size:11px;font-weight:500;color:var(--lbl3);transition:color .15s}
 .tb.on svg{stroke:var(--blue)}.tb.on span{color:var(--blue)}
 
-.nav{background:rgba(242,242,247,.94);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);
+.nav{background:var(--bar2);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);
   padding:14px 16px 10px;padding-top:calc(14px + env(safe-area-inset-top,0px));border-bottom:.5px solid var(--sep);
   position:sticky;top:0;z-index:50;display:flex;align-items:center;gap:8px}
 .nav-title{flex:1;text-align:center;font-size:15px;font-weight:600;color:var(--lbl)}
@@ -60,13 +71,13 @@ html,body{height:100%;font-family:-apple-system,'Inter',sans-serif;background:#f
 .page.open{display:flex}
 .page-body{padding:14px;display:flex;flex-direction:column;gap:12px;padding-bottom:12px}
 
-#pg-match{overflow-y:hidden}
+#pg-match{overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding-bottom:calc(var(--safe) + 12px)}
 #pg-match > .nav{flex-shrink:0}
 #pg-match > .timer-card{flex-shrink:0}
 #pg-match > .ht-banner{flex-shrink:0}
 #pg-match > .score-pill{flex-shrink:0}
 #pg-match > .scoring-card{flex-shrink:0}
-#pg-match > .tl-card{flex-grow:1;overflow-y:auto}
+#pg-match > .tl-card{flex:0 0 auto;min-height:260px;overflow:hidden}
 #pg-match > .ft-banner{flex-shrink:0}
 
 /* ────────────────────────────────────────────────────────────────────────────── */
@@ -81,7 +92,7 @@ html,body{height:100%;font-family:-apple-system,'Inter',sans-serif;background:#f
 .field input{width:100%;padding:4px 0 9px;font-size:17px;color:var(--lbl);
   background:transparent;border:none;outline:none;font-family:inherit}
 .field input::placeholder{color:var(--lbl4)}
-.field select{width:100%;padding:4px 0 9px;font-size:17px;color:var(--lbl);
+.field select{width:100%;min-height:44px;padding:4px 0 9px;font-size:17px;color:var(--lbl);
   background:transparent;border:none;outline:none;-webkit-appearance:none;font-family:inherit;cursor:pointer}
 .field .chv{position:absolute;right:16px;top:50%;transform:translateY(-50%);color:var(--lbl3);font-size:13px;pointer-events:none}
 .sec-hdr{padding:10px 18px 4px;font-size:11px;font-weight:600;color:var(--lbl3);text-transform:uppercase;letter-spacing:.7px}
@@ -102,16 +113,16 @@ html,body{height:100%;font-family:-apple-system,'Inter',sans-serif;background:#f
 .ctrl-lg{width:72px;height:72px;font-size:26px}
 .ctrl-sm{width:56px;height:56px;font-size:13px;letter-spacing:.5px}
 /* colours */
-.ctrl-go{background:var(--blue);color:#fff;
+.ctrl-go{background:var(--blue);color:var(--on-accent);
   box-shadow:0 6px 20px rgba(0,122,255,.45),0 2px 6px rgba(0,122,255,.3),inset 0 1px 0 rgba(255,255,255,.25)}
 .ctrl-neutral{background:var(--fill2);color:var(--lbl);
   border:1px solid var(--sep);box-shadow:0 2px 10px rgba(0,0,0,.08),inset 0 1px 0 rgba(255,255,255,.15)}
 .ctrl-danger{background:rgba(255,59,48,.1);color:var(--red);
   border:1px solid rgba(255,59,48,.22);box-shadow:0 2px 10px rgba(255,59,48,.12)}
-.ctrl-yc{background:rgba(255,200,0,.14);color:#9a6c00;
+.ctrl-yc{background:rgba(255,200,0,.14);color:var(--yc-fg);
   border:1px solid rgba(255,200,0,.35);box-shadow:0 2px 10px rgba(255,200,0,.15)}
 
-.btn-primary{width:100%;padding:15px;background:var(--blue);color:#fff;font-size:17px;
+.btn-primary{width:100%;padding:15px;background:var(--blue);color:var(--on-accent);font-size:17px;
   font-weight:600;border:none;border-radius:var(--rl);cursor:pointer;font-family:inherit;transition:opacity .15s}
 .btn-primary:active{opacity:.82}
 
@@ -129,18 +140,19 @@ html,body{height:100%;font-family:-apple-system,'Inter',sans-serif;background:#f
 .auth-h{font-size:20px;font-weight:700;color:var(--lbl);text-align:center}
 .auth-p{font-size:14px;color:var(--lbl3);line-height:1.45;text-align:center}
 .auth-field label{display:block;font-size:13px;font-weight:500;color:var(--lbl3);margin-bottom:5px}
-.auth-input{width:100%;padding:13px 16px;border:1.5px solid var(--sep);border-radius:var(--r);font-family:inherit;font-size:16px;color:var(--lbl);outline:none;background:#fff;box-sizing:border-box}
+.auth-input{width:100%;padding:13px 16px;border:1.5px solid var(--sep);border-radius:var(--r);font-family:inherit;font-size:16px;color:var(--lbl);outline:none;background:var(--field);box-sizing:border-box}
 .auth-input:focus{border-color:var(--blue)}
 .auth-pw{position:relative}.auth-pw .auth-input{padding-right:64px}
-.auth-pw button{position:absolute;right:6px;top:50%;transform:translateY(-50%);background:none;border:none;color:var(--blue);font-size:14px;font-weight:600;padding:8px 10px;cursor:pointer;font-family:inherit}
+.auth-pw button{position:absolute;right:2px;top:50%;transform:translateY(-50%);background:none;border:none;color:var(--blue);font-size:14px;font-weight:600;min-height:44px;min-width:48px;padding:8px 12px;cursor:pointer;font-family:inherit}
 .auth-msg{font-size:13px;text-align:center;min-height:18px;line-height:1.4;color:var(--red)}
 .auth-msg.ok{color:#1e8e3e}.auth-msg.info{color:var(--lbl3)}
-.auth-cta{width:100%;padding:15px;background:var(--blue);color:#fff;font-size:17px;font-weight:600;border:none;border-radius:100px;cursor:pointer;font-family:inherit}
+.auth-cta{width:100%;padding:15px;background:var(--blue);color:var(--on-accent);font-size:17px;font-weight:600;border:none;border-radius:100px;cursor:pointer;font-family:inherit}
 .auth-cta:disabled{opacity:.55;cursor:default}
 .auth-sec{width:100%;padding:13px;background:var(--fill2);color:var(--lbl);font-size:15px;font-weight:600;border:none;border-radius:100px;cursor:pointer;font-family:inherit}
-.auth-link{background:none;border:none;color:var(--blue);font-size:14px;font-weight:500;cursor:pointer;font-family:inherit;padding:6px}
+.auth-link{background:none;border:none;color:var(--blue);font-size:14px;font-weight:500;cursor:pointer;font-family:inherit;padding:6px;min-height:44px}
+.auth-fine a{display:inline-block;padding:14px 4px;margin:-14px 0}
 .auth-fine{font-size:12px;color:var(--lbl3);text-align:center;line-height:1.45}
-.auth-banner{margin:10px 14px 0;padding:9px 12px;border-radius:12px;background:#fff4e0;color:#8a5a00;font-size:13px;line-height:1.4}
+.auth-banner{margin:10px 14px 0;padding:9px 12px;border-radius:12px;background:var(--warn-bg);color:var(--warn-fg);font-size:13px;line-height:1.4}
 
 
 /* ────────────────────────────────────────────────────────────────────────────── */
@@ -150,20 +162,20 @@ html,body{height:100%;font-family:-apple-system,'Inter',sans-serif;background:#f
 .home-header{background:var(--card);padding:28px 16px 20px;padding-top:calc(28px + env(safe-area-inset-top,0px));display:flex;align-items:center;justify-content:space-between;border-bottom:.5px solid var(--sep)}
 .home-title{font-size:24px;font-weight:700;color:var(--lbl);letter-spacing:-.5px}
 .home-title span{color:var(--blue)}
-.home-cog{background:none;border:none;cursor:pointer;padding:4px;color:var(--lbl3)}
+.home-cog{background:none;border:none;cursor:pointer;padding:4px;color:var(--lbl3);min-width:44px;min-height:44px;display:inline-flex;align-items:center;justify-content:center}
 .home-body{padding:14px 0}
 .home-card{background:var(--card);border-radius:var(--rl);box-shadow:var(--sh);overflow:hidden;margin:0 12px 12px;padding:20px;cursor:pointer}
 .home-card:active{opacity:.8}
 .home-card-eyebrow{font-size:11px;font-weight:600;color:var(--lbl3);text-transform:uppercase;letter-spacing:.5px;margin-bottom:6px}
 .home-card-title{font-size:18px;font-weight:700;color:var(--lbl);margin-bottom:8px}
 .home-card-sub{font-size:14px;color:var(--lbl2);line-height:1.5;margin-bottom:14px}
-.home-cta{width:100%;padding:12px;background:var(--blue);color:#fff;font-size:15px;font-weight:600;border:none;border-radius:var(--r);cursor:pointer;font-family:inherit}
+.home-cta{width:100%;min-height:48px;padding:12px;background:var(--blue);color:var(--on-accent);font-size:15px;font-weight:600;border:none;border-radius:var(--r);cursor:pointer;font-family:inherit}
 .home-cta:active{opacity:.82}
 
 .my-teams-card{background:var(--card);border-radius:var(--rl);box-shadow:var(--sh);overflow:hidden;margin-bottom:12px}
 .my-teams-hdr{padding:12px 16px;border-bottom:.5px solid var(--sep);display:flex;align-items:center;justify-content:space-between}
 .my-teams-title{font-size:14px;font-weight:700;color:var(--lbl);text-transform:uppercase;letter-spacing:.5px}
-.my-teams-add-btn{font-size:13px;font-weight:600;color:var(--blue);background:none;border:none;cursor:pointer;font-family:inherit}
+.my-teams-add-btn{min-height:44px;padding:0 6px;font-size:14px;font-weight:600;color:var(--blue);background:none;border:none;cursor:pointer;font-family:inherit}
 .team-item{display:flex;align-items:center;gap:12px;padding:12px 14px;cursor:pointer;border-bottom:.5px solid var(--sep)}
 .team-item:last-child{border-bottom:none}
 .team-item:active{opacity:.8}
@@ -189,7 +201,7 @@ html,body{height:100%;font-family:-apple-system,'Inter',sans-serif;background:#f
 .ui-meta{font-size:11px;color:var(--lbl3);margin-top:1px}
 .ui-date{font-size:12px;font-weight:700;color:var(--lbl3);text-align:right;margin-left:10px;white-space:nowrap}
 .ui-date.today-lbl{color:var(--blue)}
-.ui-start-btn{display:block;margin-top:8px;padding:8px 14px;background:var(--blue);color:#fff;
+.ui-start-btn{display:block;margin-top:8px;padding:8px 14px;background:var(--blue);color:var(--on-accent);
   border:none;border-radius:20px;font-size:12px;font-weight:700;cursor:pointer;font-family:inherit;width:100%}
 .ui-start-btn:active{opacity:.82}
 
@@ -199,8 +211,9 @@ html,body{height:100%;font-family:-apple-system,'Inter',sans-serif;background:#f
 
 .timer-card{background:var(--card);margin:10px 12px 0;border-radius:var(--rxl);box-shadow:var(--sh);padding:20px 18px 16px;text-align:center;transition:background .3s}
 .timer-card.overtime{background:rgba(255,59,48,.12)}
-.timer-dir{font-size:10px;font-weight:600;color:var(--lbl4);text-transform:uppercase;letter-spacing:1px;margin-bottom:2px}
-.timer-big{font-size:80px;font-weight:300;letter-spacing:-4px;color:var(--lbl);line-height:1;font-variant-numeric:tabular-nums;transition:color .3s}
+.timer-dir{font-size:11px;font-weight:600;color:var(--lbl4);text-transform:uppercase;letter-spacing:1px;margin-bottom:2px}
+.sr-only{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+.timer-big{font-size:80px;font-weight:400;letter-spacing:-4px;color:var(--lbl);line-height:1;font-variant-numeric:tabular-nums;transition:color .3s}
 .timer-big.live{color:var(--lbl)}.timer-big.paused{color:var(--orange)}
 .timer-lbl{font-size:12px;color:var(--lbl3);margin-top:4px;margin-bottom:14px;min-height:16px}
 .timer-ctrls{display:flex;gap:16px;justify-content:center;align-items:center;flex-wrap:wrap}
@@ -211,19 +224,19 @@ html,body{height:100%;font-family:-apple-system,'Inter',sans-serif;background:#f
 
 .score-pill{margin:8px 12px;display:flex;gap:0;border-radius:var(--rl);overflow:hidden;box-shadow:var(--sh)}
 .score-side{flex:1;padding:16px;background:var(--card);text-align:center}
-.score-team-name{font-size:10px;font-weight:600;color:var(--lbl3);text-transform:uppercase;letter-spacing:.5px;margin-bottom:3px}
-.score-num{font-size:42px;font-weight:300;color:var(--lbl);font-variant-numeric:tabular-nums;letter-spacing:-2px}
+.score-team-name{font-size:12px;font-weight:600;color:var(--lbl3);text-transform:uppercase;letter-spacing:.5px;margin-bottom:3px}
+.score-num{font-size:42px;font-weight:400;color:var(--lbl);font-variant-numeric:tabular-nums;letter-spacing:-2px}
 .yc-pills-row{display:flex;flex-direction:column;align-items:center;gap:5px;padding-bottom:6px;min-height:0}
 .yc-pill{background:rgba(255,200,0,.18);border:1.5px solid rgba(200,155,0,.35);border-radius:20px;
   padding:5px 12px;display:flex;align-items:center;gap:7px;white-space:nowrap}
 .yc-pill-time{font-size:14px;font-weight:800;color:#5c3f00;font-variant-numeric:tabular-nums;letter-spacing:.5px}
-.yc-pill-name{font-size:12px;font-weight:600;color:#6b4a00}
-.yc-pill{cursor:pointer;min-height:30px}
+.yc-pill-name{font-size:13px;font-weight:600;color:#6b4a00}
+.yc-pill{cursor:pointer;min-height:44px}
 .yc-pill.expired{background:#ff3b30;border-color:#c1121f;animation:ycflash 1s ease-in-out infinite}
 .yc-pill.expired .yc-pill-time,.yc-pill.expired .yc-pill-name{color:#fff}
 @keyframes ycflash{50%{opacity:.55}}
 @media(prefers-reduced-motion:reduce){.yc-pill.expired{animation:none}}
-.undo-btn{display:block;width:100%;min-height:48px;padding:12px 16px;border:none;border-top:1px solid var(--sep);background:var(--card);color:var(--blue);font:600 15px inherit;font-family:inherit;cursor:pointer;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.undo-btn{display:block;width:100%;min-height:52px;margin-top:12px;padding:12px 16px;border:none;border-top:1px solid var(--sep);background:var(--card);color:var(--blue);font:600 15px inherit;font-family:inherit;cursor:pointer;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .undo-btn:disabled{color:var(--lbl3);opacity:.6}
 .adj-btn{background:none;border:none;color:var(--blue);font:500 13px inherit;font-family:inherit;cursor:pointer;padding:10px 14px;margin-bottom:4px;min-height:44px}
 .dlg-stack{display:flex;flex-direction:column;gap:8px}
@@ -237,6 +250,7 @@ html,body{height:100%;font-family:-apple-system,'Inter',sans-serif;background:#f
 #toast{position:fixed;left:50%;bottom:calc(var(--safe) + 90px);transform:translate(-50%,20px);max-width:90vw;background:rgba(28,28,30,.94);color:#fff;padding:11px 18px;border-radius:20px;font-size:14px;font-weight:500;z-index:10000;opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;text-align:center}
 #toast.show{opacity:1;transform:translate(-50%,0)}
 :focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+[tabindex="-1"]:focus,.sheet:focus,.dlg-box:focus{outline:none}
 @media(prefers-color-scheme:dark){
   .yc-pill.expired{background:#d62b20}
   .yc-pill{background:rgba(255,200,0,.12);border-color:rgba(255,200,0,.25)}
@@ -248,10 +262,26 @@ html,body{height:100%;font-family:-apple-system,'Inter',sans-serif;background:#f
 .ev-btns{display:grid;grid-template-columns:1fr 1fr;gap:1px;background:var(--sep)}
 .ev-btn{padding:20px 16px;background:var(--card);border:none;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:4px;font-family:inherit}
 .ev-btn:active{opacity:.7}
-.ev-btn-val{font-size:28px;font-weight:300;letter-spacing:-1px}
+.ev-btn-val{font-size:28px;font-weight:500;letter-spacing:-1px}
 .ev-btn-lbl{font-size:14px;font-weight:500;color:var(--lbl)}
 .ev-btn:disabled{opacity:.3;cursor:not-allowed}
 
+/* Short screens (iPhone SE class, or landscape): keep the whole scoring grid and Undo on screen without scrolling. */
+@media(max-height:760px){
+  #pg-match .timer-card{padding:10px 14px 10px;margin-top:6px}
+  #pg-match .timer-big{font-size:60px;letter-spacing:-3px}
+  #pg-match .timer-lbl{margin-bottom:6px}
+  #pg-match .timer-dir{display:none}
+  #pg-match .ctrl-lg{width:64px;height:64px}
+  #pg-match .ctrl-sm{width:52px;height:52px}
+  #pg-match .score-pill{margin:6px 12px}
+  #pg-match .score-side{padding:8px 12px}
+  #pg-match .score-num{font-size:34px;line-height:1.15}
+  #pg-match .ev-btn{padding:11px 12px}
+  #pg-match .scoring-card{margin:6px 12px}
+  #pg-match .adj-btn{margin:0;padding:6px 14px;min-height:44px}
+  #pg-match .timer-meta{display:flex;align-items:center;justify-content:center;gap:10px;min-height:44px}
+}
 /* ────────────────────────────────────────────────────────────────────────────── */
 /* BANNERS - HALF TIME & FULL TIME */
 /* ────────────────────────────────────────────────────────────────────────────── */
@@ -269,7 +299,7 @@ html,body{height:100%;font-family:-apple-system,'Inter',sans-serif;background:#f
 .ft-banner.show{display:block}
 .ft-title{font-size:18px;font-weight:700;color:var(--lbl);margin-bottom:3px}
 .ft-sub{font-size:12px;color:var(--lbl3);margin-bottom:14px}
-.ft-share-btn{width:100%;padding:13px;background:var(--blue);color:#fff;font-size:15px;font-weight:600;border:none;border-radius:var(--r);cursor:pointer;font-family:inherit;margin-bottom:8px}
+.ft-share-btn{width:100%;padding:13px;background:var(--blue);color:var(--on-accent);font-size:15px;font-weight:600;border:none;border-radius:var(--r);cursor:pointer;font-family:inherit;margin-bottom:8px}
 .ft-new-btn{width:100%;padding:11px;background:var(--fill2);color:var(--lbl);font-size:14px;font-weight:500;border:none;border-radius:var(--r);cursor:pointer;font-family:inherit}
 
 /* ────────────────────────────────────────────────────────────────────────────── */
@@ -281,12 +311,12 @@ html,body{height:100%;font-family:-apple-system,'Inter',sans-serif;background:#f
 .tl-title{font-size:14px;font-weight:600;color:var(--lbl)}
 .tl-empty{padding:24px 16px;text-align:center;font-size:13px;color:var(--lbl3)}
 #tlBody{overflow-y:auto;flex-grow:1}
-.tl-row{display:flex;align-items:flex-start;gap:8px;padding:9px 12px;border-bottom:.5px solid var(--sep)}
+.tl-row{display:flex;align-items:flex-start;gap:8px;min-height:44px;padding:9px 12px;border-bottom:.5px solid var(--sep)}
 .tl-row:last-child{border-bottom:none}
 .tl-dot{width:7px;height:7px;border-radius:50%;flex-shrink:0;margin-top:4px}
 .tl-dot.for{background:var(--blue)}.tl-dot.ag{background:var(--red)}.tl-dot.sys{background:var(--lbl4)}.tl-dot.yc{background:#c8a000}
 .tl-t{font-size:12px;font-weight:600;color:var(--lbl);min-width:38px;font-variant-numeric:tabular-nums;white-space:nowrap}
-.tl-chip{font-size:9px;font-weight:700;text-transform:uppercase;padding:2px 5px;border-radius:100px;background:var(--fill);color:var(--lbl3);white-space:nowrap;flex-shrink:0}
+.tl-chip{font-size:10.5px;font-weight:700;text-transform:uppercase;padding:2px 6px;border-radius:100px;background:var(--fill);color:var(--lbl2);white-space:nowrap;flex-shrink:0}
 .tl-lbl{font-size:12px;color:var(--lbl);flex:1;line-height:1.4}
 .tl-score{font-size:11px;font-weight:600;color:var(--lbl3);white-space:nowrap;flex-shrink:0}
 .tl-actions{display:flex;gap:4px;flex-shrink:0;align-items:flex-start}
@@ -329,7 +359,7 @@ html,body{height:100%;font-family:-apple-system,'Inter',sans-serif;background:#f
 /* ────────────────────────────────────────────────────────────────────────────── */
 
 .settings-body{padding:14px;display:flex;flex-direction:column;gap:20px;padding-bottom:32px}
-.sg-hdr{font-size:11px;font-weight:600;color:var(--lbl3);text-transform:uppercase;letter-spacing:.7px;padding:0 4px;margin-bottom:6px}
+.sg-hdr{font-size:12px;font-weight:600;color:var(--lbl3);text-transform:uppercase;letter-spacing:.7px;padding:0 4px;margin-bottom:6px}
 .set-sel{font-family:inherit;font-size:15px;color:var(--blue);background:transparent;border:none;outline:none;-webkit-appearance:none;cursor:pointer}
 
 /* ────────────────────────────────────────────────────────────────────────────── */
@@ -339,8 +369,8 @@ html,body{height:100%;font-family:-apple-system,'Inter',sans-serif;background:#f
 /* Leave-match dialog */
 .dlg-overlay{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:9000;
   display:flex;align-items:center;justify-content:center;
-  opacity:0;pointer-events:none;transition:opacity .2s}
-.dlg-overlay.show{opacity:1;pointer-events:all}
+  opacity:0;pointer-events:none;visibility:hidden;transition:opacity .2s,visibility 0s linear .2s}
+.dlg-overlay.show{opacity:1;pointer-events:all;visibility:visible;transition-delay:0s}
 .dlg-box{background:var(--card);border-radius:18px;padding:28px 24px 20px;width:min(300px,82vw);
   text-align:center;box-shadow:0 24px 64px rgba(0,0,0,.35);
   transform:scale(.92);transition:transform .2s}
@@ -352,9 +382,9 @@ html,body{height:100%;font-family:-apple-system,'Inter',sans-serif;background:#f
   font-family:inherit;font-size:16px;font-weight:600;cursor:pointer}
 .dlg-btns button:active{opacity:.7}
 .dlg-cancel{background:var(--fill2);color:var(--lbl)}
-.dlg-ok{background:var(--blue);color:#fff}
-.ovl{position:fixed;inset:0;background:rgba(0,0,0,.42);display:flex;align-items:flex-end;justify-content:center;z-index:250;opacity:0;pointer-events:none;transition:opacity .2s;padding:10px}
-.ovl.show{opacity:1;pointer-events:all}
+.dlg-ok{background:var(--blue);color:var(--on-accent)}
+.ovl{position:fixed;inset:0;background:rgba(0,0,0,.42);display:flex;align-items:flex-end;justify-content:center;z-index:250;opacity:0;pointer-events:none;visibility:hidden;transition:opacity .2s,visibility 0s linear .2s;padding:10px}
+.ovl.show{opacity:1;pointer-events:all;visibility:visible;transition-delay:0s}
 .sheet{background:var(--card);border-radius:var(--rxl) var(--rxl) var(--rl) var(--rl);width:100%;max-width:480px;max-height:82vh;overflow-y:auto;transform:translateY(14px);transition:transform .22s cubic-bezier(.34,1.15,.64,1);padding-bottom:20px}
 .ovl.show .sheet{transform:translateY(0)}
 .sh-handle{width:36px;height:4px;border-radius:2px;background:var(--fill2);margin:10px auto 0}
@@ -377,10 +407,10 @@ html,body{height:100%;font-family:-apple-system,'Inter',sans-serif;background:#f
 .scorer-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;padding:0 12px 6px}
 .sc-btn{min-height:52px;background:var(--fill);border:none;border-radius:9px;padding:9px 4px;cursor:pointer;font-family:inherit;display:flex;flex-direction:column;align-items:center;gap:2px}
 .sc-btn.sel{background:var(--blue)}
-.sc-btn.sel .sc-n,.sc-btn.sel .sc-nm{color:#fff}
+.sc-btn.sel .sc-n,.sc-btn.sel .sc-nm{color:var(--on-accent)}
 .sc-n{font-size:17px;font-weight:700;color:var(--lbl)}
-.sc-nm{font-size:9px;color:var(--lbl3);text-align:center;overflow:hidden;text-overflow:ellipsis;width:100%;white-space:nowrap}
-.sc-confirm{font-family:inherit;font-size:15px;font-weight:600;padding:13px;background:var(--blue);color:#fff;border:none;border-radius:var(--r);cursor:pointer;width:calc(100% - 24px);margin:8px 12px 0}
+.sc-nm{font-size:11px;color:var(--lbl3);text-align:center;overflow:hidden;text-overflow:ellipsis;width:100%;white-space:nowrap}
+.sc-confirm{font-family:inherit;font-size:15px;font-weight:600;padding:13px;background:var(--blue);color:var(--on-accent);border:none;border-radius:var(--r);cursor:pointer;width:calc(100% - 24px);margin:8px 12px 0}
 .sc-skip{min-height:44px;font-family:inherit;font-size:14px;padding:10px;background:transparent;color:var(--lbl3);border:none;cursor:pointer;width:calc(100% - 24px);margin:4px 12px 0}
 .sc-back{min-height:44px;font-family:inherit;font-size:14px;padding:10px;background:transparent;color:var(--lbl3);border:none;cursor:pointer;width:calc(100% - 24px);margin:4px 12px 0}
 
@@ -389,12 +419,12 @@ html,body{height:100%;font-family:-apple-system,'Inter',sans-serif;background:#f
 /* ────────────────────────────────────────────────────────────────────────────── */
 
 .conv-opts{padding:0 12px 4px;display:flex;flex-direction:column;gap:7px}
-.conv-btn{font-family:inherit;font-size:15px;font-weight:500;padding:14px 16px;border-radius:var(--r);border:none;cursor:pointer;display:flex;align-items:center;justify-content:space-between}
+.conv-btn{font-family:inherit;font-size:15px;font-weight:500;min-height:48px;padding:14px 16px;border-radius:var(--r);border:none;cursor:pointer;display:flex;align-items:center;justify-content:space-between}
 .conv-btn:active{transform:scale(.98)}
-.conv-ok{background:rgba(52,199,89,.12);color:#1a7a36}
+.conv-ok{background:rgba(30,142,62,.14);color:var(--ok-fg)}
 .conv-no{background:var(--fill);color:var(--lbl)}
-.conv-sk{background:transparent;color:var(--lbl3);font-size:13px;padding:10px;justify-content:center}
-.conv-pts{font-size:12px;font-weight:400;color:var(--lbl3)}
+.conv-sk{background:transparent;color:var(--lbl3);font-size:14px;padding:10px;justify-content:center}
+.conv-pts{font-size:12px;font-weight:500;color:inherit}
 
 /* ────────────────────────────────────────────────────────────────────────────── */
 /* SHARING */
@@ -407,7 +437,7 @@ html,body{height:100%;font-family:-apple-system,'Inter',sans-serif;background:#f
 .share-x{background:#000;color:#fff}
 .share-wa{background:#25D366;color:#fff}
 .share-fb{background:#1877F2;color:#fff}
-.share-native{background:var(--blue);color:#fff}
+.share-native{background:var(--blue);color:var(--on-accent)}
 .share-copy{background:var(--fill2);color:var(--lbl)}
 
 /* ────────────────────────────────────────────────────────────────────────────── */
@@ -427,10 +457,12 @@ html,body{height:100%;font-family:-apple-system,'Inter',sans-serif;background:#f
 .set-row{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:12px 18px;min-height:60px;border-bottom:.5px solid var(--sep);cursor:pointer}
 .set-row:last-child{border-bottom:none}
 .set-row-t{font-size:16px;color:var(--lbl);line-height:1.3}
+#icsUrlInput{min-height:48px;font-size:16px!important}
+.set-sel{min-height:44px;font-size:16px;font-family:inherit;color:var(--lbl);background:var(--fill);border:none;border-radius:10px;padding:8px 10px}
 .set-row-t small{display:block;font-size:12.5px;color:var(--lbl3);margin-top:2px;line-height:1.35}
 .toggle-wrap{position:relative;width:51px;height:31px;flex-shrink:0}
 .toggle-wrap input{opacity:0;width:0;height:0;position:absolute}
-.toggle-slider{position:absolute;inset:0;border-radius:100px;background:#e5e5ea;transition:background .2s;cursor:pointer}
+.toggle-slider{position:absolute;inset:0;border-radius:100px;background:var(--toggle-off);transition:background .2s;cursor:pointer}
 .toggle-slider::before{content:'';position:absolute;width:27px;height:27px;left:2px;top:2px;border-radius:50%;background:#fff;box-shadow:0 2px 4px rgba(0,0,0,.2);transition:transform .2s}
 .toggle-wrap input:checked + .toggle-slider{background:var(--blue)}
 .toggle-wrap input:checked + .toggle-slider::before{transform:translateX(20px)}
@@ -438,9 +470,9 @@ html,body{height:100%;font-family:-apple-system,'Inter',sans-serif;background:#f
 .squad-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;padding:8px 12px}
 .sq-cell{display:flex;flex-direction:column;gap:4px;align-items:center}
 .sq-num{font-size:13px;font-weight:700;color:var(--lbl)}
-.sq-inp{width:100%;padding:4px;font-size:11px;text-align:center;border:.5px solid var(--sep);border-radius:6px;background:var(--card);color:var(--lbl);font-family:inherit;outline:none}
+.sq-inp{width:100%;min-height:44px;padding:4px;font-size:16px;text-align:center;border:.5px solid var(--sep);border-radius:6px;background:var(--card);color:var(--lbl);font-family:inherit;outline:none}
 
-.edit-sheet-btn{width:calc(100% - 24px);padding:11px 12px;margin:6px 12px;background:transparent;color:var(--blue);font-size:14px;font-weight:500;border:none;cursor:pointer;font-family:inherit;text-align:center}
+.edit-sheet-btn{width:calc(100% - 24px);min-height:44px;padding:11px 12px;margin:6px 12px;background:transparent;color:var(--blue);font-size:14px;font-weight:500;border:none;cursor:pointer;font-family:inherit;text-align:center}
 
 .setup-team-card{background:var(--card);border-radius:var(--rl);box-shadow:var(--sh);overflow:hidden;margin-bottom:12px}
 .setup-team-hdr{padding:12px 16px 8px;border-bottom:.5px solid var(--sep);display:flex;align-items:center;gap:8px}
@@ -478,6 +510,7 @@ html,body{height:100%;font-family:-apple-system,'Inter',sans-serif;background:#f
 </style>
 </head>
 <body>
+<div id="announcer" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></div>
 <div id="app">
   <div class="pane" id="pane">
 
@@ -485,7 +518,7 @@ html,body{height:100%;font-family:-apple-system,'Inter',sans-serif;background:#f
     <div class="screen on" id="s-home">
       <div class="home-header">
         <div class="home-title"><span>RugbyCoach.AI</span></div>
-        <button class="home-cog" data-click="openSettings"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58c.18-.14.23-.41.12-.62l-1.92-3.32c-.12-.22-.37-.29-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54c-.04-.24-.24-.41-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.48.1.62l2.03 1.58c-.05.3-.07.62-.07.94s.02.64.07.94l-2.03 1.58c-.18.14-.23.41-.12.62l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.48-.1-.62l-2.01-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z"/></svg></button>
+        <button class="home-cog" data-click="openSettings" aria-label="Settings"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58c.18-.14.23-.41.12-.62l-1.92-3.32c-.12-.22-.37-.29-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54c-.04-.24-.24-.41-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.48.1.62l2.03 1.58c-.05.3-.07.62-.07.94s.02.64.07.94l-2.03 1.58c-.18.14-.23.41-.12.62l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.48-.1-.62l-2.01-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z"/></svg></button>
       </div>
       <div class="auth-banner" id="authBanner" style="display:none" role="status"></div>
       <div class="home-body">
@@ -518,19 +551,17 @@ html,body{height:100%;font-family:-apple-system,'Inter',sans-serif;background:#f
   <div class="page" id="pg-settings">
     <div class="nav">
       <button class="nb" data-click="closePage" data-args='["pg-settings"]'>← Back</button>
-      <div class="nav-title">Settings</div>
+      <div class="nav-title" role="heading" aria-level="1">Settings</div>
       <div style="min-width:48px"></div>
     </div>
     <div class="settings-body">
       <div>
         <div class="sg-hdr">Match Defaults</div>
         <div class="card">
-          <div class="field"><label>Default Direction</label>
-            <select id="setDir"><option value="up">Count up</option><option value="down">Count down</option></select>
+          <div class="field"><label for="setDir">Default Direction</label><select id="setDir"><option value="up">Count up</option><option value="down">Count down</option></select>
             <span class="chv">›</span>
           </div>
-          <div class="field"><label>Default Half Duration</label>
-            <select id="setHalf">
+          <div class="field"><label for="setHalf">Default Half Duration</label><select id="setHalf">
               <option value="40">40 min — Adult</option><option value="35">35 min — U18</option>
               <option value="30">30 min — U16</option><option value="25">25 min — U14</option>
               <option value="20">20 min — U12</option><option value="7">7 min — Sevens</option>
@@ -543,6 +574,7 @@ html,body{height:100%;font-family:-apple-system,'Inter',sans-serif;background:#f
       <div>
         <div class="sg-hdr">Match Day</div>
         <div class="card">
+          <label class="set-row" for="setTheme"><span class="set-row-t">Appearance<small>Dark is easier on the eyes at night; Light is clearer in strong sunlight</small></span><select id="setTheme" class="set-sel" data-change="onThemeChange" data-args='["$value"]'><option value="auto">Automatic</option><option value="light">Light</option><option value="dark">Dark</option></select></label>
           <label class="set-row" for="setKeepAwake"><span class="set-row-t">Keep screen on during a match<small>Stops the phone locking while the clock is running or paused</small></span><span class="toggle-wrap"><input type="checkbox" id="setKeepAwake" data-change="onToggleKeepAwake" data-args='["$checked"]'><span class="toggle-slider"></span></span></label>
           <label class="set-row" for="setHaptics"><span class="set-row-t">Haptic feedback<small>A light tap for scores, the clock and expired cards</small></span><span class="toggle-wrap"><input type="checkbox" id="setHaptics" data-change="onToggleHaptics" data-args='["$checked"]'><span class="toggle-slider"></span></span></label>
           <label class="set-row" id="ycAlertRow" style="display:none" for="setYcAlerts"><span class="set-row-t">Yellow-card alerts when locked<small>A notification when a card is up, even if the phone is locked</small></span><span class="toggle-wrap"><input type="checkbox" id="setYcAlerts" data-change="onToggleYcAlerts" data-args='["$checked"]'><span class="toggle-slider"></span></span></label>
@@ -691,14 +723,14 @@ html,body{height:100%;font-family:-apple-system,'Inter',sans-serif;background:#f
   <div class="page" id="pg-team-edit">
     <div class="nav">
       <button class="nb" data-click="closePage" data-args='["pg-team-edit"]'>← Back</button>
-      <div class="nav-title" id="teamEditNavTitle">Add Team</div>
+      <div class="nav-title" role="heading" aria-level="1" id="teamEditNavTitle">Add Team</div>
       <button class="nb r" data-click="saveTeam">Save</button>
     </div>
     <div class="page-body">
       <div class="card">
         <div class="sec-hdr">Team Details</div>
-        <div class="field"><label>Team Name</label><input id="teTeamName" type="text" placeholder="e.g. Reading RFC 1st XV" maxlength="30"></div>
-        <div class="field"><label>League / Competition</label><input id="teLeague" type="text" placeholder="e.g. Counties 1 Southern North" maxlength="40"></div>
+        <div class="field"><label for="teTeamName">Team Name</label><input id="teTeamName" type="text" placeholder="e.g. Reading RFC 1st XV" maxlength="30"></div>
+        <div class="field"><label for="teLeague">League / Competition</label><input id="teLeague" type="text" placeholder="e.g. Counties 1 Southern North" maxlength="40"></div>
       </div>
       <div class="card">
         <div style="display:flex;align-items:center;justify-content:space-between;padding:11px 18px 6px">
@@ -722,7 +754,7 @@ html,body{height:100%;font-family:-apple-system,'Inter',sans-serif;background:#f
   <div class="page" id="pg-setup">
     <div class="nav">
       <button class="nb" data-click="closePage" data-args='["pg-setup"]'>← Back</button>
-      <div class="nav-title">New Match</div>
+      <div class="nav-title" role="heading" aria-level="1">New Match</div>
       <div></div>
     </div>
     <div class="page-body">
@@ -731,16 +763,15 @@ html,body{height:100%;font-family:-apple-system,'Inter',sans-serif;background:#f
           <div class="setup-team-dot" style="background:var(--blue)"></div>
           <div class="setup-team-name-lbl">Home Team</div>
         </div>
-        <div class="field"><label>Select Team</label>
-          <select id="setupForSel" data-change="onSetupTeamSelect" data-args='["for","$value"]' style="width:100%;padding:4px 0 9px;font-size:17px;color:var(--lbl);background:transparent;border:none;outline:none;-webkit-appearance:none;font-family:inherit;cursor:pointer">
+        <div class="field"><label for="setupForSel">Select Team</label><select id="setupForSel" data-change="onSetupTeamSelect" data-args='["for","$value"]' style="width:100%;padding:4px 0 9px;font-size:17px;color:var(--lbl);background:transparent;border:none;outline:none;-webkit-appearance:none;font-family:inherit;cursor:pointer">
             <option value="">Choose a saved team…</option>
           </select>
           <span class="chv">›</span>
         </div>
-        <div class="field" id="setupForNameRow" style="display:none"><label>Team Name</label><input id="setupForName" type="text" placeholder="e.g. Reading RFC" maxlength="25"></div>
+        <div class="field" id="setupForNameRow" style="display:none"><label for="setupForName">Team Name</label><input id="setupForName" type="text" placeholder="e.g. Reading RFC" maxlength="25"></div>
         <div class="toggle-row">
           <div class="toggle-lbl">Kick off</div>
-          <label class="toggle-wrap"><input type="checkbox" id="toggleFor" data-change="handleKickoffToggle" data-args='["for"]'><div class="toggle-slider"></div></label>
+          <label class="toggle-wrap"><input type="checkbox" id="toggleFor" aria-label="Kick-off: first team" data-change="handleKickoffToggle" data-args='["for"]'><div class="toggle-slider"></div></label>
         </div>
         <div style="display:flex;gap:8px;padding:0 12px 12px">
           <button class="edit-sheet-btn" style="flex:1;margin:0" data-click="openTeamSheetForSetup" data-args='["for"]'>Edit team sheet</button>
@@ -752,16 +783,15 @@ html,body{height:100%;font-family:-apple-system,'Inter',sans-serif;background:#f
           <div class="setup-team-dot" style="background:var(--red)"></div>
           <div class="setup-team-name-lbl" id="setupAgNameLbl">Away Team</div>
         </div>
-        <div class="field"><label>Select Team</label>
-          <select id="setupAgSel" data-change="onSetupTeamSelect" data-args='["against","$value"]' style="width:100%;padding:4px 0 9px;font-size:17px;color:var(--lbl);background:transparent;border:none;outline:none;-webkit-appearance:none;font-family:inherit;cursor:pointer">
+        <div class="field"><label for="setupAgSel">Select Team</label><select id="setupAgSel" data-change="onSetupTeamSelect" data-args='["against","$value"]' style="width:100%;padding:4px 0 9px;font-size:17px;color:var(--lbl);background:transparent;border:none;outline:none;-webkit-appearance:none;font-family:inherit;cursor:pointer">
             <option value="">Choose a saved team…</option>
           </select>
           <span class="chv">›</span>
         </div>
-        <div class="field" id="setupAgNameRow" style="display:none"><label>Team Name</label><input id="setupAgName" type="text" placeholder="e.g. Henley RFC" maxlength="25"></div>
+        <div class="field" id="setupAgNameRow" style="display:none"><label for="setupAgName">Team Name</label><input id="setupAgName" type="text" placeholder="e.g. Henley RFC" maxlength="25"></div>
         <div class="toggle-row">
           <div class="toggle-lbl">Kick off</div>
-          <label class="toggle-wrap"><input type="checkbox" id="toggleAg" data-change="handleKickoffToggle" data-args='["against"]'><div class="toggle-slider"></div></label>
+          <label class="toggle-wrap"><input type="checkbox" id="toggleAg" aria-label="Kick-off: second team" data-change="handleKickoffToggle" data-args='["against"]'><div class="toggle-slider"></div></label>
         </div>
         <div style="display:flex;gap:8px;padding:0 12px 12px">
           <button class="edit-sheet-btn" style="flex:1;margin:0" data-click="openTeamSheetForSetup" data-args='["against"]'>Edit team sheet</button>
@@ -771,8 +801,7 @@ html,body{height:100%;font-family:-apple-system,'Inter',sans-serif;background:#f
       <div class="card">
         <div class="sec-hdr">Options</div>
         <div class="field">
-          <label>Half Duration</label>
-          <select id="setupHalf" data-change="onHalfDurChange">
+          <label for="setupHalf">Half Duration</label><select id="setupHalf" data-change="onHalfDurChange">
             <option value="40">40 min — Adult</option><option value="35">35 min — U18</option>
             <option value="30">30 min — U16</option><option value="25">25 min — U14</option>
             <option value="20">20 min — U12</option><option value="7">7 min — Sevens</option>
@@ -780,15 +809,13 @@ html,body{height:100%;font-family:-apple-system,'Inter',sans-serif;background:#f
           </select>
           <span class="chv">›</span>
         </div>
-        <div class="field" id="customHalfRow" style="display:none"><label>Custom minutes per half</label><input id="customHalfVal" type="number" min="1" max="99" placeholder="e.g. 45"></div>
+        <div class="field" id="customHalfRow" style="display:none"><label for="customHalfVal">Custom minutes per half</label><input id="customHalfVal" type="number" min="1" max="99" placeholder="e.g. 45"></div>
         <div class="field">
-          <label>Timer Direction</label>
-          <select id="setupDir"><option value="up">Count up</option><option value="down">Count down</option></select>
+          <label for="setupDir">Timer Direction</label><select id="setupDir"><option value="up">Count up</option><option value="down">Count down</option></select>
           <span class="chv">›</span>
         </div>
         <div class="field">
-          <label>Yellow Card Duration</label>
-          <select id="setupYC" data-change="onYCDurChange">
+          <label for="setupYC">Yellow Card Duration</label><select id="setupYC" data-change="onYCDurChange">
             <option value="10" selected>10 min — Senior</option>
             <option value="5">5 min</option>
             <option value="2">2 min</option>
@@ -796,7 +823,7 @@ html,body{height:100%;font-family:-apple-system,'Inter',sans-serif;background:#f
           </select>
           <span class="chv">›</span>
         </div>
-        <div class="field" id="customYCRow" style="display:none"><label>Custom yellow card minutes</label><input id="customYCVal" type="number" min="1" max="99" placeholder="e.g. 7"></div>
+        <div class="field" id="customYCRow" style="display:none"><label for="customYCVal">Custom yellow card minutes</label><input id="customYCVal" type="number" min="1" max="99" placeholder="e.g. 7"></div>
       </div>
       <button class="btn-primary" data-click="startMatch">Kick off →</button>
     </div>
@@ -806,7 +833,7 @@ html,body{height:100%;font-family:-apple-system,'Inter',sans-serif;background:#f
   <div class="page" id="pg-sheet-inline">
     <div class="nav">
       <button class="nb" data-click="closePage" data-args='["pg-sheet-inline"]'>← Back</button>
-      <div class="nav-title" id="sheetInlineTitle">Team Sheet</div>
+      <div class="nav-title" role="heading" aria-level="1" id="sheetInlineTitle">Team Sheet</div>
       <button class="nb r" data-click="saveSheetInline">Done</button>
     </div>
     <div class="page-body">
@@ -832,7 +859,7 @@ html,body{height:100%;font-family:-apple-system,'Inter',sans-serif;background:#f
   <div class="page" id="pg-match">
     <div class="nav">
       <button class="nb" data-click="confirmLeave">← Back</button>
-      <div class="nav-title" id="matchTitle">—</div>
+      <div class="nav-title" role="heading" aria-level="1" id="matchTitle">—</div>
       <button class="nb r" id="matchShareBtn" data-click="openShare" data-args='[null]' aria-label="Share score">Share</button>
     </div>
 
@@ -840,8 +867,8 @@ html,body{height:100%;font-family:-apple-system,'Inter',sans-serif;background:#f
       <div class="timer-dir" id="timerDir"></div>
       <div class="timer-big" id="timerDisp" role="timer">00:00</div>
       <div class="timer-lbl" id="timerLbl">Tap ▶ to begin</div>
-      <div id="matchHalfLbl" style="font-size:12px;color:var(--lbl3);margin-bottom:8px"></div>
-      <button id="adjustClockBtn" class="adj-btn" data-click="openClockDialog" style="display:none">Adjust clock</button>
+      <div class="timer-meta"><div id="matchHalfLbl" style="font-size:12px;color:var(--lbl3)"></div>
+      <button id="adjustClockBtn" class="adj-btn" data-click="openClockDialog" style="display:none">Adjust clock</button></div>
       <div class="timer-ctrls">
         <button class="ctrl-btn ctrl-sm ctrl-neutral" id="halfBtn" data-click="handleHalf" disabled style="display:none">HT</button>
         <button class="ctrl-btn ctrl-lg ctrl-go" id="mainBtn" data-click="handleMain">▶</button>
@@ -866,7 +893,7 @@ html,body{height:100%;font-family:-apple-system,'Inter',sans-serif;background:#f
       <div class="ht-title">Half time</div>
       <div class="ht-timer-lbl" id="htTimerLbl"></div>
       <div class="ht-timer" id="htTimerDisp">00:00</div>
-      <button style="width:100%;padding:11px;background:var(--blue);color:#fff;font-size:15px;font-weight:600;border:none;border-radius:var(--r);cursor:pointer;font-family:inherit;margin-bottom:8px" data-click="resumeFromHT">Start 2nd half</button>
+      <button style="width:100%;padding:11px;background:var(--blue);color:var(--on-accent);font-size:15px;font-weight:600;border:none;border-radius:var(--r);cursor:pointer;font-family:inherit;margin-bottom:8px" data-click="resumeFromHT">Start 2nd half</button>
       <button style="width:100%;padding:11px;background:var(--fill2);color:var(--lbl);font-size:15px;font-weight:600;border:none;border-radius:var(--r);cursor:pointer;font-family:inherit;margin-bottom:8px" data-click="viewHalfTimeStats">View Stats</button>
       <button style="width:100%;padding:11px;background:var(--fill2);color:var(--lbl);font-size:15px;font-weight:600;border:none;border-radius:var(--r);cursor:pointer;font-family:inherit;margin-bottom:8px" data-click="viewHalfTimeTimeline">View Timeline</button>
     </div>
@@ -896,9 +923,9 @@ html,body{height:100%;font-family:-apple-system,'Inter',sans-serif;background:#f
     <div class="tl-card">
       <div class="tl-hdr">
         <div class="tl-title">Timeline</div>
-        <button style="background:none;border:none;color:var(--blue);font-size:13px;font-weight:500;cursor:pointer;font-family:inherit" data-click="scrollToTimeline">Latest</button>
+        <button style="background:none;border:none;color:var(--blue);font-size:14px;font-weight:500;cursor:pointer;font-family:inherit;min-height:44px;min-width:56px;padding:0 4px" data-click="scrollToTimeline">Latest</button>
       </div>
-      <div id="tlBody"></div>
+      <div id="tlBody" tabindex="0" role="region" aria-label="Match timeline"></div>
     </div>
 
     <div class="ft-banner" id="ftBanner">
@@ -915,7 +942,7 @@ html,body{height:100%;font-family:-apple-system,'Inter',sans-serif;background:#f
   <div class="page" id="pg-stats">
     <div class="nav">
       <button class="nb" data-click="closePage" data-args='["pg-stats"]'>← Back</button>
-      <div class="nav-title">Match Stats</div>
+      <div class="nav-title" role="heading" aria-level="1">Match Stats</div>
       <div></div>
     </div>
     <div class="page-body" id="statsBody"></div>
@@ -925,7 +952,7 @@ html,body{height:100%;font-family:-apple-system,'Inter',sans-serif;background:#f
   <div class="page" id="pg-privacy">
     <div class="nav">
       <button class="nb" data-click="closePage" data-args='["pg-privacy"]'>← Back</button>
-      <div class="nav-title">Privacy Policy</div>
+      <div class="nav-title" role="heading" aria-level="1">Privacy Policy</div>
       <div></div>
     </div>
     <div class="privacy-body">
@@ -959,7 +986,7 @@ html,body{height:100%;font-family:-apple-system,'Inter',sans-serif;background:#f
   <div class="page" id="pg-help">
     <div class="nav">
       <button class="nb" data-click="closePage" data-args='["pg-help"]'>← Back</button>
-      <div class="nav-title">Help &amp; Guide</div>
+      <div class="nav-title" role="heading" aria-level="1">Help &amp; Guide</div>
       <div></div>
     </div>
     <div class="privacy-body">
@@ -1028,22 +1055,22 @@ html,body{height:100%;font-family:-apple-system,'Inter',sans-serif;background:#f
 
   <!-- OVERLAYS -->
   <!-- Leave Match Dialog -->
-  <div class="dlg-overlay" id="dlg-leave" role="dialog" aria-modal="true" aria-labelledby="leaveTitle">
+  <div class="dlg-overlay" id="dlg-leave" data-esc="leaveKeep" role="dialog" aria-modal="true" aria-labelledby="leaveTitle">
     <div class="dlg-box">
       <div class="dlg-title" id="leaveTitle">Leave match?</div>
       <div class="dlg-sub">The clock keeps its time. Choose what to do with this match.</div>
       <div class="dlg-stack">
         <button class="dlg-ok" data-click="leaveSaveAndExit">Save to history &amp; leave</button>
         <button class="dlg-ok" style="background:var(--red)" data-click="leaveDiscard">Discard match…</button>
-        <button class="dlg-cancel" data-click="closeLeaveDlg">Keep playing</button>
+        <button class="dlg-cancel" id="leaveKeep" data-click="closeLeaveDlg">Keep playing</button>
       </div>
     </div>
   </div>
-  <div class="dlg-overlay" id="dlg-confirm" role="alertdialog" aria-modal="true" aria-labelledby="cfmTitle">
-    <div class="dlg-box"><div class="dlg-title" id="cfmTitle"></div><div class="dlg-sub" id="cfmSub"></div>
+  <div class="dlg-overlay" id="dlg-confirm" data-esc="cfmCancel" role="alertdialog" aria-modal="true" aria-labelledby="cfmTitle">
+    <div class="dlg-box"><div class="dlg-title" id="cfmTitle">Please confirm</div><div class="dlg-sub" id="cfmSub"></div>
       <div class="dlg-btns"><button class="dlg-cancel" id="cfmCancel">Cancel</button><button class="dlg-ok" id="cfmOk">OK</button></div></div>
   </div>
-  <div class="dlg-overlay" id="dlg-alerts" role="alertdialog" aria-modal="true" aria-labelledby="alertsTitle" aria-describedby="alertsSub">
+  <div class="dlg-overlay" id="dlg-alerts" data-esc="alertsNo" role="alertdialog" aria-modal="true" aria-labelledby="alertsTitle" aria-describedby="alertsSub">
     <div class="dlg-box"><div class="dlg-title" id="alertsTitle">Yellow-card alerts?</div><div class="dlg-sub" id="alertsSub"></div>
       <div class="dlg-stack"><button class="dlg-ok" id="alertsYes" data-click="alertsExplainerChoice" data-args="[true]">Turn on alerts</button><button class="dlg-cancel" id="alertsNo" data-click="alertsExplainerChoice" data-args="[false]">Not now</button></div></div>
   </div>
@@ -1056,10 +1083,10 @@ html,body{height:100%;font-family:-apple-system,'Inter',sans-serif;background:#f
         <button class="dlg-cancel" style="color:var(--red)" data-click="recoverChoice" data-args='["discard"]'>Discard match</button>
       </div></div>
   </div>
-  <div class="dlg-overlay" id="dlg-clock" role="dialog" aria-modal="true" aria-labelledby="clkTitle">
+  <div class="dlg-overlay" id="dlg-clock" data-esc="clkCancel" role="dialog" aria-modal="true" aria-labelledby="clkTitle">
     <div class="dlg-box"><div class="dlg-title" id="clkTitle">Set the match clock</div><div class="dlg-sub">Enter the time that should be showing now. Yellow cards stay in step with playing time.</div>
       <div style="display:flex;gap:8px;align-items:center;justify-content:center;margin-bottom:18px"><input id="clkMin" type="number" inputmode="numeric" min="0" max="199" aria-label="Minutes" class="clk-inp"><span style="font-size:22px;font-weight:700">:</span><input id="clkSec" type="number" inputmode="numeric" min="0" max="59" aria-label="Seconds" class="clk-inp"></div>
-      <div class="dlg-btns"><button class="dlg-cancel" data-click="cancelClockDialog">Cancel</button><button class="dlg-ok" data-click="applyClockDialog">Set clock</button></div></div>
+      <div class="dlg-btns"><button class="dlg-cancel" id="clkCancel" data-click="cancelClockDialog">Cancel</button><button class="dlg-ok" data-click="applyClockDialog">Set clock</button></div></div>
   </div>
 
   <div class="ovl" id="ovl-who">
@@ -1128,7 +1155,7 @@ html,body{height:100%;font-family:-apple-system,'Inter',sans-serif;background:#f
       <div class="sh-div"></div>
       <div class="ed-body">
         <div class="ed-group" role="group" aria-labelledby="edTeamLbl"><div class="ed-lbl" id="edTeamLbl">Team</div>
-          <div class="ed-seg"><button type="button" class="tp-btn" id="edTeamFor" aria-pressed="false" data-click="evEditSetTeam" data-args='["for"]'></button><button type="button" class="tp-btn" id="edTeamAg" aria-pressed="false" data-click="evEditSetTeam" data-args='["against"]'></button></div></div>
+          <div class="ed-seg"><button type="button" class="tp-btn" id="edTeamFor" aria-pressed="false" data-click="evEditSetTeam" data-args='["for"]'>First team</button><button type="button" class="tp-btn" id="edTeamAg" aria-pressed="false" data-click="evEditSetTeam" data-args='["against"]'>Second team</button></div></div>
         <div class="ed-group" id="edTypeRow"><label class="ed-lbl" for="edType">Event</label>
           <select id="edType" class="ed-in" data-change="evEditRefresh"><option value="try">Try</option><option value="pengoal">Penalty goal</option><option value="dropgoal">Drop goal</option><option value="penaltytry">Penalty try</option></select></div>
         <div class="ed-group" id="edPlayerRow"><label class="ed-lbl" for="edPlayer" id="edPlayerLbl">Scorer</label><select id="edPlayer" class="ed-in"></select></div>
@@ -1145,7 +1172,7 @@ html,body{height:100%;font-family:-apple-system,'Inter',sans-serif;background:#f
     </div>
   </div>
 
-  <div class="ovl" id="ovl-ev-opts" role="dialog" aria-modal="true">
+  <div class="ovl" id="ovl-ev-opts" role="dialog" aria-modal="true" aria-labelledby="evOptTitle">
     <div class="sheet">
       <div class="sh-handle"></div>
       <div class="sh-title" id="evOptTitle">Event</div>
@@ -1232,6 +1259,7 @@ html,body{height:100%;font-family:-apple-system,'Inter',sans-serif;background:#f
 <script src="js/session.js"></script>
 <script src="js/online.js"></script>
 <script src="js/native.js"></script>
+<script src="js/a11y.js"></script>
 <script src="js/app.js"></script>
 <div id="clubAcDrop"></div>
 </body>
