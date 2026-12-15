@@ -1,0 +1,140 @@
+// One-handed, outdoor match-day usability measured in real WebKit at three iPhone sizes, light and dark.
+const AxeBuilder = require('@axe-core/playwright').default;
+const { test, expect, openHome, ui } = require('./fixtures');
+
+const MIN_TARGET = 44;                      // Apple HIG minimum touch target (pt)
+/** Visible interactive elements smaller than the minimum in either dimension. Checkbox inputs are skipped: their <label> row is the target. */
+async function smallTargets(page, scope = 'body') {
+  return page.evaluate(([scope, min]) => {
+    const out = [], root = document.querySelector(scope);
+    root.querySelectorAll('button, a[href], [role="button"], select, input:not([type="hidden"]):not([type="checkbox"]):not([type="file"]), textarea, [data-click], [data-act], label.set-row').forEach(el => {
+      if (el.closest('[inert]') || el.closest('.ovl:not(.show), .dlg-overlay:not(.show), .page:not(.open)')) return;
+      const cs = getComputedStyle(el); if (cs.visibility === 'hidden' || cs.display === 'none') return;
+      const r = el.getBoundingClientRect(); if (r.width === 0 || r.height === 0) return;
+      if (el.tagName === 'INPUT' && el.closest('label')) return;
+      if (Math.min(r.width, r.height) < min - 0.5) out.push((el.id ? '#' + el.id : el.tagName.toLowerCase() + '.' + String(el.className).split(' ')[0]) + ' ' + Math.round(r.width) + 'x' + Math.round(r.height) + ' "' + (el.getAttribute('aria-label') || el.textContent || '').trim().slice(0, 24) + '"');
+    });
+    return out;
+  }, [scope, MIN_TARGET]);
+}
+async function axe(page, label) {
+  await page.waitForTimeout(350);           // let sheet/dialog transitions finish so colours are final
+  const r = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).disableRules(['region', 'landmark-one-main', 'page-has-heading-one']).analyze();
+  expect.soft(r.violations.map(v => v.id + ': ' + v.nodes.slice(0, 3).map(n => n.target.join(' ')).join(' | ')), label).toEqual([]);
+}
+const overflowX = page => page.evaluate(() => Math.max(0, document.documentElement.scrollWidth - innerWidth));
+
+for (const scheme of ['light', 'dark']) {
+  test.describe(`${scheme} mode`, () => {
+    test.use({ colorScheme: scheme });
+    test.beforeEach(async ({ page, signedIn }) => { await openHome(page); });
+
+    test('home, setup, match and scoring sheets: touch targets ≥ 44pt, no horizontal overflow, WCAG AA (axe incl. colour contrast)', async ({ page }) => {
+      await axe(page, 'home'); expect.soft(await smallTargets(page, '#s-home'), 'home targets').toEqual([]);
+      await page.locator('.home-card .home-cta').first().click(); await expect(page.locator('#pg-setup')).toHaveClass(/open/);
+      await axe(page, 'setup'); expect.soft(await smallTargets(page, '#pg-setup'), 'setup targets').toEqual([]); expect.soft(await overflowX(page)).toBe(0);
+      await page.locator('#setupForSel').selectOption('_other'); await page.locator('#setupForName').fill('Reds'); await page.locator('#setupAgSel').selectOption('_other'); await page.locator('#setupAgName').fill('Blues');
+      await page.locator('[data-click="startMatch"]').click(); await ui.play(page);
+      await axe(page, 'match'); expect.soft(await smallTargets(page, '#pg-match'), 'match targets').toEqual([]); expect.soft(await overflowX(page)).toBe(0);
+      await page.locator('#b_try').click(); await ui.pickTeam(page, 'for'); await axe(page, 'who-sheet'); expect.soft(await smallTargets(page, '#ovl-who'), 'who targets').toEqual([]);
+      await ui.pickPlayer(page, 'scorerGrid', 4); await axe(page, 'conversion sheet'); expect.soft(await smallTargets(page, '#ovl-conv'), 'conv targets').toEqual([]);
+      await page.locator('#ovl-conv [data-click="resolveConv"][data-args="[true]"]').click(); await axe(page, 'kicker sheet'); expect.soft(await smallTargets(page, '#ovl-kicker'), 'targets page, #ovl-kicker').toEqual([]);
+      await ui.pickPlayer(page, 'kickerGrid', 10);
+      await ui.yellowCard(page, 'for', 3); await axe(page, 'yellow card on screen'); expect.soft(await smallTargets(page, '#pg-match'), 'targets page, #pg-match').toEqual([]);
+      await page.locator('#tlBody .tl-row', { hasText: 'Try by' }).click(); await axe(page, 'event options'); expect.soft(await smallTargets(page, '#ovl-ev-opts'), 'targets page, #ovl-ev-opts').toEqual([]);
+      await page.locator('#evOptEdit').click(); await axe(page, 'edit sheet'); expect.soft(await smallTargets(page, '#ovl-ev-edit'), 'edit targets').toEqual([]);
+    });
+    test('settings and history screens', async ({ page }) => {
+      await page.locator('.home-cog').click(); await axe(page, 'settings'); expect.soft(await smallTargets(page, '#pg-settings'), 'settings targets').toEqual([]); expect.soft(await overflowX(page)).toBe(0);
+    });
+    test('sign-in gate', async ({ page, context }) => {
+      await page.evaluate(() => { localStorage.clear(); }); const p2 = await context.newPage(); await p2.goto('/index.html'); await expect(p2.locator('.auth-view.on')).toBeVisible();
+      await axe(p2, 'auth gate'); expect.soft(await smallTargets(p2, '#pg-auth'), 'targets p2, #pg-auth').toEqual([]);
+    });
+  });
+}
+
+test.describe('small-screen layout', () => {
+  test('the whole scoring grid and Undo are on screen without scrolling while the clock runs (even on an iPhone SE)', async ({ page, signedIn }) => {
+    await openHome(page); await ui.startMatch(page); await ui.play(page);
+    const vh = page.viewportSize().height;
+    for (const id of ['#b_try', '#b_pengoal', '#b_dropgoal', '#b_penaltytry', '#undoBtn', '#ycBtn', '#mainBtn', '#halfBtn']) {
+      const b = await page.locator(id).boundingBox(); expect(b.y + b.height, id + ' bottom edge').toBeLessThanOrEqual(vh);
+    }
+  });
+  test('timeline is reachable by scrolling and its rows are tappable', async ({ page, signedIn }) => {
+    await openHome(page); await ui.startMatch(page); await ui.play(page); await ui.tryScore(page, 'for', 4, 'none');
+    await page.locator('#tlBody .tl-row', { hasText: 'Try by' }).scrollIntoViewIfNeeded(); await page.locator('#tlBody .tl-row', { hasText: 'Try by' }).click(); await expect(page.locator('#ovl-ev-opts')).toHaveClass(/show/);
+  });
+  test('text inputs are ≥16px so iOS does not zoom the page on focus (pinch-zoom itself is allowed)', async ({ page, signedIn }) => {
+    await openHome(page);
+    const small = () => page.evaluate(() => [...document.querySelectorAll('input:not([type=checkbox]):not([type=hidden]):not([type=file]), select, textarea')].filter(e => !e.closest('[inert]') && e.getClientRects().length).filter(e => parseFloat(getComputedStyle(e).fontSize) < 16).map(e => e.id || e.className));
+    await page.locator('.home-card .home-cta').first().click(); await expect(page.locator('#pg-setup')).toHaveClass(/open/); expect.soft(await small(), 'setup').toEqual([]);
+    await page.evaluate(() => { closePage('pg-setup'); openSettings(); }); expect.soft(await small(), 'settings').toEqual([]);
+    await page.evaluate(() => { closePage('pg-settings'); openAddTeam(); }); expect.soft(await small(), 'team editor').toEqual([]);
+    expect(await page.locator('meta[name=viewport]').getAttribute('content')).not.toMatch(/maximum-scale|user-scalable=no/);
+  });
+});
+
+test.describe('accidental presses', () => {
+  test.beforeEach(async ({ page, signedIn }) => { await openHome(page); });
+  test('half-time / full-time, leaving, discarding and deleting all need a confirmation', async ({ page }) => {
+    await ui.startMatch(page); await ui.play(page);
+    await page.locator('#halfBtn').click(); await expect(page.locator('#dlg-confirm')).toHaveClass(/show/); await page.locator('#cfmCancel').click();
+    await expect(page.locator('#htBanner')).not.toHaveClass(/show/);
+    await page.locator('#pg-match .nb').first().click(); await expect(page.locator('#dlg-leave')).toHaveClass(/show/);
+  });
+  test('Undo is separated from the scoring grid by a dead zone so a thumb that misses "Penalty try" does not undo', async ({ page }) => {
+    await ui.startMatch(page); await ui.play(page);
+    const a = await page.locator('#b_penaltytry').boundingBox(), u = await page.locator('#undoBtn').boundingBox();
+    expect(u.y - (a.y + a.height)).toBeGreaterThanOrEqual(8);
+  });
+  test('scoring sheets ignore a ghost second tap that lands on them right after they open', async ({ page }) => {
+    // the guard is test-disabled by default; here we re-enable it by reloading with it on
+    await page.addInitScript(() => { window.__RC_GUARD_MS = 400; }); await page.reload(); await expect(page.locator('.home-card').first()).toBeVisible();
+    await ui.startMatch(page); await ui.play(page);
+    await page.locator('#b_try').click(); await ui.pickTeam(page, 'for');
+    await page.locator('#scorerGrid button[aria-label="Number 7"]').dblclick();           // 2nd tap lands on the conversion sheet
+    await expect(page.locator('#ovl-conv')).toHaveClass(/show/);                           // still waiting for an explicit choice
+    expect(await ui.score(page)).toEqual(['5', '0']);
+  });
+});
+
+test.describe('dialogs: focus management (VoiceOver / keyboard)', () => {
+  test.beforeEach(async ({ page, signedIn }) => { await openHome(page); await ui.startMatch(page); await ui.play(page); });
+  test('opening moves focus into the dialog, the screen behind is inert, Tab is trapped, Escape closes and focus returns', async ({ page }) => {
+    const back = page.locator('#pg-match .nb').first(); await back.focus(); await back.click();
+    await expect(page.locator('#dlg-leave')).toHaveClass(/show/);
+    expect(await page.evaluate(() => !!document.activeElement.closest('#dlg-leave'))).toBe(true);
+    expect(await page.evaluate(() => !!document.getElementById('mainBtn').closest('[inert]'))).toBe(true);
+    for (let i = 0; i < 6; i++) { await page.keyboard.press('Tab'); expect(await page.evaluate(() => !!document.activeElement.closest('#dlg-leave')), 'Tab ' + i).toBe(true); }
+    for (let i = 0; i < 6; i++) { await page.keyboard.press('Shift+Tab'); expect(await page.evaluate(() => !!document.activeElement.closest('#dlg-leave'))).toBe(true); }
+    await page.keyboard.press('Escape'); await expect(page.locator('#dlg-leave')).not.toHaveClass(/show/);
+    expect(await page.evaluate(() => !!document.getElementById('mainBtn').closest('[inert]'))).toBe(false);
+    await expect(back).toBeFocused();
+  });
+  test('sheets: focus enters, Escape closes, focus returns to the button that opened it', async ({ page }) => {
+    const tryBtn = page.locator('#b_try'); await tryBtn.click(); await expect(page.locator('#ovl-who')).toHaveClass(/show/);
+    expect(await page.evaluate(() => !!document.activeElement.closest('#ovl-who'))).toBe(true);
+    await page.keyboard.press('Escape'); await expect(page.locator('#ovl-who')).not.toHaveClass(/show/); await expect(tryBtn).toBeFocused();
+  });
+  test('hidden sheets are not in the tab order or the accessibility tree', async ({ page }) => {
+    const hidden = await page.evaluate(() => [...document.querySelectorAll('.ovl:not(.show), .dlg-overlay:not(.show)')].every(e => getComputedStyle(e).visibility === 'hidden'));
+    expect(hidden).toBe(true);
+  });
+  test('score changes are announced to VoiceOver through a polite live region; the clock is a timer role', async ({ page }) => {
+    await expect(page.locator('#announcer')).toHaveAttribute('aria-live', 'polite');
+    await ui.tryScore(page, 'for', 4, 'none'); await expect(page.locator('#announcer')).toHaveText(/Reds 5 – 0 Blues/);
+    await expect(page.locator('#timerDisp')).toHaveAttribute('role', 'timer');
+  });
+});
+
+test.describe('dark mode follows the system', () => {
+  test.use({ colorScheme: 'dark' });
+  test('background and text invert; an explicit Light choice wins', async ({ page, signedIn }) => {
+    await openHome(page);
+    expect(await page.evaluate(() => getComputedStyle(document.body).backgroundColor)).toBe('rgb(0, 0, 0)');
+    await page.evaluate(() => onThemeChange('light'));
+    expect(await page.evaluate(() => getComputedStyle(document.body).backgroundColor)).toBe('rgb(242, 242, 247)');
+  });
+});

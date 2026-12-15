@@ -8,7 +8,8 @@
     "test:unit": "node --test test/engine.test.js test/storage.test.js test/util.test.js test/online.test.js",
     "check": "for f in www/js/*.js; do node --check $f || exit 1; done",
     "build": "node generate-icons.js && npx cap sync",
-    "sync": "npx cap sync"
+    "sync": "npx cap sync",
+    "test:e2e": "playwright test"
   },
   "keywords": [],
   "author": "",
@@ -27,6 +28,8 @@
     "@capawesome-team/capacitor-android-foreground-service": "^8.1.0"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
+    "@playwright/test": "^1.63.0",
     "jsdom": "^31.3.0",
     "sharp": "^0.33.0"
   },
