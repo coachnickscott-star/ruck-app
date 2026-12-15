@@ -56,13 +56,18 @@
   function normMatch(m) {
     if (!m || typeof m !== 'object') return null;
     var evs = asArray(m.evs).map(normEvent).filter(Boolean);
-    return {
+    var rec = {
       v: engine.SCHEMA, id: util.safeId(m.id) || util.newId('m'),
       savedAt: m.savedAt || null, startedAt: m.startedAt || null,
       myTeam: String(m.myTeam == null ? '' : m.myTeam), opp: String(m.opp == null ? '' : m.opp),
       scFor: Number.isFinite(+m.scFor) ? +m.scFor : 0, scAg: Number.isFinite(+m.scAg) ? +m.scAg : 0,
       halfMins: m.halfMins || null, early: !!m.early, evs: evs, date: m.date || null, legacy: m.v ? undefined : true
     };
+    // optional squad snapshot (lets a finished match be corrected with player names later)
+    ['mySquad', 'oppSquad'].forEach(function (k) { if (Array.isArray(m[k]) && m[k].length) rec[k] = normSquad(m[k]); });
+    ['myKickers', 'oppKickers'].forEach(function (k) { if (Array.isArray(m[k]) && m[k].length) rec[k] = normSquad(m[k]); });
+    if (m.editedAt) rec.editedAt = m.editedAt;
+    return rec;
   }
 
   /**
@@ -175,6 +180,12 @@
       var w = writeJSON(K.hist, h);
       return w.ok ? { ok: true, id: r.id } : w;
     }
+    /** Replace a saved match (used when a finished match's events are corrected). Never creates a new record. */
+    function updateMatch(rec) {
+      var h = getHistory(), r = normMatch(rec), i = h.findIndex(function (m) { return m.id === r.id; });
+      if (i < 0) return { ok: false, reason: 'not-found' };
+      h[i] = r; return writeJSON(K.hist, h);
+    }
     function deleteMatch(id) {
       var h = getHistory(), n = h.filter(function (m) { return m.id !== id; });
       if (n.length === h.length) return { ok: false, reason: 'not-found' };
@@ -239,7 +250,7 @@
     return {
       K: K, status: status, init: init,
       getTeams: getTeams, setTeams: setTeams, getSettings: getSettings, setSettings: setSettings,
-      getHistory: getHistory, addMatch: addMatch, deleteMatch: deleteMatch,
+      getHistory: getHistory, addMatch: addMatch, updateMatch: updateMatch, deleteMatch: deleteMatch,
       getActiveMatch: getActiveMatch, setActiveMatch: setActiveMatch, clearActiveMatch: clearActiveMatch,
       getFixtures: getFixtures, setFixtures: setFixtures, getFixturesUrl: getFixturesUrl,
       getAccount: getAccount, setAccount: setAccount, markVerified: markVerified, getLastEmail: getLastEmail, setLastEmail: setLastEmail, eraseAll: eraseAll, exportAll: exportAll, importAll: importAll

@@ -416,6 +416,14 @@ html,body{height:100%;font-family:-apple-system,'Inter',sans-serif;background:#f
 
 .toggle-row{display:flex;align-items:center;justify-content:space-between;padding:12px 16px;border-top:.5px solid var(--sep)}
 .toggle-lbl{font-size:14px;font-weight:500;color:var(--lbl)}
+.ed-body{display:flex;flex-direction:column;gap:12px;padding:4px 16px 14px}
+.ed-lbl{display:block;font-size:12px;font-weight:600;color:var(--lbl3);text-transform:uppercase;letter-spacing:.5px;margin-bottom:5px}
+.ed-seg{display:flex;gap:8px}
+.ed-seg .tp-btn{min-height:52px;font-size:15px}
+.tp-btn[aria-pressed="true"]{border-color:var(--blue);background:rgba(0,122,255,.1);color:var(--blue)}
+.ed-in{width:100%;min-height:48px;padding:10px 12px;font-size:17px;font-family:inherit;color:var(--lbl);background:var(--fill);border:1.5px solid transparent;border-radius:var(--r)}
+.ed-in:focus{outline:none;border-color:var(--blue)}
+.ed-err{font-size:13px;color:var(--red);min-height:0}
 .set-row{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:12px 18px;min-height:60px;border-bottom:.5px solid var(--sep);cursor:pointer}
 .set-row:last-child{border-bottom:none}
 .set-row-t{font-size:16px;color:var(--lbl);line-height:1.3}
@@ -1112,6 +1120,31 @@ html,body{height:100%;font-family:-apple-system,'Inter',sans-serif;background:#f
     </div>
   </div>
 
+  <div class="ovl" id="ovl-ev-edit" role="dialog" aria-modal="true" aria-labelledby="edTitle">
+    <div class="sheet">
+      <div class="sh-handle"></div>
+      <div class="sh-title" id="edTitle">Edit event</div>
+      <div class="sh-sub" id="edSub"></div>
+      <div class="sh-div"></div>
+      <div class="ed-body">
+        <div class="ed-group" role="group" aria-labelledby="edTeamLbl"><div class="ed-lbl" id="edTeamLbl">Team</div>
+          <div class="ed-seg"><button type="button" class="tp-btn" id="edTeamFor" aria-pressed="false" data-click="evEditSetTeam" data-args='["for"]'></button><button type="button" class="tp-btn" id="edTeamAg" aria-pressed="false" data-click="evEditSetTeam" data-args='["against"]'></button></div></div>
+        <div class="ed-group" id="edTypeRow"><label class="ed-lbl" for="edType">Event</label>
+          <select id="edType" class="ed-in" data-change="evEditRefresh"><option value="try">Try</option><option value="pengoal">Penalty goal</option><option value="dropgoal">Drop goal</option><option value="penaltytry">Penalty try</option></select></div>
+        <div class="ed-group" id="edPlayerRow"><label class="ed-lbl" for="edPlayer" id="edPlayerLbl">Scorer</label><select id="edPlayer" class="ed-in"></select></div>
+        <div class="ed-group" id="edMinRow"><label class="ed-lbl" for="edMin">Match minute</label><input id="edMin" class="ed-in" type="number" inputmode="numeric" min="0" max="200" step="1"></div>
+        <div class="ed-group" id="edConvRow"><label class="ed-lbl" for="edConv">Conversion</label>
+          <select id="edConv" class="ed-in" data-change="evEditRefresh"><option value="pending">Not decided yet</option><option value="made">Converted</option><option value="missed">Missed</option><option value="none">No attempt</option></select></div>
+        <div class="ed-group" id="edKickerRow"><label class="ed-lbl" for="edKicker">Kicker</label><select id="edKicker" class="ed-in"></select></div>
+        <div class="ed-err" id="edErr" role="alert"></div>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:8px;padding:0 12px 12px">
+        <button class="btn-primary" id="edSave" data-click="evEditSave">Save changes</button>
+      </div>
+      <button class="sh-cancel" data-click="closeOvl" data-args='["ovl-ev-edit"]'>Cancel</button>
+    </div>
+  </div>
+
   <div class="ovl" id="ovl-ev-opts" role="dialog" aria-modal="true">
     <div class="sheet">
       <div class="sh-handle"></div>
@@ -1120,6 +1153,7 @@ html,body{height:100%;font-family:-apple-system,'Inter',sans-serif;background:#f
       <div class="sh-div"></div>
       <div style="display:flex;flex-direction:column;gap:8px;padding:0 12px 12px">
         <button class="btn-primary" id="evOptConv" data-click="evOptConv">Conversion result</button>
+        <button class="opt-btn" id="evOptEdit" data-click="evOptEdit">Edit event…</button>
         <button class="opt-btn" data-click="evOptShare">Share this score</button>
         <button class="opt-btn danger" data-click="evOptDelete">Delete event…</button>
       </div>

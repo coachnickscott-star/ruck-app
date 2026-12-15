@@ -820,12 +820,12 @@ function tlRows(evs, editable) {
     return `<div class="tl-row${act ? ' tl-tap' : ''}"${act}><div class="tl-dot ${dot}"></div><div class="tl-t">${fmtMs(e.ts)}</div><div class="tl-chip">${esc(e.side === 'for' ? M.myTeam : e.side ? M.opp : 'Match')}</div><div class="tl-lbl">${esc(evLabel(e))}${pending}</div><div class="tl-score">${e.pts ? '+' + e.pts : '—'}</div></div>`;
   }).join('');
 }
-function renderTl() { const b = $('tlBody'); if (!b || !M) return; b.innerHTML = M.evs.length ? tlRows(M.evs, M.phase !== 'fulltime') : '<div class="tl-empty">No events yet</div>'; }
+function renderTl() { const b = $('tlBody'); if (!b || !M) return; b.innerHTML = M.evs.length ? tlRows(M.evs, true) : '<div class="tl-empty">No events yet</div>'; }
 function updUndo() {
   const b = $('undoBtn'); if (!b || !M) return; const e = E.lastUndoable(M);
   b.disabled = !e || M.phase === 'fulltime'; b.textContent = e ? '↩ Undo: ' + evLabel(e) : '↩ Undo last event';
 }
-function afterChange() { persistMatch(); updScore(); renderTl(); updUndo(); renderCards(true); scheduleCardAlerts(); }
+function afterChange() { persistMatch(); updScore(); renderTl(); updUndo(); renderCards(true); scheduleCardAlerts(); if (M && M.phase === 'fulltime') gset('ftScore', 'textContent', scoreLine()); }
 
 function startMatch() {
   const forSel = $('setupForSel').value;
@@ -1000,7 +1000,7 @@ function resolveConv(outcome) {
   // outcome: true = made, false = missed, null = no attempt, 'later' = decide later (try stays recorded as pending)
   if (outcome === 'later') { closeOvl('ovl-conv'); S.pendType = null; S._convTryId = null; toast('Try recorded — tap it in the timeline to add the conversion'); return; }
   const t = M.evs.find(e => e.id === S._convTryId); if (!t) { closeOvl('ovl-conv'); return; }
-  if (outcome === null) { E.resolveConversion(M, t.id, 'none', null, Date.now()); closeOvl('ovl-conv'); S.pendType = null; S._convTryId = null; afterChange(); return; }
+  if (outcome === null) { E.resolveConversion(M, t.id, 'none', null, Date.now()); closeOvl('ovl-conv'); S.pendType = null; S._convTryId = null; afterChange(); persistFinishedEdit(); return; }
   S._convOutcome = outcome ? 'made' : 'missed'; S.pendSide = t.side; S.pendType = 'try'; openKickerSheet(t.side);
 }
 function openKickerSheet(side) {
@@ -1022,7 +1022,7 @@ function finishKick(kicker) {
   closeOvl('ovl-kicker'); if (!M) return; const now = Date.now();
   if (S.pendType === 'try' && S._convTryId) { E.resolveConversion(M, S._convTryId, S._convOutcome || 'made', kicker, now); }
   else if (S.pendType === 'pengoal' || S.pendType === 'dropgoal') { const r = E.recordKick(M, { type: S.pendType, side: S.pendSide, kicker }, now, S.opId); if (r.duplicate) return; }
-  S.pendType = null; S.pendSide = null; S.pendScorer = null; S.selKickerNum = null; S._convTryId = null; S._convOutcome = null; afterChange(); NATIVE.haptic.success();
+  S.pendType = null; S.pendSide = null; S.pendScorer = null; S.selKickerNum = null; S._convTryId = null; S._convOutcome = null; afterChange(); persistFinishedEdit(); NATIVE.haptic.success();
 }
 function backFromKicker() { closeOvl('ovl-kicker'); if (S.pendType === 'try') openOvl('ovl-conv'); else if (S._whoKickerOnly) openWhoSheet(false, false, true); }
 
@@ -1032,16 +1032,75 @@ function undoLast() {
   const label = evLabel(e), r = E.undoLast(M); if (r.ok) { afterChange(); NATIVE.haptic.light(); toast('Undone: ' + label, 3000); }
 }
 function openEvOpts(id) {
-  const e = M && M.evs.find(x => x.id === id); if (!e || M.phase === 'fulltime') return;
-  S._evId = id; gset('evOptTitle', 'textContent', evLabel(e)); gset('evOptSub', 'textContent', fmtMs(e.ts) + ' · ' + sideName(e.side));
+  let e = M && M.evs.find(x => x.id === id); if (!e) return;
+  if (e.forTry) e = M.evs.find(x => x.id === e.forTry) || e;      // a conversion row opens its try
+  S._evId = e.id; gset('evOptTitle', 'textContent', evLabel(e)); gset('evOptSub', 'textContent', fmtMs(e.ts) + ' · ' + sideName(e.side));
   show('evOptConv', e.type === 'try', 'block'); gset('evOptConv', 'textContent', e.conv === 'pending' ? 'Add conversion result' : 'Change conversion result');
-  openOvl('ovl-ev-opts');
+  show('evOptEdit', true, 'block'); openOvl('ovl-ev-opts');
 }
 function evOptConv() { const e = M.evs.find(x => x.id === S._evId); closeOvl('ovl-ev-opts'); if (!e) return; S._convTryId = e.id; S.pendSide = e.side; S.pendType = 'try'; gset('convSub', 'textContent', 'For ' + sideName(e.side)); openOvl('ovl-conv'); }
+// ── edit a recorded event (live, just finished, or from history) ──
+function edSquad(side) {
+  const sq = (side === 'for' ? M.mySquad : M.oppSquad) || [];
+  return sq.length ? sq : Array.from({ length: 23 }, (_, i) => ({ num: i + 1, name: '' }));
+}
+function fillPlayerSelect(sel, side, current, noneLabel) {
+  sel.textContent = ''; const add = (v, t) => { const o = document.createElement('option'); o.value = v; o.textContent = t; sel.appendChild(o); };
+  add('', noneLabel);
+  const list = edSquad(side).slice(); if (current && !list.some(p => p.num === current)) list.push({ num: current, name: '' });
+  list.forEach(p => add(String(p.num), '#' + p.num + (p.name ? ' ' + p.name : '')));
+  sel.value = current ? String(current) : '';
+}
+function evEditOpen(id) {
+  const e = M && M.evs.find(x => x.id === id); if (!e || e.forTry || e.type === 'sys') return;
+  const conv = e.type === 'try' ? M.evs.find(x => x.forTry === e.id) : null;
+  S._ed = { id: e.id, side: e.side, isYc: e.type === 'yc', origMin: Math.floor(e.ts / 60000), player: e.type === 'try' ? e.scorer : e.type === 'yc' ? ((M.cards.find(c => c.evId === e.id) || {}).playerNum || null) : e.kicker, kicker: conv ? conv.kicker : null, _playerSide: undefined };
+  gset('edSub', 'textContent', evLabel(e) + ' · ' + fmtMs(e.ts));
+  gset('edTeamFor', 'textContent', M.myTeam); gset('edTeamAg', 'textContent', M.opp);
+  $('edType').value = e.type === 'yc' ? 'try' : e.type; $('edMin').value = S._ed.origMin;
+  $('edConv').value = e.type !== 'try' ? 'pending' : conv ? (conv.type === 'conversion' ? 'made' : 'missed') : (e.conv || 'pending');
+  gset('edErr', 'textContent', ''); evEditRefresh(); openOvl('ovl-ev-edit');
+}
+/** Re-derive which fields apply (team / event type / conversion choice change what is shown). */
+function evEditRefresh() {
+  const d = S._ed; if (!d) return;
+  const side = d.side, type = d.isYc ? 'yc' : $('edType').value, conv = $('edConv').value;
+  $('edTeamFor').setAttribute('aria-pressed', String(side === 'for')); $('edTeamAg').setAttribute('aria-pressed', String(side === 'against'));
+  show('edTypeRow', !d.isYc); show('edMinRow', !d.isYc); show('edConvRow', type === 'try'); show('edKickerRow', type === 'try' && (conv === 'made' || conv === 'missed'));
+  show('edPlayerRow', type !== 'penaltytry');
+  gset('edPlayerLbl', 'textContent', type === 'try' ? 'Scorer' : type === 'yc' ? 'Player carded' : 'Kicker');
+  if (d._playerSide !== side) {            // squads differ per team: rebuild the lists; keep the recorded players only for the original team
+    const orig = d._playerSide === undefined; fillPlayerSelect($('edPlayer'), side, orig ? d.player : null, 'Unknown / not recorded'); fillPlayerSelect($('edKicker'), side, orig ? d.kicker : null, 'Unknown / not recorded'); d._playerSide = side;
+  }
+}
+function evEditSetTeam(side) { if (!S._ed) return; S._ed.side = side; evEditRefresh(); }
+function evEditSave() {
+  const d = S._ed; if (!d || !M) return; const e = M.evs.find(x => x.id === d.id); if (!e) { closeOvl('ovl-ev-edit'); return; }
+  const num = v => v ? parseInt(v, 10) : null, patch = { side: d.side, player: num($('edPlayer').value) };
+  if (!d.isYc) {
+    const type = $('edType').value; patch.type = type;
+    const mins = parseInt($('edMin').value, 10);
+    if (!Number.isFinite(mins) || mins < 0) { gset('edErr', 'textContent', 'Enter the match minute as a whole number.'); return; }
+    if (mins !== d.origMin) patch.ts = mins * 60000;
+    if (type === 'try') { patch.conv = $('edConv').value; if (patch.conv === 'made' || patch.conv === 'missed') patch.kicker = num($('edKicker').value); }
+  }
+  const r = E.editEvent(M, d.id, patch, Date.now());
+  if (!r.ok) { gset('edErr', 'textContent', r.reason === 'future-time' ? 'That minute is later than the match has reached.' : 'That change is not possible.'); return; }
+  closeOvl('ovl-ev-edit'); S._ed = null; afterChange(); persistFinishedEdit(); NATIVE.haptic.success(); toast('Event updated — ' + scoreLine(), 3500);
+}
+/** A finished match keeps its record in history: write the corrected events and score back. */
+function persistFinishedEdit() {
+  if (!M || M.phase !== 'fulltime' || !M.savedToHistory) return;
+  const old = store.getHistory().find(x => x.id === M.id); if (!old) return;
+  const rec = E.toHistoryRecord(M, Date.now()); rec.savedAt = old.savedAt; rec.startedAt = old.startedAt; rec.date = old.date; rec.halfMins = old.halfMins; rec.editedAt = new Date().toISOString();
+  if (!(rec.mySquad || []).length && old.mySquad) { rec.mySquad = old.mySquad; rec.oppSquad = old.oppSquad; rec.myKickers = old.myKickers; rec.oppKickers = old.oppKickers; }
+  storageProblem(store.updateMatch(rec)); renderHome();
+}
+function evOptEdit() { const id = S._evId; closeOvl('ovl-ev-opts'); if (id) evEditOpen(id); }
 function evOptShare() { const e = M.evs.find(x => x.id === S._evId); closeOvl('ovl-ev-opts'); if (e) openShare(shareEventFor(e)); }
 function evOptDelete() {
   const e = M.evs.find(x => x.id === S._evId); closeOvl('ovl-ev-opts'); if (!e) return;
-  askConfirm('Delete this event?', evLabel(e) + ' will be removed and the score corrected.', 'Delete', () => { E.removeEvent(M, e.id); afterChange(); toast('Event deleted'); }, true);
+  askConfirm('Delete this event?', evLabel(e) + ' will be removed and the score corrected.', 'Delete', () => { E.removeEvent(M, e.id); afterChange(); persistFinishedEdit(); toast('Event deleted'); }, true);
 }
 function shareEventFor(e) {
   if (e.type === 'try') { const c = M.evs.find(x => x.forTry === e.id && x.type === 'conversion'); return { type: c ? 'try+conv' : 'try', side: e.side, ts: e.ts, scorerName: e.scorerName, scorer: e.scorer, kickerName: c ? c.kickerName : '', kicker: c ? c.kicker : null }; }
@@ -1083,7 +1142,8 @@ function viewHalfTimeTimeline() {
 function viewMatchTimeline() {
   const rec = store.getHistory().find(x => x.id === S._selectedMatchId); closeOvl('ovl-match-options'); if (!rec) return;
   if (M && M.phase !== 'fulltime') { toast('Finish or leave the current match first.'); return; }
-  const v = E.create({ id: rec.id, myTeam: rec.myTeam, opp: rec.opp, halfMins: rec.halfMins || 40 }, Date.now()); v.evs = rec.evs; v.phase = 'fulltime'; v.half = rec.early ? 1 : 2; v.savedToHistory = true; v.viewOnly = true; M = v;
+  const v = E.create({ id: rec.id, myTeam: rec.myTeam, opp: rec.opp, halfMins: rec.halfMins || 40, mySquad: rec.mySquad, oppSquad: rec.oppSquad, myKickers: rec.myKickers, oppKickers: rec.oppKickers }, Date.now()); v.evs = rec.evs;
+  { const last = rec.evs.reduce((m, e) => Math.max(m, e.ts || 0), 0); v.playedMs = rec.early ? last : Math.max(0, last - v.halfMins * 60000); } v.phase = 'fulltime'; v.half = rec.early ? 1 : 2; v.savedToHistory = true; v.viewOnly = true; M = v;
   gset('matchTitle', 'textContent', `${rec.myTeam} vs ${rec.opp}`); gset('scoreMyName', 'textContent', rec.myTeam); gset('scoreOppName', 'textContent', rec.opp);
   _cardSig = ''; renderTl(); syncMatchUI(); gset('scoreFor', 'textContent', String(rec.scFor)); gset('scoreAg', 'textContent', String(rec.scAg)); gset('ftScore', 'textContent', `${rec.myTeam} ${rec.scFor} – ${rec.scAg} ${rec.opp}`); openPage('pg-match');
 }
@@ -1216,6 +1276,10 @@ const MARKUP_ACTIONS = {
   editTeamFromOptions,
   evOptConv,
   evOptDelete,
+  evOptEdit,
+  evEditSetTeam,
+  evEditRefresh,
+  evEditSave,
   evOptShare,
   exportBackup,
   handleFixtureFileUpload,

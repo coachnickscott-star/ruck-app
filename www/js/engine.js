@@ -244,6 +244,90 @@
     s.evs = s.evs.filter(function (e) { return e.id !== id; });
     return { ok: true, removed: removed };
   }
+  // ───────────────────────── editing ─────────────────────────
+  var SCORING_TYPES = { try: 1, pengoal: 1, dropgoal: 1, penaltytry: 1 };
+  /** The half an edited timestamp belongs to. Stoppage time in the 1st half legitimately overlaps the start of the 2nd on the canonical minute scale, so inside the overlap the event keeps its half. */
+  function halfForTs(s, ev, ts) {
+    if (s.half === 1) return 1;
+    var B = s.halfMins * 60000, fh = Math.max(B, s.firstHalfPlayedMs || B);
+    if (ts < B) return 1;
+    if (ts > fh) return 2;
+    return ev.half || 2;
+  }
+  function currentPlayer(ev) { return ev.type === 'try' ? (ev.scorer || null) : ev.type === 'yc' ? null : (ev.kicker || null); }
+  function stampEvent(ev, ts, half) {
+    ev.played = Math.max(0, (ev.played || 0) + (ts - ev.ts)); ev.ts = ts; ev.half = half;
+  }
+  /**
+   * Correct a recorded event. Everything is validated BEFORE anything is changed, so a rejected edit leaves the match untouched.
+   * The score, statistics and timeline are all derived from the event list, so they cannot drift after an edit.
+   *
+   *  patch.side    'for' | 'against'            (a try's conversion moves with it)
+   *  patch.type    'try' | 'pengoal' | 'dropgoal' | 'penaltytry'    (yellow cards cannot change type)
+   *  patch.player  shirt number | null          (the scorer of a try, the kicker of a penalty/drop goal, the carded player)
+   *  patch.ts      match time in ms             (not for yellow cards: their countdown is anchored to playing time)
+   *  patch.conv    'made' | 'missed' | 'none' | 'pending'   (tries only)
+   *  patch.kicker  shirt number | null          (who took the conversion)
+   * Omitted fields are unchanged. Changing the team clears the player (squads differ) unless a player is supplied.
+   * Conversion events cannot be edited directly: edit their try (reason 'edit-the-try').
+   */
+  function editEvent(s, id, patch, now) {
+    patch = patch || {};
+    var i = s.evs.findIndex(function (e) { return e.id === id; });
+    if (i < 0) return { ok: false, reason: 'not-found' };
+    var ev = s.evs[i];
+    if (ev.type === 'sys') return { ok: false, reason: 'system-event' };
+    if (ev.forTry) return { ok: false, reason: 'edit-the-try' };
+    var has = function (k) { return Object.prototype.hasOwnProperty.call(patch, k); };
+
+    var side = has('side') ? normSide(patch.side) : ev.side;
+    if (!SIDES[side]) return { ok: false, reason: 'bad-side' };
+    var sideChanged = side !== ev.side;
+
+    if (ev.type === 'yc') {
+      if (has('type') && patch.type !== 'yc') return { ok: false, reason: 'bad-type' };
+      if (has('ts') && Math.round(patch.ts) !== ev.ts) return { ok: false, reason: 'yc-time' };
+      var ynum = has('player') ? (patch.player || null) : (sideChanged ? null : ((s.cards.find(function (c) { return c.evId === id; }) || {}).playerNum || null));
+      var card = s.cards.find(function (c) { return c.evId === id; });
+      var nm = nameFor(s, side, ynum), label = nm ? nm + ' (#' + ynum + ')' : (ynum ? '#' + ynum : '');
+      ev.side = side; ev.label = label ? 'Yellow card — ' + label : 'Yellow card'; ev.editedAt = now;
+      if (card) { card.side = side; card.playerNum = ynum; card.playerName = label; }
+      return { ok: true, event: ev };
+    }
+
+    var type = has('type') ? patch.type : ev.type;
+    if (!SCORING_TYPES[type]) return { ok: false, reason: 'bad-type' };
+    var ts = has('ts') ? Math.round(+patch.ts) : ev.ts;
+    if (!isFinite(ts) || ts < 0) return { ok: false, reason: 'bad-time' };
+    if (ts !== ev.ts && ts > matchMs(s, now) + 1000) return { ok: false, reason: 'future-time' };
+    var player = has('player') ? (patch.player || null) : (sideChanged ? null : currentPlayer(ev));
+    var child = s.evs.find(function (e) { return e.forTry === id; });
+    var prevConv = ev.type === 'try' ? (child ? (child.type === 'conversion' ? 'made' : 'missed') : (ev.conv || 'pending')) : 'pending';
+    var conv = has('conv') ? patch.conv : prevConv;
+    if (type === 'try' && ['made', 'missed', 'none', 'pending'].indexOf(conv) < 0) return { ok: false, reason: 'bad-conv' };
+    var kicker = has('kicker') ? (patch.kicker || null) : (child && !sideChanged ? child.kicker || null : null);
+
+    // ── validated: mutate ──
+    var half = ts !== ev.ts ? halfForTs(s, ev, ts) : ev.half;
+    if (child) s.evs.splice(s.evs.indexOf(child), 1);
+    ['scorer', 'scorerName', 'kicker', 'kickerName', 'conv'].forEach(function (k) { delete ev[k]; });
+    ev.type = type; ev.side = side; ev.pts = POINTS[type] || 0; ev.editedAt = now;
+    if (type === 'try') { ev.scorer = player; ev.scorerName = nameFor(s, side, player); ev.conv = conv; }
+    else if (type === 'pengoal' || type === 'dropgoal') { ev.kicker = player; ev.kickerName = nameFor(s, side, player); }
+    stampEvent(ev, ts, half);
+    if (type === 'try' && (conv === 'made' || conv === 'missed')) {
+      var ct = conv === 'made' ? 'conversion' : 'conversion-missed';
+      var c = { type: ct, side: side, kicker: kicker, kickerName: nameFor(s, side, kicker), forTry: id, id: child ? child.id : util.newId('e'),
+        ts: ev.ts, played: ev.played, half: ev.half, at: child ? child.at : now, pts: POINTS[ct], editedAt: now };
+      s.evs.splice(s.evs.indexOf(ev) + 1, 0, c);
+    }
+    // keep the timeline in match order; the sort is stable so a try stays directly before its conversion
+    var order = s.evs.map(function (e, k) { return { e: e, k: k }; });
+    order.sort(function (a, b) { return (a.e.half || 1) - (b.e.half || 1) || a.e.ts - b.e.ts || a.k - b.k; });
+    s.evs = order.map(function (o) { return o.e; });
+    return { ok: true, event: ev };
+  }
+
   /** Undo the most recent non-system event. */
   function undoLast(s) {
     for (var i = s.evs.length - 1; i >= 0; i--) {
@@ -344,6 +428,8 @@
       myTeam: s.myTeam, opp: s.opp, scFor: sc.for, scAg: sc.against,
       halfMins: s.halfMins, early: s.half === 1,
       evs: JSON.parse(JSON.stringify(s.evs)),
+      mySquad: JSON.parse(JSON.stringify(s.mySquad || [])), oppSquad: JSON.parse(JSON.stringify(s.oppSquad || [])),
+      myKickers: JSON.parse(JSON.stringify(s.myKickers || [])), oppKickers: JSON.parse(JSON.stringify(s.oppKickers || [])),
       date: new Date(s.createdAt).toLocaleDateString('en-GB')
     };
   }
@@ -354,7 +440,7 @@
     played: played, halfElapsed: halfElapsed, matchMs: matchMs, displayMs: displayMs, isOvertime: isOvertime, isRunning: isRunning,
     tick: tick, touch: touch, start: start, pause: pause, endFirstHalf: endFirstHalf, startSecondHalf: startSecondHalf, endMatch: endMatch, setDisplayClock: setDisplayClock,
     recordTry: recordTry, resolveConversion: resolveConversion, recordKick: recordKick, recordPenaltyTry: recordPenaltyTry,
-    score: score, removeEvent: removeEvent, undoLast: undoLast, lastUndoable: lastUndoable,
+    score: score, editEvent: editEvent, removeEvent: removeEvent, undoLast: undoLast, lastUndoable: lastUndoable,
     addCard: addCard, cardRemainingMs: cardRemainingMs, checkExpiry: checkExpiry, dismissCard: dismissCard, nextExpiryInMs: nextExpiryInMs,
     serialize: serialize, recover: recover, applyRecovery: applyRecovery, toHistoryRecord: toHistoryRecord, live: live
   };
