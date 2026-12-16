@@ -52,3 +52,7 @@ Legend: **P0** before next App Store release · **P1** next sprint · **P2** lat
 * **D12** Add the notification/keep-awake/haptics sentences to the privacy policy (`PRIVACY_REVIEW.md` addendum).
 * **D13** Activate the health check on `main` (cherry-pick two files, no app change).
 * **D14** Confirm 1.0.1 / build 4 / Android code 2 exceed the uploaded versions.
+
+## Owner decisions recorded (16 Dec 2026)
+Approved: monitoring workflow on `main` (done, 3 files only, commit 3095205); 30-day offline window; mandatory authentication retained for now; Capacitor upgrade deferred; pinch-to-zoom retained; JSON backup stays free; iOS first, Android distribution deferred; version 1.0.1 / build 4 subject to checking uploaded builds; **no** merge of the feature branch into `main`; **no** App Store submission.
+Open follow-ups: choose SMTP provider + sender domain (`SUPABASE_DASHBOARD_AUTH_SETUP.md`); decide on cloud sync (`CLOUD_SYNC_PROPOSAL.md`); confirm uploaded build numbers; follow `UPGRADE_SAFETY_PROCEDURE.md` before installing on the phone.
