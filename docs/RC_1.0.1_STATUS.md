@@ -17,6 +17,16 @@ Prepared on Linux (no Xcode, no iPhone). **Nothing has been merged to main, no p
 | GitHub CI on `95b5d48` (Node 22 + 24 + e2e) | green |
 Final CI result for the RC commit is recorded in the final report.
 
+## Your actions tonight (Mac), in order
+Commit to archive: the head of `feature/reliability-optimisation` (shown in the final report; CI green). Cloud backup is OFF; do **not** apply the Supabase migration.
+1. **Safety net (10 min):** export a JSON backup from the live app if it has one (the App Store build has none — use the encrypted Finder backup + screenshots of teams/history) — `UPGRADE_SAFETY_PROCEDURE.md` A–B. Never delete the app from your phone.
+2. **Publish the new privacy policy** at the URL App Store Connect uses (blocker B1); read it once for contact address/wording.
+3. **Supabase dashboard (20 min):** custom SMTP, Redirect URL `ai.rugbycoach.app://auth-callback`, min password 8, the two e-mail templates — `SUPABASE_DASHBOARD_AUTH_SETUP.md` §1–4. Create the **App Review demo user** with *Auto Confirm* (`APP_STORE_SUBMISSION_PACK_1.0.1.md`). Confirm `delete-user` exists (Edge Functions).
+4. **Build:** `git fetch && git checkout feature/reliability-optimisation && npm ci && npm test && npx cap sync ios && npx cap open ios`; `git status` must stay clean — `XCODE_ARCHIVE_UPLOAD_CHECKLIST_1.0.1.md` §1–3.
+5. **Xcode:** same signing Team as the live app, version 1.0.1, build 4 (raise only if App Store Connect already has ≥4), Product → Archive → Validate → Upload (§4). Read any privacy-manifest warning.
+6. **TestFlight install over the live app** and run `ACCEPTANCE_CHECKLIST_1.0.1.md` (Gate 1 first). Any FAIL → stop.
+7. **App Store Connect:** paste listing text, App Privacy (Email Address only; tracking No), review notes + demo credentials, attach build, **Manually release**. Submitting is your decision.
+
 ## Genuine blockers / decisions before submitting tonight
 * **B1 — Privacy policy URL.** The App Store requires a live policy. The new `privacy.html` (no ads, accounts, Quick Match, deletion) exists only on this branch; the live one (GitHub Pages, presumably from `main`) is the old “Ruck/AdMob” text. You must publish the new page at the URL registered in App Store Connect (merging to main was forbidden, so I did not). Approve the wording first (`PRIVACY_REVIEW.md` open items: contact address, controller identity, region).
 * **B2 — Registration e-mail delivery.** Supabase's default sender only delivers to your team and is capped at 2/hour; real coaches will not receive confirmation e-mails (probable cause of the original 1★ review). Custom SMTP + redirect URL `ai.rugbycoach.app://auth-callback` + templates per `SUPABASE_DASHBOARD_AUTH_SETUP.md` are needed. Quick Match works without it, so this limits registration, not submission — but the demo account must be created with *Auto Confirm* and reviewers cannot test registration end to end without it.

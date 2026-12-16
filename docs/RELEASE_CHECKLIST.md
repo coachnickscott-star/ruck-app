@@ -1,5 +1,8 @@
 # Release checklist (native build & App Store)
 
+> **1.0.1 release-candidate note (feature freeze):** for tonight use `docs/RC_1.0.1_STATUS.md` ("Your actions tonight") and `docs/XCODE_ARCHIVE_UPLOAD_CHECKLIST_1.0.1.md`. Where this older checklist disagrees (merge to `main` first; version "1.1.0"; the "1.3.0" in-app label; cloud backup "if enabled"), the newer documents win: archive from `feature/reliability-optimisation`, version **1.0.1 / build 4**, cloud backup **OFF**, no merge to `main`.
+
+
 Nothing here has been done: no native build was possible on the machine that produced this branch (Command Line Tools only; no Xcode, no Android SDK), and no App Store submission has been made.
 
 ## 0. Before building
