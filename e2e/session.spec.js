@@ -68,6 +68,7 @@ test.describe('settings', () => {
   test('JSON backup is free: export downloads a file with teams and history and no credentials; import restores it', async ({ page }) => {
     await page.evaluate(() => { store.setTeams([{ id: 'tm1', name: 'Backup FC', squad: [{ num: 1, name: 'Ann' }], kickers: [] }]); S.teams = store.getTeams(); renderHome(); });
     await page.locator('.home-cog').click();
+    await page.evaluate(() => { navigator.canShare = undefined; });   // iPhones use the share sheet; force the file-download fallback so the artefact can be inspected
     const [dl] = await Promise.all([page.waitForEvent('download'), page.locator('[data-click="exportBackup"]').click()]);
     const path = await dl.path(); const txt = fs.readFileSync(path, 'utf8'); const j = JSON.parse(txt);
     expect(dl.suggestedFilename()).toMatch(/^rugbycoach-backup-\d{4}-\d{2}-\d{2}\.json$/);

@@ -24,7 +24,7 @@
     var win = doc.defaultView, seq = 0;
     var open = new Map();           // layer element -> { seq, returnTo }
     var inerted = [];               // elements we set inert on
-    var scheduled = false, openedAt = 0, GUARD_MS = opts.guardMs != null ? opts.guardMs : (win.__RC_GUARD_MS != null ? win.__RC_GUARD_MS : 220),   // window.__RC_GUARD_MS: test hook so automated taps (which are much faster than a thumb) are not swallowed
+    var lastTrigger = null, scheduled = false, openedAt = 0, GUARD_MS = opts.guardMs != null ? opts.guardMs : (win.__RC_GUARD_MS != null ? win.__RC_GUARD_MS : 220),   // window.__RC_GUARD_MS: test hook so automated taps (which are much faster than a thumb) are not swallowed
       clock = opts.now || function () { return win.performance.now(); };
 
     function isDialog(el) { return el.classList.contains('ovl') || el.classList.contains('dlg-overlay'); }
@@ -56,7 +56,7 @@
       var now = Array.prototype.slice.call(doc.querySelectorAll(LAYER_SEL));
       var prevTop = topLayer(), closedReturn = null;
       open.forEach(function (v, el) { if (now.indexOf(el) < 0) { if (el === prevTop) closedReturn = v.returnTo; open.delete(el); } });
-      var active = doc.activeElement && doc.activeElement !== doc.body ? doc.activeElement : null, added = [];
+      var active = doc.activeElement && doc.activeElement !== doc.body ? doc.activeElement : (lastTrigger && lastTrigger.isConnected ? lastTrigger : null), added = [];
       now.forEach(function (el) { if (!open.has(el)) { open.set(el, { seq: ++seq, returnTo: closedReturn && closedReturn.isConnected ? closedReturn : active }); added.push(el); } });
       var top = topLayer();
       if (added.some(isDialog)) openedAt = clock();
@@ -67,6 +67,13 @@
       else if (top && top !== prevTop && !added.length) { moveFocusInto(top); }
     }
     function schedule() { if (scheduled) return; scheduled = true; Promise.resolve().then(refresh); }
+
+    // iOS WKWebView (and desktop Safari) do not give a tapped button DOM focus, so document.activeElement is <body> when a
+    // sheet opens. Remember the control that was activated so focus can still return to it when the layer closes.
+    doc.addEventListener('click', function (e) {
+      var t = e.target && e.target.closest ? e.target.closest('button,[href],[role="button"],[tabindex],summary,input,select') : null;
+      lastTrigger = t && !t.closest('.ovl, .dlg-overlay') ? t : lastTrigger;
+    }, true);
 
     var mo = new win.MutationObserver(function (list) {
       for (var i = 0; i < list.length; i++) {
@@ -95,10 +102,10 @@
       }
       if (e.key !== 'Tab' || !isDialog(top)) return;
       var f = focusables(top); if (!f.length) { e.preventDefault(); return; }
-      var first = f[0], last = f[f.length - 1], a = doc.activeElement;
-      if (!top.contains(a) || a === box(top)) { e.preventDefault(); (e.shiftKey ? last : first).focus(); }
-      else if (e.shiftKey && a === first) { e.preventDefault(); last.focus(); }
-      else if (!e.shiftKey && a === last) { e.preventDefault(); first.focus(); }
+      // Cycle explicitly (never rely on native Tab order: WebKit skips buttons unless a system setting is on).
+      var a = doc.activeElement, i = f.indexOf(a), n;
+      if (i < 0) n = e.shiftKey ? f.length - 1 : 0; else n = (i + (e.shiftKey ? -1 : 1) + f.length) % f.length;
+      e.preventDefault(); f[n].focus();
     }, true);
 
     return { refresh: refresh, top: topLayer, disconnect: function () { mo.disconnect(); setInertOutside(null); } };

@@ -93,7 +93,8 @@ test.describe('accidental presses', () => {
     // the guard is test-disabled by default; here we re-enable it by reloading with it on
     await page.addInitScript(() => { window.__RC_GUARD_MS = 400; }); await page.reload(); await expect(page.locator('.home-card').first()).toBeVisible();
     await ui.startMatch(page); await ui.play(page);
-    await page.locator('#b_try').click(); await ui.pickTeam(page, 'for');
+    await page.locator('#b_try').click(); await page.waitForTimeout(450);   // let the 400 ms ghost-tap guard lapse: this click is a deliberate choice
+    await ui.pickTeam(page, 'for'); await page.waitForTimeout(450);
     await page.locator('#scorerGrid button[aria-label="Number 7"]').dblclick();           // 2nd tap lands on the conversion sheet
     await expect(page.locator('#ovl-conv')).toHaveClass(/show/);                           // still waiting for an explicit choice
     expect(await ui.score(page)).toEqual(['5', '0']);
@@ -133,8 +134,9 @@ test.describe('dark mode follows the system', () => {
   test.use({ colorScheme: 'dark' });
   test('background and text invert; an explicit Light choice wins', async ({ page, signedIn }) => {
     await openHome(page);
-    expect(await page.evaluate(() => getComputedStyle(document.body).backgroundColor)).toBe('rgb(0, 0, 0)');
+    const bg = () => page.evaluate(() => { const c = getComputedStyle(document.body).backgroundColor; return c === 'rgba(0, 0, 0, 0)' ? getComputedStyle(document.documentElement).backgroundColor : c; });   // the canvas colour lives on <html> in some WebKit builds
+    expect(await bg()).toBe('rgb(0, 0, 0)');
     await page.evaluate(() => onThemeChange('light'));
-    expect(await page.evaluate(() => getComputedStyle(document.body).backgroundColor)).toBe('rgb(242, 242, 247)');
+    expect(await bg()).toBe('rgb(242, 242, 247)');
   });
 });
