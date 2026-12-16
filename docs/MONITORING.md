@@ -11,8 +11,7 @@ It replaces the ChatGPT scheduled check, which could not reliably reach the Supa
 
 ## What it never does
 Use a service-role key (none exists in the repo or workflow), read user records, create accounts, send e-mail or write data.
-The two publishable keys in the workflow are the same public values that ship in the app (`www/js/online.js`);
-a unit test fails if the two copies drift.
+The two publishable keys in the workflow are the same public values that ship in the app (in `www/`). If the app's keys are ever rotated, update the four `SUPABASE_*` values in the workflow too.
 
 ## How failures are reported
 Each check is retried up to 3 times (2 s, then 4 s back-off, 10 s timeout) **only** for transient causes.

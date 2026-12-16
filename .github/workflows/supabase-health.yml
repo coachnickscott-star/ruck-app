@@ -24,7 +24,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 3
     env:
-      # Public client configuration — identical to www/js/online.js CONFIG. Not secrets.
+      # Public client configuration — the same publishable keys that ship inside the app. Not secrets.
       SUPABASE_AUTH_URL: https://nzjdyqugpapamxrfjara.supabase.co
       SUPABASE_AUTH_KEY: sb_publishable_vEibrd8n5z_K2Fw4sIm15Q_bWCjGQOI
       SUPABASE_CLUBS_URL: https://miojmtofhahqkdoabett.supabase.co
