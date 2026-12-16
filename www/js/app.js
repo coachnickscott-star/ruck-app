@@ -20,6 +20,7 @@ const store = RC.storage.createStore(_st.ls);
 // STATE
 // ════════════════════════════════════════════════════════
 const S = {
+  scope: null,                        // account id the permanent data belongs to; null = Quick Match (nothing permanent)
   user: null,                         // email of the signed-in account; null = signed out (the sign-in gate is shown)
   settings: { dir: 'up', half: '40' },
   teams: [],
@@ -33,6 +34,7 @@ let M = null;   // the active match (RC.engine state). null when no match is ope
 
 function load() {
   const rep = store.init();
+  { const a0 = store.getAccount(); if (a0 && a0.uid) { store.setScope(a0.uid); S.scope = a0.uid; } else if (!a0) document.body.classList.add('is-quick'); }   // synchronous hint; initAuth confirms it
   S.teams = store.getTeams();
   S.settings = store.getSettings(); applyTheme(); applyNativeSettings();
   if (!_st.persistent) setTimeout(() => toast('Storage is unavailable: matches will not be saved if you close the app.', 6000), 500);
@@ -44,9 +46,9 @@ function storageProblem(r) {
   toast(r.error === 'quota' ? 'Your device storage is full — export a backup in Settings and free some space.' : 'Could not save to this device.', 7000);
   return true;
 }
-function saveTeams() { const r = store.setTeams(S.teams); storageProblem(r); return r; }
-function saveSetting(k, v) { S.settings[k] = v; storageProblem(store.setSettings(S.settings)); }
-function persistMatch() { if (!M || S._recovering) return; if (M.phase === 'fulltime' && M.savedToHistory) return; M.lastSeenAt = Math.max(M.lastSeenAt, Date.now()); const r = store.setActiveMatch(M); if (!r.ok && !S._warnedQuota) { S._warnedQuota = true; storageProblem(r); } }
+function saveTeams() { const r = store.setTeams(S.teams); storageProblem(r); if (r.ok) requestSync('team'); return r; }
+function saveSetting(k, v) { S.settings[k] = v; storageProblem(store.setSettings(S.settings)); requestSync('settings'); }
+function persistMatch() { if (!M || S._recovering) return; if (M.phase === 'fulltime' && (M.savedToHistory || M.pendingSaved)) return; M.lastSeenAt = Math.max(M.lastSeenAt, Date.now()); const r = store.setActiveMatch(M); if (!r.ok && !S._warnedQuota) { S._warnedQuota = true; storageProblem(r); } }
 
 // ════════════════════════════════════════════════════════
 // SMALL UI HELPERS
@@ -71,7 +73,7 @@ function askConfirm(title, sub, okLabel, onOk, danger, onCancel) {
   $('dlg-confirm').classList.add('show');
 }
 function openPage(p) { $(p).classList.add('open'); }
-function closePage(p) { $(p).classList.remove('open'); if (p === 'pg-match') setTimeout(flushPendingGate, 0); }
+function closePage(p) { $(p).classList.remove('open'); if (p === 'pg-match') setTimeout(flushPendingGate, 0); if (p === 'pg-match' || p === 'pg-team-edit' || p === 'pg-setup') requestSync('closed'); }
 function openOvl(id) { const el = $(id); el.classList.add('show'); el.onclick = e => { if (e.target === el) closeOvl(id); }; }
 function closeOvl(id) { $(id).classList.remove('show'); }
 function fmtMs(ms) { return U.fmtMs(ms); }
@@ -124,12 +126,19 @@ async function initAuth() {
   let mig = {}; try { mig = await RC.session.migrateLegacySession(_st.ls, sessionAdapter, AUTH_URL); } catch (e) { /* retried next launch */ }
   const cached = await RC.session.readCached(sessionAdapter, AUTH_URL);
   let acc = store.getAccount();
+  const silentClaimOk = !!(cached && acc && acc.email === cached.email);   // the signed-in account is the one this phone already belonged to
+  if (cached && !cached.userId && cached.email) cached.userId = 'e_' + cached.email.toLowerCase().replace(/[^a-z0-9]/g, '');   // fallback so local data is still isolated per account
   if (cached && cached.email && (!acc || acc.email !== cached.email)) { store.setAccount(cached.email); acc = store.getAccount(); }
+  if (cached && cached.userId) { store.setAccount(cached.email, { uid: cached.userId }); acc = store.getAccount(); }
   // Upgrade from a build that stored the session in plain localStorage: grant the normal offline window from now.
   if (cached && mig.migrated && !(acc && acc.verifiedAt)) { store.markVerified(Date.now()); }
   online.onAuthChange(onAuthEvent);
-  window.addEventListener('online', () => { if (S.user) verifyNow(); });
+  window.addEventListener('online', () => { if (S.user) verifyNow(); requestSync('online', 1500); });
   initDeepLinks();
+  if (cached && cached.userId) {
+    applyScope(cached.userId);
+    if (silentClaimOk) { const pool = store.poolSummary(); if (!pool.empty && !pool.claimedBy) { const r = store.claimPool(cached.userId); if (r.ok) { S.teams = store.getTeams(); renderHome(); } } }   // upgrade: existing data follows the existing account, silently
+  }
   applyGateFromPolicy(cached, { first: true });
 }
 
@@ -138,15 +147,14 @@ function applyGateFromPolicy(cached, o) {
   const verdict = policyNow(cached);
   if (cached && cached.email) S.user = cached.email;
   if (cached && getFlag(RECOVERY_FLAG)) { A.pendingEmail = cached.email || ''; showAuth('newpass'); return; }
-  if (verdict.state === 'trusted') { A.level = 'local'; hideAuth(); renderAccount(); verifyNow(); return; }
+  if (verdict.state === 'trusted') { A.level = 'local'; hideAuth(); renderAccount(); verifyNow(); runAfterSignIn(); return; }
   if (verdict.state === 'verify-required') {
     S.user = cached.email; renderAccount();
     showAuth('verify', { reason: verdict.reason });
     verifyNow(); return;
   }
-  S.user = null; A.level = 'none'; renderAccount();
-  const known = store.getLastEmail() || store.getAccount() || store.getHistory().length || store.getTeams().length;
-  showAuth(known ? 'signin' : 'signup', { email: store.getLastEmail() });
+  // No account: Quick Match. The app opens on its home screen; registration is offered, never forced.
+  S.user = null; A.level = 'none'; applyScope(null); hideAuth();
 }
 
 async function verifyNow() {
@@ -156,9 +164,11 @@ async function verifyNow() {
   A.verifying = false; setVerifyUi(false);
   if (r.ok && r.signedOut) { await endSession(r.error || RC.online.MESSAGES['session-invalid']); return; }
   if (r.ok) {
-    S.user = r.email; store.setAccount(r.email); store.markVerified(Date.now()); store.setLastEmail(r.email);
+    S.user = r.email; store.setAccount(r.email, r.userId ? { uid: r.userId } : undefined); store.markVerified(Date.now()); store.setLastEmail(r.email);
     A.level = 'remote'; A.lastVerifyErr = null; A.lastVerifyAt = Date.now();
+    if (r.userId && !S.scope) applyScope(r.userId);
     if (A.view === 'verify') hideAuth();
+    requestSync('verified', 1000);
     renderAccount(); return;
   }
   // Could not reach the server (offline / paused project / timeout): never sign the user out for that.
@@ -174,7 +184,8 @@ function setVerifyUi(busy) {
   const b = $('vfRetry'); if (b) { b.disabled = busy; b.textContent = busy ? 'Checking…' : 'Try again'; }
 }
 function onAuthEvent(event, session) {
-  if (event === 'SIGNED_OUT' && !A.signingOut && S.user) { endSession(RC.online.MESSAGES['session-invalid']); }
+  // The auth library announces our OWN sign-out asynchronously; ignore that echo so it can never end the NEXT account's session.
+  if (event === 'SIGNED_OUT' && !A.signingOut && S.user && Date.now() - (A.ownSignOutAt || 0) > 2000) { endSession(RC.online.MESSAGES['session-invalid']); }
   else if (event === 'TOKEN_REFRESHED' && session && session.user) { store.markVerified(Date.now()); A.level = 'remote'; A.lastVerifyErr = null; renderAccount(); }
   else if (event === 'PASSWORD_RECOVERY') { setFlag(RECOVERY_FLAG, true); }
 }
@@ -182,23 +193,30 @@ function onAuthEvent(event, session) {
 async function endSession(msg) {
   const email = S.user || (store.getAccount() || {}).email; if (email) store.setLastEmail(email);
   try { if (online) await online.clearLocal(); } catch (e) { /* ignore */ }
-  store.setAccount(null); S.user = null; A.level = 'none'; setFlag(RECOVERY_FLAG, false); renderAccount();
-  showAuth('signin', { email, msg: msg || RC.online.MESSAGES['session-invalid'], info: true });
+  store.setAccount(null); S.user = null; A.level = 'none'; setFlag(RECOVERY_FLAG, false);
+  // Saved data is kept on the phone and returns when this account signs in again. During a live match the switch waits, so that match is still saved to THIS account.
+  if (matchLive()) A.scopeResetPending = true; else applyScope(null);
+  showAuth('signin', { email, msg: (msg || RC.online.MESSAGES['session-invalid']) + ' Your saved teams and matches are kept on this phone.', info: true, dismissible: true });
 }
 
 // ── gate presentation ──
 function showAuth(view, o) {
   o = o || {};
-  if (matchLive() && view !== 'boot') { A.gatePending = { view, o }; renderBanner(); return; }  // never interrupt a live match
-  A.gatePending = null; $('pg-auth').classList.add('open'); authView(view, o);
+  if (matchLive() && !o.force && view !== 'boot') { A.gatePending = { view, o }; renderBanner(); return; }  // never interrupt a live match (an explicit tap on a full-time button passes force)
+  A.gatePending = null;
+  A.dismissible = o.dismissible != null ? !!o.dismissible : (!S.user && ['signin', 'signup', 'forgot', 'code', 'confirm'].indexOf(view) >= 0);
+  $('pg-auth').classList.add('open'); authView(view, o); show('authClose', A.dismissible);
 }
 function hideAuth() { A.gatePending = null; $('pg-auth').classList.remove('open'); A.view = 'none'; renderBanner(); }
 function flushPendingGate() {
-  if (!A.gatePending || matchLive()) return;
+  if (matchLive()) return;
+  if (A.scopeResetPending) { A.scopeResetPending = false; applyScope(null); }
+  if (!A.gatePending) return;
   const g = A.gatePending; A.gatePending = null; showAuth(g.view, g.o);
 }
 function authView(name, o) {
   o = o || {}; A.view = name;
+  { const n = $('authSaveNote'), p = store.getPending(); if (n) { if (p && ['signin', 'signup', 'confirm', 'forgot', 'code'].indexOf(name) >= 0) { n.textContent = 'Your finished match (' + pendingSummary(p) + ') is safe on this phone.' + (p.intent === 'save' ? ' It will be saved to your account as soon as you are signed in.' : ''); n.style.display = ''; } else n.style.display = 'none'; } }
   document.querySelectorAll('#pg-auth .auth-view').forEach(v => v.classList.remove('on'));
   const el = $('av-' + name); if (el) el.classList.add('on');
   document.querySelectorAll('#pg-auth .auth-msg').forEach(m => { m.textContent = ''; m.className = 'auth-msg'; });
@@ -237,7 +255,7 @@ async function authSubmit(kind) {
     try {
       const r = await online.signIn(email, pw);
       if (!r.ok) { setMsg('siMsg', r.error); show('siRetry', !!r.retryable); if (r.kind === 'unconfirmed') { A.pendingEmail = email; setMsg('siMsg', r.error + ' Tap "Forgot password?" if you need a new link.'); } return; }
-      completeSignIn(r.email); $('siPass').value = '';
+      completeSignIn(r.email, undefined, r.userId); $('siPass').value = '';
     } finally { setBusy('siBtn', false); }
   } else if (kind === 'signup') {
     const email = $('suEmail').value.trim(), pw = $('suPass').value, pw2 = $('suPass2').value; show('suRetry', false);
@@ -251,7 +269,7 @@ async function authSubmit(kind) {
       if (!r.ok) { setMsg('suMsg', r.error); show('suRetry', !!r.retryable); return; }
       $('suPass').value = ''; $('suPass2').value = '';
       if (r.needsConfirmation) { A.pendingEmail = r.email; authView('confirm'); return; }
-      completeSignIn(r.email);
+      completeSignIn(r.email, undefined, r.userId);
     } finally { setBusy('suBtn', false); }
   } else if (kind === 'forgot') {
     const email = $('fgEmail').value.trim(); show('fgRetry', false);
@@ -277,7 +295,7 @@ async function authSubmit(kind) {
       setFlag(RECOVERY_FLAG, true);
       const u = await online.updatePassword(pw);
       if (!u.ok) { setMsg('cdMsg', u.error + ' Your code was accepted, so you can try again.'); return; }
-      setFlag(RECOVERY_FLAG, false); $('cdPass').value = ''; $('cdCode').value = ''; completeSignIn(v.email, 'Password updated');
+      setFlag(RECOVERY_FLAG, false); $('cdPass').value = ''; $('cdCode').value = ''; completeSignIn(v.email, 'Password updated', v.userId);
     } finally { setBusy('cdBtn', false); }
   } else if (kind === 'newpass') {
     const pw = $('npPass').value, pw2 = $('npPass2').value;
@@ -289,14 +307,18 @@ async function authSubmit(kind) {
       const u = await online.updatePassword(pw);
       if (!u.ok) { setMsg('npMsg', u.error); if (u.kind === 'session-invalid') { setFlag(RECOVERY_FLAG, false); authView('forgot'); setMsg('fgMsg', 'That reset link has expired. Request a new one.'); } return; }
       setFlag(RECOVERY_FLAG, false); $('npPass').value = ''; $('npPass2').value = '';
-      completeSignIn(u.email || (store.getAccount() || {}).email || S.user, 'Password updated');
+      completeSignIn(u.email || (store.getAccount() || {}).email || S.user, 'Password updated', u.userId);
     } finally { setBusy('npBtn', false); }
   }
 }
-function completeSignIn(email, toastMsg) {
-  S.user = email; store.setAccount(email); store.markVerified(Date.now()); store.setLastEmail(email);
+async function completeSignIn(email, toastMsg, uid) {
+  if (!uid) { try { const c = await RC.session.readCached(sessionAdapter, AUTH_URL); uid = c && c.userId; } catch (e) { /* fall back below */ } }
+  if (!uid) uid = 'e_' + String(email || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+  S.user = email; store.setAccount(email, { uid }); store.markVerified(Date.now()); store.setLastEmail(email);
   A.level = 'remote'; A.lastVerifyErr = null; A.lastVerifyAt = Date.now(); A.pendingEmail = '';
-  clearInterval(A.resendTimer); hideAuth(); renderAccount(); toast(toastMsg || 'Signed in');
+  clearInterval(A.resendTimer); hideAuth();
+  if (S.scope !== uid) applyScope(uid); else renderAccount();   // switching accounts on a shared phone swaps to THAT account's data
+  toast(toastMsg || 'Signed in'); runAfterSignIn();
 }
 async function resendConfirm() {
   if (A.busy || !A.pendingEmail) return;
@@ -323,7 +345,7 @@ async function handleDeepLink(url) {
   if (r.ignored) return;
   if (!r.ok) { A.pendingEmail = A.pendingEmail || ''; showAuth('signin', { msg: r.error, info: false }); return; }
   if (r.recovery) { setFlag(RECOVERY_FLAG, true); S.user = r.email; $('pg-auth').classList.add('open'); authView('newpass'); return; }
-  completeSignIn(r.email, 'Email confirmed — you are signed in');
+  completeSignIn(r.email, 'Email confirmed — you are signed in', r.userId);
 }
 
 // ── account screen / status ──
@@ -339,6 +361,7 @@ function renderBanner() {
   b.textContent = msg; b.style.display = msg ? '' : 'none';
 }
 function renderAccount() {
+  show('accSignedIn', !!S.user); show('accSignedOut', !S.user);
   gset('setEmail', 'textContent', S.user || '—');
   const acc = store.getAccount() || {};
   gset('setAuthState', 'textContent', !S.user ? 'Signed out' : A.level === 'remote' ? 'Signed in · online' : 'Offline access · last confirmed ' + ageText(acc.verifiedAt));
@@ -352,22 +375,22 @@ async function deleteAccount() {
   if (!online || !online.available()) { toast(RC.online.MESSAGES.unconfigured, 4000); return; }
   toast('Deleting account…');
   A.signingOut = true;
-  const r = await online.deleteAccount();
+  const uid = S.scope, r = await online.deleteAccount({ wipeCloud: syncAvailable() });
   if (!r.ok) { A.signingOut = false; toast(r.error, 6500); return; }
-  const email = S.user; store.setAccount(null); S.user = null; A.level = 'none'; store.setLastEmail('');
-  if (erase) { store.eraseAll(); S.teams = store.getTeams(); S.settings = store.getSettings(); renderHome(); }
-  closePage('pg-settings'); renderAccount(); A.signingOut = false;
-  $('siEmail').value = ''; $('suEmail').value = ''; showAuth('signup');
-  toast(erase ? 'Account deleted and data erased from this device.' : 'Account deleted. Your teams and match history remain on this device.', 5000);
+  store.setAccount(null); S.user = null; A.level = 'none'; store.setLastEmail('');
+  if (erase) store.eraseUser(uid); else store.releaseToPool(uid);   // kept data becomes claimable by the next account you create or sign in to
+  applyScope(null); closePage('pg-settings'); A.signingOut = false;
+  $('siEmail').value = ''; $('suEmail').value = '';
+  toast(erase ? 'Account deleted and its data erased from this phone.' : 'Account deleted. Your teams and match history are kept on this phone; sign in or create an account to use them again.', 6000);
 }
 async function signOut() {
   A.signingOut = true;
   try { if (online) await online.signOut(); else if (sessionAdapter) for (const k of RC.session.authKeys(AUTH_URL)) await sessionAdapter.removeItem(k); }
-  finally { A.signingOut = false; }
+  finally { A.signingOut = false; A.ownSignOutAt = Date.now(); }
   const email = S.user; if (email) store.setLastEmail(email);
   store.setAccount(null); S.user = null; A.level = 'none'; setFlag(RECOVERY_FLAG, false);
-  $('siPass').value = ''; closePage('pg-settings'); renderAccount(); showAuth('signin', { email });
-  toast('Signed out. Your teams and match history stay on this device.', 3500);
+  $('siPass').value = ''; closePage('pg-settings'); applyScope(null);
+  toast('Signed out. Your teams and match history are kept on this phone and come back when you sign in.', 4500);
 }
 /** On return to the foreground: re-evaluate the offline window and re-confirm if it has been a while. */
 async function recheckAuth() {
@@ -378,6 +401,173 @@ async function recheckAuth() {
   if (!isOffline() && Date.now() - A.lastVerifyAt > 6 * 3600000) verifyNow(); else renderBanner();
 }
 function initOnline() { /* retained name for tests/tools: authentication now starts in initAuth() */ return initAuth(); }
+
+// ════════════════════════════════════════════════════════
+// ACCESS LEVELS: Quick Match (no account) · Touchline (free account) · cloud backup
+// ════════════════════════════════════════════════════════
+/* Quick Match: with no account nothing permanent can be read or written (storage.js enforces it). Only the live match and ONE finished,
+ * unsaved match (the "pending save") are kept, and only until they are saved to an account or explicitly discarded. */
+function isQuick() { return !S.scope; }
+function applyScope(uid) {
+  store.setScope(uid || null); S.scope = store.getScope();   // the store's cleaned id is the single source of truth
+  document.body.classList.toggle('is-quick', !S.scope);
+  S.teams = store.getTeams(); S.settings = store.getSettings(); applyTheme(); applyNativeSettings();
+  initSync(); renderHome(); renderAccount();
+  if (!M) { try { restoreActiveMatch(); } catch (e) { console.error('restore failed', e); } }
+}
+function pendingSummary(p) { const r = p.rec; return r.myTeam + ' ' + r.scFor + ' – ' + r.scAg + ' ' + r.opp; }
+function renderQuickCard() {
+  const c = $('quickCard'); if (!c) return;
+  if (!isQuick()) { c.innerHTML = ''; return; }
+  const p = store.getPending(), pool = store.poolSummary();
+  let h = '';
+  if (p) h += `<div class="quick-card"><div class="quick-card-t">Unsaved match</div><div class="quick-card-s">${esc(pendingSummary(p))}: finished but not saved. It stays on this phone until you save or discard it.</div><button class="quick-btn" data-click="quickSave" data-args='["signup"]'>Create a free account and save</button><button class="quick-btn sec" data-click="quickSave" data-args='["signin"]'>Sign in and save</button><button class="quick-btn sec" data-click="sharePending">Share the result</button><button class="quick-btn danger" data-click="discardQuick">Continue without saving</button></div>`;
+  if (!pool.empty && !pool.claimedBy) h += '<div class="quick-card"><div class="quick-card-t">Saved data found on this phone</div><div class="quick-card-s">Teams and matches saved by an earlier version are safe here. Sign in or create an account to use them again.</div></div>';
+  h += `<div class="quick-card"><div class="quick-card-t">Want to keep your teams and results?</div><div class="quick-card-s">A free account saves your teams, squads, fixtures and match history, and can back them up.</div><button class="quick-btn sec" data-click="openAuth" data-args='["signup"]'>Create a free account</button><button class="quick-btn sec" data-click="openAuth" data-args='["signin"]'>Sign in</button></div>`;
+  c.innerHTML = h;
+}
+function openAuth(view) { showAuth(view, { dismissible: true, force: true }); }
+function authClose() { if (A.dismissible) hideAuth(); }
+/** "Create an account / Sign in and save this match": the match is already held in the pending slot; remember the intent so it is saved automatically. */
+function quickSave(view) {
+  if (M && M.phase === 'fulltime' && !M.viewOnly && !M.pendingSaved && !M.savedToHistory) saveMatchOnce();
+  if (store.getPending()) store.setPendingIntent('save');
+  showAuth(view, { dismissible: true, force: true });
+}
+function savePendingToAccount() {
+  const p = store.getPending(); if (!p) return true;
+  if (!S.scope) return false;
+  const r = store.commitPending();
+  if (!r.ok) { storageProblem(r); toast('Could not save the match. It is still kept on this phone: try again.', 6000); return false; }
+  if (M && M.id === p.rec.id) { M.pendingSaved = false; M.savedToHistory = true; store.clearActiveMatch(); syncMatchUI(); }
+  renderHome(); toast('Match saved to your account', 3500); requestSync('match-saved'); return true;
+}
+function discardQuick() {
+  askConfirm('Continue without saving?', 'This match will not be saved and cannot be recovered. You can share the result first.', 'Discard match', () => {
+    store.clearPending(); store.clearActiveMatch();
+    if (M) { stopUiTimer(); releaseWakeLock(); scheduleCardAlertsCancel(); M = null; closePage('pg-match'); }
+    renderHome(); toast('Match discarded', 2500);
+  }, true);
+}
+function sharePending() { const p = store.getPending(); if (!p) return; gset('sharePreview', 'textContent', 'Full time: ' + pendingSummary(p) + '\n\nScore update via RugbyCoach.AI — live match tracking for grassroots rugby'); openOvl('ovl-share'); }
+
+// ── what happens right after signing in: claim old data → save the waiting match → offer cloud backup ──
+function runAfterSignIn() {
+  const steps = [offerClaim, handlePending, offerSyncConsent]; let i = 0;
+  const next = () => { if (i < steps.length) { const f = steps[i++]; try { f(next); } catch (e) { console.error('post-sign-in step failed', e); next(); } } };
+  next();
+}
+function offerClaim(next) {
+  const pool = store.poolSummary();
+  if (!S.scope || pool.empty || pool.claimedBy || A.claimAsked) return next();
+  A.claimAsked = true;
+  gset('clSub', 'textContent', 'This phone has ' + pool.teams + ' team' + (pool.teams === 1 ? '' : 's') + ' and ' + pool.matches + ' match' + (pool.matches === 1 ? '' : 'es') + ' saved by an earlier version. Add them to ' + (S.user || 'this account') + '? They are copied, so they also stay on this phone.');
+  S._claimNext = next; $('dlg-claim').classList.add('show');
+}
+function claimChoice(yes) {
+  $('dlg-claim').classList.remove('show');
+  if (yes && S.scope) {
+    const r = store.claimPool(S.scope);
+    if (r.ok) { S.teams = store.getTeams(); renderHome(); toast('Added ' + r.teamsAdded + ' team(s) and ' + r.matchesAdded + ' match(es) to your account', 4000); requestSync('claim'); }
+    else toast('Could not add the saved data. It is still safe on this phone.', 5000);
+  }
+  const n = S._claimNext; S._claimNext = null; if (n) n();
+}
+function handlePending(next) {
+  const p = store.getPending(); if (!p || !S.scope) return next();
+  if (p.intent === 'save') { savePendingToAccount(); return next(); }
+  askConfirm('Save your unsaved match?', pendingSummary(p) + ' is finished but not saved. Add it to ' + (S.user || 'your account') + '?', 'Save match', () => { savePendingToAccount(); next(); }, false, () => next());
+}
+
+// ── cloud backup (Phase 1) ──
+let SYNC = null, _syncT = null, _syncRetry = null;
+function syncAvailable() { return window.__RC_SYNC === true || RC.online.CONFIG.syncAvailable === true; }
+function editorOpen() { return ['pg-team-edit', 'pg-setup', 'pg-sheet-inline'].some(id => { const el = $(id); return !!(el && el.classList.contains('open')); }); }
+function syncBusy() { return (!!M && M.phase !== 'fulltime') || editorOpen(); }   // never while a match is in progress (kick-off to full time) or a team is being edited
+function initSync() {
+  SYNC = null; clearTimeout(_syncT);
+  if (isQuick() || !syncAvailable() || !online || !online.available()) { renderSyncSection(); return; }
+  SYNC = RC.sync.create({ store, transport: online.syncTransport, isBusy: syncBusy, isOnline: () => !isOffline(), onStatus: renderSyncStatus, onLocalChange: onSyncLocalChange });
+  SYNC.refreshStatus(); renderSyncSection();
+  if (SYNC.state().enabled) requestSync('start');
+}
+function requestSync(reason, delay) {
+  if (!SYNC || !SYNC.state().enabled) return;
+  clearTimeout(_syncT); _syncT = setTimeout(runSync, delay == null ? (window.__RC_SYNC_DELAY != null ? window.__RC_SYNC_DELAY : 2500) : delay);
+}
+async function runSync() {
+  if (!SYNC || !SYNC.state().enabled) return;
+  if (syncBusy()) { clearTimeout(_syncT); _syncT = setTimeout(runSync, 15000); return; }
+  await SYNC.syncNow();
+  const st = SYNC.status();
+  if (st.state === 'auth') verifyNow();
+  else if (st.state === 'error' || st.state === 'unavailable') { clearTimeout(_syncRetry); _syncRetry = setTimeout(() => requestSync('retry', 0), 5 * 60000); }
+}
+function onSyncLocalChange(c) {
+  S.teams = store.getTeams();
+  if (c && c.settings) { S.settings = store.getSettings(); applyTheme(); applyNativeSettings(); syncSettingsToggles(); }
+  renderHome();
+}
+function agoText(ts) { const m = Math.floor((Date.now() - ts) / 60000); return m < 1 ? 'just now' : m < 60 ? m + ' min ago' : m < 1440 ? Math.floor(m / 60) + ' h ago' : Math.floor(m / 1440) + ' days ago'; }
+function renderSyncSection() {
+  const sec = $('syncSection'); if (!sec) return;
+  const on = !isQuick() && syncAvailable() && !!SYNC; sec.style.display = on ? '' : 'none'; if (!on) return;
+  const s = SYNC.state();
+  gset('syncToggleLbl', 'textContent', s.paused ? 'Turn backup on again' : s.enabled ? 'Turn off backup' : 'Turn on backup');
+  show('syncNowRow', s.enabled && !s.paused); show('syncNamesRow', s.enabled); show('syncWipeRow', true);
+  const nm = $('syncNames'); if (nm) nm.checked = s.names !== false;
+  renderSyncStatus(SYNC.status());
+}
+function renderSyncStatus(st) {
+  const el = $('syncStatus'); if (!el || !SYNC) return; const s = SYNC.state(), n = st.pending || 0, chg = n + ' change' + (n === 1 ? '' : 's');
+  let t;
+  if (!s.enabled) t = s.declined ? 'Off: your data is only on this phone' : 'Off';
+  else if (s.paused || st.state === 'epoch') t = 'Your cloud backup was deleted from another device. Turn backup on again to back up this phone.';
+  else if (st.state === 'syncing') t = 'Backing up…';
+  else if (st.state === 'offline') t = 'Waiting for a connection' + (n ? ' · ' + chg + ' waiting' : '');
+  else if (st.state === 'unavailable') t = 'Backup is not available right now. Your data is safe on this phone.';
+  else if (st.state === 'auth') t = 'Open the app online to refresh your sign-in';
+  else if (st.state === 'error') t = st.error || 'Backup problem. Your data is safe on this phone.';
+  else t = (n ? chg + ' waiting · ' : '') + 'Backed up ' + (s.lastSyncAt ? agoText(s.lastSyncAt) : 'not yet');
+  el.textContent = t; renderConflicts();
+}
+function renderConflicts() {
+  const box = $('syncConflicts'); if (!box || !SYNC) return; const list = store.getConflicts();
+  box.innerHTML = list.map(c => {
+    const nm = c.local ? (c.local.name || (c.local.myTeam ? c.local.myTeam + ' v ' + c.local.opp : 'an item')) : 'a deleted item';
+    const why = c.reason === 'deleted-elsewhere' ? 'was deleted on another device' : c.reason === 'deleted-here-edited-elsewhere' ? 'was deleted here but changed on another device, so it was kept' : 'was replaced by a newer version from another device';
+    return `<div class="sync-conf">Your version of <b>${esc(nm)}</b> ${why}.${c.local ? `<br><button data-click="syncRestoreConflict" data-args='${esc(JSON.stringify([c.cid]))}'>Restore my version as a copy</button>` : ''}<button data-click="syncDismissConflict" data-args='${esc(JSON.stringify([c.cid]))}'>Dismiss</button></div>`;
+  }).join('');
+}
+function syncToggle() {
+  if (!SYNC) return; const s = SYNC.state();
+  if (s.enabled && !s.paused) { SYNC.disable(); renderSyncSection(); return; }
+  S._consentNext = null; $('dlg-sync-consent').classList.add('show');
+}
+function offerSyncConsent(next) {
+  if (!SYNC) return next(); const s = SYNC.state();
+  if (s.enabled || s.declined || s.consentAt) return next();
+  S._consentNext = next; $('dlg-sync-consent').classList.add('show');
+}
+async function syncConsent(yes) {
+  $('dlg-sync-consent').classList.remove('show'); const n = S._consentNext; S._consentNext = null;
+  if (SYNC) {
+    if (yes) { const names = !!$('scNames').checked, fresh = !!SYNC.state().paused; renderSyncSection(); await SYNC.enable({ names, fresh }); renderSyncSection(); }
+    else { SYNC.decline(); renderSyncSection(); }
+  }
+  if (n) n();
+}
+function syncNowClick() { if (!SYNC) return; if (isOffline()) { toast('You are offline. Backup will run when you are back online.', 3500); return; } toast('Backing up…', 1500); requestSync('manual', 0); }
+function onToggleSyncNames(on) { if (!SYNC) return; SYNC.setNames(!!on); requestSync('names', 0); }
+function syncWipe() {
+  if (!SYNC) return;
+  askConfirm('Delete your cloud data?', 'This removes the copy stored in your account and turns backup off. Your teams and matches stay on this phone.', 'Delete cloud data', async () => {
+    if (isOffline()) { toast('Connect to the internet to delete your cloud data.', 4500); return; }
+    const r = await SYNC.wipeCloud(); renderSyncSection(); toast(r.ok ? 'Cloud data deleted. Everything is still on this phone.' : (r.error || 'Could not delete cloud data. Try again.'), 5000);
+  }, true);
+}
+function syncRestoreConflict(cid) { if (!SYNC) return; const r = SYNC.restoreConflict(cid); toast(r.ok ? 'Restored as a copy' : 'Could not restore', 2500); renderConflicts(); }
+function syncDismissConflict(cid) { if (SYNC) { SYNC.dismissConflict(cid); renderConflicts(); } }
 
 // ════════════════════════════════════════════════════════
 // HOME
@@ -412,10 +602,10 @@ function renderHomeActionCard() {
     const t = S.teams[0];
     c.innerHTML = `<div class="home-card" data-act="teamOpts" data-id="${esc(U.safeId(t.id))}"><div class="home-card-eyebrow">Quick Start</div><div class="home-card-title">Start match with ${esc(t.name)}</div><div class="home-card-sub">Tap to set up a new match with your team.</div><button class="home-cta">Start match →</button></div>`;
   } else {
-    c.innerHTML = `<div class="home-card" data-click="openSetup"><div class="home-card-eyebrow">Match Tracker</div><div class="home-card-title">Track a match</div><div class="home-card-sub">Follow the score, log who scored, and share the result in real time.</div><button class="home-cta">Start match →</button></div>`;
+    c.innerHTML = `<div class="home-card" data-click="openSetup"><div class="home-card-eyebrow">${isQuick() ? 'Quick Match' : 'Match Tracker'}</div><div class="home-card-title">Track a match</div><div class="home-card-sub">${isQuick() ? 'Time it, score it and share the result. No account needed.' : 'Follow the score, log who scored, and share the result in real time.'}</div><button class="home-cta">Start match →</button></div>`;
   }
 }
-function renderHome() { renderHomeActionCard(); renderTeamListHome(); renderRecentMatches(); renderUpcomingMatches(); }
+function renderHome() { renderQuickCard(); renderHomeActionCard(); renderTeamListHome(); renderRecentMatches(); renderUpcomingMatches(); }
 
 function showTeamOptions(id) { S._selectedTeamId = id; const t = S.teams.find(x => x.id === id); if (!t) return; gset('teamOptTeamName', 'textContent', t.name); openOvl('ovl-team-options'); }
 function showRecentMatchOptions(id) { S._selectedMatchId = id; const m = store.getHistory().find(x => x.id === id); if (!m) return; gset('matchOptTitle', 'textContent', `${m.myTeam} vs ${m.opp}`); openOvl('ovl-match-options'); }
@@ -436,7 +626,7 @@ function deleteTeam() {
 }
 function deleteMatch() {
   const id = S._selectedMatchId; closeOvl('ovl-match-options');
-  askConfirm('Delete this match?', 'It will be removed from your match history.', 'Delete', () => { store.deleteMatch(id); renderRecentMatches(); }, true);
+  askConfirm('Delete this match?', 'It will be removed from your match history.', 'Delete', () => { store.deleteMatch(id); renderRecentMatches(); requestSync('match-deleted'); }, true);
 }
 function openPrivacyPage() { openPage('pg-privacy'); }
 function openHelpPage() { openPage('pg-help'); }
@@ -518,6 +708,7 @@ function saveTeam() {
 // MATCH SETUP
 // ════════════════════════════════════════════════════════
 function openSetup() {
+  { const p = isQuick() ? store.getPending() : null; if (p) { askConfirm('Unsaved match', pendingSummary(p) + ' is finished but not saved. Starting a new match will discard it. To keep it, create an account or sign in first.', 'Discard and start new', () => { store.clearPending(); renderHome(); openSetup(); }, true); return; } }
   if (!S._setupForTeamName) $('setupForSel').value = '';
   $('setupAgName').value = ''; show('setupAgNameRow', false); $('setupAgSel').value = ''; $('setupForName').value = '';
   const std = ['40', '35', '30', '25', '20', '7', '10'], hv = String(S.settings.half || '40');
@@ -530,6 +721,11 @@ function openSetup() {
 function renderSetupTeams() {
   const opts = '<option value="">Choose a saved team…</option>' + S.teams.map(t => `<option value="${esc(U.safeId(t.id))}">${esc(t.name)}</option>`).join('') + '<option value="_other">Type a team name or search England clubs…</option>';
   $('setupForSel').innerHTML = opts; $('setupAgSel').innerHTML = opts;
+  ['setupForSel', 'setupAgSel'].forEach(id => { const f = $(id).closest('.field'); if (f) f.style.display = isQuick() ? 'none' : ''; });
+  if (isQuick()) {   // Quick Match: no saved teams, just type the two names
+    $('setupForSel').value = '_other'; $('setupAgSel').value = '_other'; show('setupForNameRow', true); show('setupAgNameRow', true);
+    S._setupForTeamName = ''; S._setupAgTeamName = ''; S.mySquad = []; S.oppSquad = []; S._setupForTeamKickers = []; S._setupOppTeamKickers = [];
+  }
 }
 function onSetupTeamSelect(side, id) {
   const isFor = side === 'for', row = $(isFor ? 'setupForNameRow' : 'setupAgNameRow');
@@ -845,7 +1041,7 @@ function startMatch() {
   if (M && M.phase !== 'fulltime') { toast('A match is already open.'); return; }
   M = E.create({ myTeam, opp, halfMins, ycMins, dir: $('setupDir').value, kickoffTeam: $('toggleAg').checked && !$('toggleFor').checked ? 'against' : 'for',
     mySquad: S.mySquad || [], oppSquad: S.oppSquad || [], myKickers: S._setupForTeamKickers || [], oppKickers: S._setupOppTeamKickers || [] }, Date.now());
-  _clockTxt = null; _cardSig = ''; S._warnedQuota = false;
+  M.owner = S.scope || null; _clockTxt = null; _cardSig = ''; S._warnedQuota = false;
   gset('matchTitle', 'textContent', `${M.myTeam} vs ${M.opp}`); gset('scoreMyName', 'textContent', M.myTeam); gset('scoreOppName', 'textContent', M.opp);
   closePage('pg-setup'); openPage('pg-match'); renderTl(); syncMatchUI(); persistMatch();
 }
@@ -861,16 +1057,21 @@ function handleHalf() {
 }
 function resumeFromHT() { if (!M) return; E.startSecondHalf(M, Date.now()); persistMatch(); renderTl(); syncMatchUI(); NATIVE.haptic.light(); }
 function saveMatchOnce() {
-  if (!M || M.savedToHistory) return true;
+  if (!M || M.savedToHistory || M.pendingSaved) return true;
+  if (!S.scope) {   // Quick Match: never permanent history. Keep ONE finished match, temporarily, until it is saved to an account or discarded.
+    const pr = store.setPending(E.toHistoryRecord(M, Date.now()));
+    if (pr.ok) { M.pendingSaved = true; store.clearActiveMatch(); return true; }
+    storageProblem(pr); return false;
+  }
   const r = store.addMatch(E.toHistoryRecord(M, Date.now()));
-  if (r.ok) { M.savedToHistory = true; store.clearActiveMatch(); return true; }
+  if (r.ok) { M.savedToHistory = true; store.clearActiveMatch(); requestSync('match'); return true; }
   storageProblem(r); return false;
 }
 function finishMatch() {
   if (!M) return; E.endMatch(M, Date.now());
   const saved = saveMatchOnce(); if (!saved) persistMatch();  // keep the finished match recoverable if saving failed
   renderTl(); syncMatchUI(); renderHome();
-  if (saved) toast('Match saved to history');
+  if (saved) toast(isQuick() ? 'Full time — choose how to keep this match' : 'Match saved to history');
   NATIVE.haptic.medium();
 }
 function scrollToTimeline() { const tl = document.querySelector('.tl-card'); if (tl) tl.scrollIntoView({ behavior: 'smooth' }); }
@@ -936,6 +1137,7 @@ function recoverChoice(choice) {
 
 function restoreActiveMatch() {
   const saved = store.getActiveMatch(); if (!saved) return;
+  if (saved.owner && saved.owner !== S.scope) return;   // another account's live match: leave it untouched on the device
   M = saved; _clockTxt = null; _cardSig = '';
   if (M.phase === 'fulltime') { if (!M.savedToHistory) { saveMatchOnce(); renderHome(); } M = null; return; }
   const info = E.recover(M, Date.now());
@@ -1103,7 +1305,7 @@ function persistFinishedEdit() {
   const old = store.getHistory().find(x => x.id === M.id); if (!old) return;
   const rec = E.toHistoryRecord(M, Date.now()); rec.savedAt = old.savedAt; rec.startedAt = old.startedAt; rec.date = old.date; rec.halfMins = old.halfMins; rec.editedAt = new Date().toISOString();
   if (!(rec.mySquad || []).length && old.mySquad) { rec.mySquad = old.mySquad; rec.oppSquad = old.oppSquad; rec.myKickers = old.myKickers; rec.oppKickers = old.oppKickers; }
-  storageProblem(store.updateMatch(rec)); renderHome();
+  storageProblem(store.updateMatch(rec)); renderHome(); requestSync('match-edited');
 }
 function evOptEdit() { const id = S._evId; closeOvl('ovl-ev-opts'); if (id) evEditOpen(id); }
 function evOptShare() { const e = M.evs.find(x => x.id === S._evId); closeOvl('ovl-ev-opts'); if (e) openShare(shareEventFor(e)); }
@@ -1202,7 +1404,7 @@ async function exportBackup() {
 }
 async function importBackupFile(e) {
   const f = e.target.files && e.target.files[0]; if (!f) return;
-  try { const r = store.importAll(JSON.parse(await f.text())); if (!r.ok) toast(r.error, 5000); else { S.teams = store.getTeams(); renderHome(); toast(`Imported ${r.teamsAdded} team(s) and ${r.matchesAdded} match(es).`, 4000); } }
+  try { const r = store.importAll(JSON.parse(await f.text())); if (!r.ok) toast(r.error, 5000); else { S.teams = store.getTeams(); renderHome(); toast(`Imported ${r.teamsAdded} team(s) and ${r.matchesAdded} match(es).`, 4000); requestSync('import'); } }
   catch (err) { toast('That file could not be read as a RugbyCoach.AI backup.', 5000); }
   e.target.value = '';
 }
@@ -1238,7 +1440,7 @@ document.addEventListener('pointerdown', e => {
  * UI re-syncs from the engine whenever the page becomes visible again. */
 function onHidden() { if (M && M.phase !== 'fulltime') persistMatch(); }
 function onVisible() {
-  recheckAuth();
+  recheckAuth(); requestSync('foreground', 1500);
   if (!M) return;
   if (S._recovering) return;
   if (M.phase === 'running') { uiTick(); startUiTimer(); }
@@ -1258,6 +1460,7 @@ function bindSettings() {
 /* Explicit registry of the functions markup may invoke via data-click / data-change / data-submit (no inline handlers,
  * so a strict Content-Security-Policy without 'unsafe-inline' scripts is possible). Names not listed here can never be called from markup. */
 const MARKUP_ACTIONS = {
+  authClose, claimChoice, discardQuick, onToggleSyncNames, openAuth, quickSave, sharePending, syncConsent, syncDismissConflict, syncNowClick, syncRestoreConflict, syncToggle, syncWipe,
   alertsExplainerChoice,
   applyClockDialog,
   authSubmit,
@@ -1374,6 +1577,6 @@ function init() {
   try { RC.a11y.init(document); } catch (e) { console.error('a11y init failed', e); }
   initClubAutocomplete('setupForName'); initClubAutocomplete('setupAgName');
   try { restoreActiveMatch(); } catch (e) { console.error('restore failed', e); }
-  initAuth().catch(e => { console.error('auth init failed', e); showAuth('signin'); });
+  initAuth().catch(e => { console.error('auth init failed', e); if (!S.scope) applyScope(null); });
 }
 init();

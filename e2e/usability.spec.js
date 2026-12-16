@@ -47,9 +47,16 @@ for (const scheme of ['light', 'dark']) {
     test('settings and history screens', async ({ page }) => {
       await page.locator('.home-cog').click(); await axe(page, 'settings'); expect.soft(await smallTargets(page, '#pg-settings'), 'settings targets').toEqual([]); expect.soft(await overflowX(page)).toBe(0);
     });
-    test('sign-in gate', async ({ page, context }) => {
-      await page.evaluate(() => { localStorage.clear(); }); const p2 = await context.newPage(); await p2.goto('/index.html'); await expect(p2.locator('.auth-view.on')).toBeVisible();
-      await axe(p2, 'auth gate'); expect.soft(await smallTargets(p2, '#pg-auth'), 'targets p2, #pg-auth').toEqual([]);
+    test('account page, Quick Match home and Quick Match full-time options', async ({ page, context }) => {
+      await page.evaluate(() => { localStorage.clear(); }); const p2 = await context.newPage(); await p2.goto('/index.html');
+      await expect(p2.locator('#quickCard')).toContainText('Create a free account');
+      await axe(p2, 'quick match home'); expect.soft(await smallTargets(p2, '#s-home'), 'quick home targets').toEqual([]);
+      await p2.locator('#quickCard [data-click="openAuth"]').first().click(); await expect(p2.locator('.auth-view.on')).toBeVisible();
+      await axe(p2, 'account page'); expect.soft(await smallTargets(p2, '#pg-auth'), 'targets p2, #pg-auth').toEqual([]);
+      await p2.locator('#authClose').click();
+      await ui.startMatch(p2); await ui.play(p2); await ui.tryScore(p2, 'for', 4, 'none'); await ui.halfTime(p2); await ui.secondHalf(p2); await ui.fullTime(p2);
+      await expect(p2.locator('#ftCreate')).toBeVisible(); await axe(p2, 'quick match full time'); expect.soft(await smallTargets(p2, '#ftBanner'), 'full-time option targets').toEqual([]);
+      await p2.locator('#ftDiscard').click(); await expect(p2.locator('#dlg-confirm')).toHaveClass(/show/); await axe(p2, 'discard confirmation'); await p2.locator('#cfmCancel').click();
     });
   });
 }

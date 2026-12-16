@@ -7,25 +7,28 @@ const DAY = 86400000;
 const gate = b => b.$('pg-auth').classList.contains('open');
 const view = b => b.ev('A.view');
 const msg = (b, id) => b.$(id).textContent;
-async function start(opts = {}) { const net = opts.net || makeNet(opts.netOver); const b = await boot(Object.assign({ lib: fakeLib(net) }, opts.boot || {})); await flush(); return { b, net }; }
+// An unregistered user is NOT gated any more: the account page opens only on request. Tests of the registration / sign-in screens open it as the Create-account button would.
+async function start(opts = {}) { const net = opts.net || makeNet(opts.netOver); const b = await boot(Object.assign({ lib: fakeLib(net) }, opts.boot || {})); await flush(); if (opts.boot && opts.boot.signedIn === false && !opts.noOpen) { b.w.openAuth('signup'); await flush(); } return { b, net }; }
+const scoped = (b, name, uid = 'u1') => JSON.parse(b.w.localStorage.getItem('rk3u_' + uid + '_' + name) || 'null');
 async function signIn(b, email, pw) { b.w.authView('signin'); b.$('siEmail').value = email; b.$('siPass').value = pw; await b.w.authSubmit('signin'); await flush(); }
 const account = b => JSON.parse(b.w.localStorage.getItem('rk3_account') || 'null');
 
-// ───────────── first install ─────────────
-test('first install: the gate opens on registration; nothing of the app is reachable; no guest path exists anywhere', async () => {
-  const { b } = await start({ boot: { signedIn: false } });
-  assert.ok(gate(b)); assert.equal(view(b), 'signup'); assert.deepEqual(b.errors, []);
-  const html = fs.readFileSync(path.join(__dirname, '..', 'www', 'index.html'), 'utf8') + fs.readFileSync(path.join(__dirname, '..', 'www', 'js', 'app.js'), 'utf8');
-  assert.ok(!/guest|continue without|optional account|accGuest|openAccountPage/i.test(html), 'all guest UI and code removed');
-  const z = n => +getComputedStyle(b.$(n)).zIndex; // gate covers every other page
-  assert.ok(b.w.getComputedStyle(b.$('pg-auth')).display !== 'none');
-  assert.equal(b.$('pg-auth').querySelector('.nb'), null, 'no Back / dismiss button on the gate');
+// ───────────── first install: Quick Match, registration is offered not forced ─────────────
+test('first install: the app opens on home in Quick Match; registration is offered, never forced; nothing permanent can be saved', async () => {
+  const { b } = await start({ boot: { signedIn: false }, noOpen: true });
+  assert.ok(!gate(b), 'no sign-in wall'); assert.deepEqual(b.errors, []);
+  assert.equal(b.ev('S.scope'), null); assert.ok(b.w.document.body.classList.contains('is-quick'));
+  assert.match(b.$('homeActionCard').textContent, /Quick Match/); assert.match(b.$('quickCard').textContent, /Create a free account/);
+  assert.equal(b.ev('store.getTeams().length'), 0);
+  b.w.openAuth('signup'); await flush(); assert.ok(gate(b)); assert.equal(view(b), 'signup');
+  assert.notEqual(b.$('authClose').style.display, 'none', 'can be dismissed: "Not now"'); b.w.authClose(); assert.ok(!gate(b));
 });
 test('first install while offline: cannot register, clear offline message, retry offered, still gated', async () => {
   const { b, net } = await start({ boot: { signedIn: false, onLine: false }, netOver: { down: true } });
   b.$('suEmail').value = 'new@example.com'; b.$('suPass').value = 'password1'; b.$('suPass2').value = 'password1';
   await b.w.authSubmit('signup'); await flush();
   assert.match(msg(b, 'suMsg'), /offline/i); assert.equal(b.$('suRetry').style.display, ''); assert.ok(gate(b));
+  b.w.authClose(); assert.ok(!gate(b), 'Quick Match stays available offline');
   assert.equal(b.$('suBtn').disabled, false, 'button re-enabled after failure');
   net.down = false; b.w.eval('1'); Object.defineProperty(b.w.navigator, 'onLine', { get: () => true, configurable: true });
   await b.w.authSubmit('signup'); await flush(); assert.equal(view(b), 'confirm');
@@ -125,18 +128,19 @@ test('returning user beyond the 30-day offline window and offline: asked to conn
   net.down = false; Object.defineProperty(b.w.navigator, 'onLine', { get: () => true, configurable: true });
   b.w.retryVerify(); await flush(); assert.ok(!gate(b)); assert.equal(b.ev('A.level'), 'remote');
 });
-test('session rejected by the server (revoked / account deleted): signed out with a clear message, tokens wiped, local data untouched', async () => {
+test('session rejected by the server (revoked / account deleted): signed out with a clear message, tokens wiped, saved data kept on the phone and hidden', async () => {
   const seed = Object.assign(signedInSeed(1), { rk3_teams: JSON.stringify([{ id: 't1', name: 'Reds', league: '', squad: [], kickers: [] }]), rk3_meta: JSON.stringify({ schema: 3 }) });
   const { b } = await start({ boot: { seed }, netOver: { rejectSession: 'user_not_found' } });
-  assert.ok(gate(b)); assert.equal(view(b), 'signin'); assert.match(msg(b, 'siMsg'), /session has expired/i); assert.equal(b.$('siEmail').value, 'coach@example.com');
-  assert.equal(b.w.localStorage.getItem(AUTH_KEY), null, 'tokens wiped'); assert.equal(b.ev('S.user'), null);
-  assert.equal(b.ev('store.getTeams().length'), 1, 'teams preserved'); assert.equal(account(b), null);
+  assert.ok(gate(b)); assert.equal(view(b), 'signin'); assert.match(msg(b, 'siMsg'), /session has expired/i); assert.match(msg(b, 'siMsg'), /kept on this phone/i); assert.equal(b.$('siEmail').value, 'coach@example.com');
+  assert.equal(b.w.localStorage.getItem(AUTH_KEY), null, 'tokens wiped'); assert.equal(b.ev('S.user'), null); assert.equal(b.ev('S.scope'), null);
+  assert.equal(scoped(b, 'teams').length, 1, 'the account\'s teams are still on the phone'); assert.equal(b.ev('store.getTeams().length'), 0, 'but unreachable without signing in'); assert.equal(account(b), null);
+  assert.notEqual(b.$('authClose').style.display, 'none', 'Quick Match remains available');
 });
 test('expired refresh token (definitive) → sign in again; transient network error is NEVER treated as expiry', async () => {
   const a = await start({ boot: { seed: signedInSeed(1) }, netOver: { rejectSession: 'refresh_token_not_found' } });
   assert.ok(gate(a.b)); assert.match(msg(a.b, 'siMsg'), /session has expired/i);
   const t = await start({ boot: { seed: signedInSeed(1) }, netOver: { down: true } });
-  assert.ok(!gate(t.b), 'offline ≠ expired'); assert.ok(t.b.w.localStorage.getItem(AUTH_KEY));
+  assert.ok(!gate(t.b), 'offline ≠ expired'); assert.ok(t.b.w.localStorage.getItem(AUTH_KEY)); assert.equal(t.b.ev('S.scope'), 'u1');
 });
 test('SIGNED_OUT emitted by the auth library (e.g. refresh failed) closes the session — but never while the app itself is signing out', async () => {
   const { b, net } = await start({ boot: { seed: signedInSeed(1) } });
@@ -147,12 +151,13 @@ test('TOKEN_REFRESHED event renews the trust window', async () => {
   b.at(T0 + 5 * DAY); net.listeners.forEach(f => f('TOKEN_REFRESHED', { user: { email: 'coach@example.com' } })); await flush();
   assert.equal(account(b).verifiedAt, T0 + 5 * DAY); assert.equal(b.ev('A.level'), 'remote');
 });
-test('a live match is never interrupted by an expired session: gate is deferred until the match screen closes', async () => {
+test('a live match is never interrupted by an expired session: sign-in and the account switch wait until the match screen closes, and the match is saved to THAT account', async () => {
   const { b, net } = await start({ boot: { seed: signedInSeed(1) } });
   await startQuick(b); b.click('mainBtn');
   net.listeners.forEach(f => f('SIGNED_OUT', null)); await flush();
-  assert.ok(!gate(b), 'no gate over a live match'); assert.match(b.$('authBanner').textContent, /renewing/i);
-  b.w.leaveSaveAndExit(); await flush(); assert.ok(gate(b), 'gate appears after the match is closed'); assert.equal(b.ev('store.getHistory().length'), 1, 'match saved first');
+  assert.ok(!gate(b), 'no gate over a live match'); assert.match(b.$('authBanner').textContent, /renewing/i); assert.equal(b.ev('S.scope'), 'u1', 'still the same account during the match');
+  b.w.leaveSaveAndExit(); await flush(); assert.ok(gate(b), 'sign-in appears after the match is closed');
+  assert.equal(scoped(b, 'hist').length, 1, 'match saved to the account it was played under'); assert.equal(b.ev('store.getPending()'), null); assert.equal(b.ev('S.scope'), null);
 });
 test('returning to the foreground after the offline window lapsed re-checks the policy', async () => {
   const { b, net } = await start({ boot: { seed: signedInSeed(29), onLine: false }, netOver: { down: true } });
@@ -193,39 +198,43 @@ test('reset link opened but the reset has expired → back to "request a new one
 
 // ───────────── sign-out and deletion ─────────────
 const seedData = () => Object.assign(signedInSeed(1), { rk3_meta: JSON.stringify({ schema: 3 }), rk3_teams: JSON.stringify([{ id: 't1', name: 'Reds', league: '', squad: [], kickers: [] }]), rk3_hist: JSON.stringify([{ v: 3, id: 'm1', myTeam: 'Reds', opp: 'Blues', scFor: 5, scAg: 3, evs: [] }]), rk3_settings: JSON.stringify({ dir: 'down', half: '35' }) });
-test('sign-out: gate returns, tokens gone, teams/history/settings untouched, email pre-filled, works offline even if the server call fails', async () => {
+test('sign-out: back to Quick Match, tokens gone, teams/history/settings kept on the phone, works offline even if the server call fails; signing in again restores them', async () => {
   const { b, net } = await start({ boot: { seed: seedData() }, netOver: { signOutFails: true } });
+  assert.equal(b.ev('store.getTeams().length'), 1);
   await b.w.signOut(); await flush();
-  assert.ok(gate(b)); assert.equal(view(b), 'signin'); assert.equal(b.w.localStorage.getItem(AUTH_KEY), null, 'session wiped despite the failed server call');
-  assert.equal(b.ev('S.user'), null); assert.equal(account(b), null); assert.equal(b.$('siEmail').value, 'coach@example.com'); assert.equal(b.$('siPass').value, '');
-  assert.equal(b.ev('store.getTeams().length'), 1); assert.equal(b.ev('store.getHistory().length'), 1); assert.equal(b.ev('store.getSettings().half'), '35');
+  assert.ok(!gate(b), 'no wall after signing out'); assert.equal(b.w.localStorage.getItem(AUTH_KEY), null, 'session wiped despite the failed server call');
+  assert.equal(b.ev('S.user'), null); assert.equal(account(b), null); assert.equal(b.ev('S.scope'), null); assert.ok(b.w.document.body.classList.contains('is-quick'));
+  assert.equal(b.ev('store.getTeams().length'), 0, 'signed-out users cannot reach saved data'); assert.equal(b.$('teamListHome').textContent.includes('Reds'), false);
+  assert.equal(scoped(b, 'teams').length, 1); assert.equal(scoped(b, 'hist').length, 1); assert.equal(JSON.parse(b.w.localStorage.getItem('rk3_settings')).half, '35', 'nothing deleted');
   assert.ok(!b.ev("A.level !== 'none'"), 'no remote access after sign-out');
-  await signIn(b, 'coach@example.com', 'password1'); assert.ok(!gate(b)); assert.equal(b.ev('store.getHistory().length'), 1, 'data is still there after signing back in');
+  b.w.openAuth('signin'); await signIn(b, 'coach@example.com', 'password1'); assert.ok(!gate(b)); assert.equal(b.ev('store.getHistory().length'), 1, 'data is back after signing in');
 });
 test('sign-out while completely offline', async () => {
   const { b } = await start({ boot: { seed: seedData(), onLine: false }, netOver: { down: true } });
-  await b.w.signOut(); await flush(); assert.ok(gate(b)); assert.equal(b.w.localStorage.getItem(AUTH_KEY), null);
+  await b.w.signOut(); await flush(); assert.ok(!gate(b)); assert.equal(b.w.localStorage.getItem(AUTH_KEY), null); assert.equal(b.ev('S.scope'), null);
 });
 test('delete account: offline is refused with a message and nothing changes', async () => {
   const { b, net } = await start({ boot: { seed: seedData(), onLine: false }, netOver: { down: true } });
   await b.w.deleteAccount(); await flush(); assert.match(b.$('toast').textContent, /Connect to the internet/); assert.ok(!gate(b)); assert.ok(b.w.localStorage.getItem(AUTH_KEY));
 });
 function withFetch(b, fn) { b.w.fetch = fn; }
-test('delete account: server failure keeps the user signed in and data intact; success signs out and returns to registration', async () => {
+test('delete account: server failure keeps the user signed in and data intact; success returns to Quick Match and keeps the data claimable', async () => {
   const { b, net } = await start({ boot: { seed: seedData() } });
   let status = 500; b.w.fetch = async () => ({ ok: status === 200, status });
-  await b.w.deleteAccount(); await flush(); assert.match(b.$('toast').textContent, /could not delete/i); assert.ok(!gate(b)); assert.ok(b.w.localStorage.getItem(AUTH_KEY));
+  await b.w.deleteAccount(); await flush(); assert.match(b.$('toast').textContent, /could not delete/i); assert.ok(!gate(b)); assert.ok(b.w.localStorage.getItem(AUTH_KEY)); assert.equal(b.ev('store.getTeams().length'), 1);
   status = 200; await b.w.deleteAccount(); await flush();
-  assert.ok(gate(b)); assert.equal(view(b), 'signup'); assert.equal(b.w.localStorage.getItem(AUTH_KEY), null); assert.equal(account(b), null);
-  assert.equal(b.ev('store.getTeams().length'), 1, 'default: local data kept'); assert.match(b.$('toast').textContent, /remain on this device/);
+  assert.ok(!gate(b)); assert.equal(b.w.localStorage.getItem(AUTH_KEY), null); assert.equal(account(b), null); assert.equal(b.ev('S.scope'), null);
+  assert.match(b.$('toast').textContent, /kept on this phone/);
+  assert.equal(JSON.parse(b.w.localStorage.getItem('rk3_teams')).length, 1, 'released to the device pool, so a new account can claim it'); assert.equal(b.w.localStorage.getItem('rk3_claim'), null);
 });
-test('delete account + "erase this device" removes teams, history and settings but not unrelated storage', async () => {
-  const { b } = await start({ boot: { seed: Object.assign(seedData(), { unrelated: 'keep' }) } });
+test('delete account + "erase this phone" removes that account\'s teams, history and cached copies but not unrelated storage or another account\'s data', async () => {
+  const other = { rk3u_other_teams: JSON.stringify([{ id: 'o1', name: 'Other', league: '', squad: [], kickers: [] }]) };
+  const { b } = await start({ boot: { seed: Object.assign(seedData(), { unrelated: 'keep' }, other) } });
   b.w.fetch = async () => ({ ok: true, status: 200 }); b.w.confirmDeleteAccount(); b.$('delEraseLocal').checked = true; await b.w.deleteAccount(); await flush();
-  assert.equal(b.ev('store.getTeams().length'), 0); assert.equal(b.ev('store.getHistory().length'), 0); assert.equal(b.w.localStorage.getItem('unrelated'), 'keep');
-  assert.equal(b.$('teamListHome').textContent.includes('Reds'), false); assert.ok(gate(b));
+  assert.equal(scoped(b, 'teams'), null); assert.equal(scoped(b, 'hist'), null); assert.equal(b.w.localStorage.getItem('rk3_teams'), null, 'the claimed device pool goes too'); assert.equal(b.w.localStorage.getItem('unrelated'), 'keep');
+  assert.equal(scoped(b, 'teams', 'other')[0].name, 'Other', 'another account on the phone is untouched');
+  assert.equal(b.$('teamListHome').textContent.includes('Reds'), false); assert.ok(!gate(b));
 });
-
 // ───────────── upgrade from the App Store version ─────────────
 test('UPGRADE (signed-in user, plaintext localStorage session): lands on home, session moves into the native secure store, teams/history/settings preserved', async () => {
   const cap = fakeCapacitor(); const net = makeNet();
@@ -238,16 +247,20 @@ test('UPGRADE (signed-in user, plaintext localStorage session): lands on home, s
   assert.ok(account(b).verifiedAt, 'offline window starts at upgrade');
   assert.deepEqual(Object.keys(b.store()).filter(k => /^sb-/.test(k)), [], 'no auth tokens in localStorage on native');
 });
-test('UPGRADE (previous guest with teams and history, no session): sees sign-in once, data intact after registering', async () => {
+test('UPGRADE (earlier version used without an account): opens on Quick Match, old data is kept but hidden, then offered to the account the user creates', async () => {
   const b = await boot({ lib: fakeLib(makeNet({ confirmEmail: false })), signedIn: false, seed: { rk_teams2: JSON.stringify([{ id: 't1', name: 'Reds', league: '', squad: [], kickers: [] }]), rk_hist2: JSON.stringify([{ id: 'm1', myTeam: 'Reds', opp: 'Blues', scFor: 1, scAg: 0, evs: [] }]) } }); await flush();
-  assert.ok(gate(b)); assert.equal(view(b), 'signin', 'existing data → returning-user default');
-  b.w.authView('signup'); b.$('suEmail').value = 'newcoach@example.com'; b.$('suPass').value = 'password1'; b.$('suPass2').value = 'password1'; await b.w.authSubmit('signup'); await flush();
-  assert.ok(!gate(b)); assert.equal(b.ev('store.getTeams().length'), 1); assert.equal(b.ev('store.getHistory().length'), 1);
+  assert.ok(!gate(b)); assert.equal(b.ev('S.scope'), null); assert.equal(b.ev('store.getTeams().length'), 0, 'not reachable without an account');
+  assert.match(b.$('quickCard').textContent, /Saved data found on this phone/); assert.ok(b.w.localStorage.getItem('rk_teams2'), 'legacy keys untouched');
+  b.w.openAuth('signup'); b.$('suEmail').value = 'newcoach@example.com'; b.$('suPass').value = 'password1'; b.$('suPass2').value = 'password1'; await b.w.authSubmit('signup'); await flush();
+  assert.ok(!gate(b)); assert.ok(b.$('dlg-claim').classList.contains('show'), 'asked before anything is attached to the new account'); assert.match(b.$('clSub').textContent, /1 team and 1 match/);
+  assert.equal(b.ev('store.getTeams().length'), 0); b.w.claimChoice(true); await flush();
+  assert.equal(b.ev('store.getTeams().length'), 1); assert.equal(b.ev('store.getHistory().length'), 1); assert.ok(b.w.localStorage.getItem('rk_teams2'), 'still nothing deleted'); assert.match(b.$('teamListHome').textContent, /Reds/);
 });
-test('UPGRADE (legacy v2 data + expired-but-present session): data migrates, user is asked to sign in again only if the server rejects it', async () => {
+test('UPGRADE (legacy v2 data + expired-but-present session): data migrates and is kept for that account; asked to sign in again only because the server rejects the session', async () => {
   const net = makeNet({ rejectSession: 'refresh_token_not_found' });
   const b = await boot({ lib: fakeLib(net), signedIn: false, seed: { [AUTH_KEY]: fakeSession('coach@example.com'), rk_user2: JSON.stringify('coach@example.com'), rk_teams2: JSON.stringify([{ id: 't', name: 'Reds', league: '', squad: [], kickers: [] }]) } }); await flush();
-  assert.ok(gate(b)); assert.match(msg(b, 'siMsg'), /session has expired/i); assert.equal(b.ev('store.getTeams().length'), 1);
+  assert.ok(gate(b)); assert.match(msg(b, 'siMsg'), /session has expired/i); assert.equal(scoped(b, 'teams').length, 1, 'claimed for the account that owned the phone');
+  b.w.authClose(); await signIn(b, 'coach@example.com', 'password1'); assert.equal(b.ev('store.getTeams().length'), 1);
 });
 test('native: session is written to the secure plugin on sign-in and NEVER to localStorage', async () => {
   const cap = fakeCapacitor(); const net = makeNet();

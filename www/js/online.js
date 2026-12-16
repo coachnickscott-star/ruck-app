@@ -24,7 +24,10 @@
     teamUrl: 'https://miojmtofhahqkdoabett.supabase.co',
     teamKey: 'sb_publishable_zfLZuuXVtsNyELFhqxothg_WllLlbm2',
     // Deep link the confirmation / reset e-mails return to (custom URL scheme registered in the native apps).
-    redirectUrl: 'ai.rugbycoach.app://auth-callback'
+    redirectUrl: 'ai.rugbycoach.app://auth-callback',
+    // Cloud backup is OFF until the owner approves and applies supabase/migrations/…cloud_backup.sql to the authentication project.
+    // While false the app never calls the sync functions (they do not exist on the server yet).
+    syncAvailable: false
   };
   var TIMEOUT_MS = 8000;
 
@@ -52,7 +55,11 @@
     'same-password': 'Please choose a password you have not used before.',
     expired: 'That link or code has expired or was already used. Please request a new one.',
     'session-invalid': 'Your session has expired. Please sign in again.',
-    unconfigured: 'Sign-in is not available in this build. Please update or reinstall the app.'
+    unconfigured: 'Sign-in is not available in this build. Please update or reinstall the app.',
+    'sync-unavailable': 'Cloud backup is not available yet. Your data is safe on this device.',
+    'sync-quota': 'Your cloud backup storage limit has been reached. Your data is safe on this device.',
+    'sync-too-large': 'A saved item is too large to back up. Your data is safe on this device.',
+    'sync-auth': 'Your sign-in needs refreshing before backing up. Open the app while online and try again.'
   };
   /**
    * @returns {kind, error, retryable, definitive}
@@ -72,6 +79,10 @@
     else if (code === 'email_not_confirmed' || /email not confirmed/.test(low)) kind = 'unconfirmed';
     else if (code === 'user_already_exists' || code === 'email_exists' || /already registered|already been registered|user already/.test(low)) kind = 'exists';
     else if (/rate_limit/.test(code) || /rate limit|too many|security purposes/.test(low) || status === 429) kind = 'rate-limit';
+    else if (/^(pgrst202|pgrst205|42883|42p01)$/.test(code)) kind = 'sync-unavailable';
+    else if (code === '53400' || /storage limit/.test(low)) kind = 'sync-quota';
+    else if (code === '54000' || /too large|too many records/.test(low)) kind = 'sync-too-large';
+    else if (code === '28000' || code === 'pgrst301' || /jwt expired|not authenticated/.test(low)) kind = 'sync-auth';
     else if (code === 'weak_password' || (/password/.test(low) && /(short|least|weak|characters)/.test(low))) kind = 'weak';
     else if (code === 'same_password' || /different from the old password|same as the old/.test(low)) kind = 'same-password';
     else if (code === 'otp_expired' || /expired|invalid or has expired|token has expired|otp/.test(low) || code === 'flow_state_not_found' || code === 'flow_state_expired') kind = 'expired';
@@ -137,7 +148,7 @@
           if (!sess) return { ok: true, signedOut: true, kind: 'session-invalid', error: MESSAGES['session-invalid'] };
           var u = await auth.auth.getUser(), bad2 = check(u, true);
           if (bad2) { if (bad2.definitive) { await clearLocal(); return { ok: true, signedOut: true, kind: bad2.kind, error: bad2.error }; } return bad2; }
-          return { ok: true, session: sess, email: (u.data && u.data.user && u.data.user.email) || (sess.user && sess.user.email) || null };
+          return { ok: true, session: sess, email: (u.data && u.data.user && u.data.user.email) || (sess.user && sess.user.email) || null, userId: (u.data && u.data.user && u.data.user.id) || (sess.user && sess.user.id) || null };
         });
       },
       /** Local-only read (no server round trip beyond an automatic refresh). */
@@ -151,7 +162,7 @@
       signIn: function (email, password) {
         return run(async function () {
           var r = await auth.auth.signInWithPassword({ email: email, password: password }), bad = check(r); if (bad) return bad;
-          return { ok: true, email: r.data.user.email, session: r.data.session };
+          return { ok: true, email: r.data.user.email, userId: r.data.user.id || null, session: r.data.session };
         });
       },
       /** With email confirmation enabled Supabase returns a user but NO session until the link is tapped. */
@@ -162,7 +173,7 @@
           // Supabase returns an obfuscated user with no identities when the email is already registered.
           if (u && Array.isArray(u.identities) && u.identities.length === 0) return fail({ message: 'User already registered' }, errOpts);
           if (!r.data.session) return { ok: true, needsConfirmation: true, email: u ? u.email : email };
-          return { ok: true, email: u.email, session: r.data.session };
+          return { ok: true, email: u.email, userId: u.id || null, session: r.data.session };
         });
       },
       resendConfirmation: function (email) {
@@ -182,13 +193,13 @@
       verifyRecoveryCode: function (email, code) {
         return run(async function () {
           var r = await auth.auth.verifyOtp({ email: email, token: String(code || '').replace(/\s+/g, ''), type: 'recovery' }), bad = check(r); if (bad) return bad;
-          return { ok: true, email: r.data && r.data.user ? r.data.user.email : email, session: r.data && r.data.session };
+          return { ok: true, email: r.data && r.data.user ? r.data.user.email : email, userId: r.data && r.data.user ? r.data.user.id || null : null, session: r.data && r.data.session };
         });
       },
       updatePassword: function (password) {
         return run(async function () {
           var r = await auth.auth.updateUser({ password: password }), bad = check(r, true); if (bad) return bad;
-          return { ok: true, email: r.data && r.data.user ? r.data.user.email : null };
+          return { ok: true, email: r.data && r.data.user ? r.data.user.email : null, userId: r.data && r.data.user ? r.data.user.id || null : null };
         });
       },
       /**
@@ -210,7 +221,7 @@
         return run(async function () {
           var r = await auth.auth.exchangeCodeForSession(p.code), bad = check(r); if (bad) return bad;
           var sess = r.data && r.data.session;
-          return { ok: true, session: sess, email: sess && sess.user ? sess.user.email : null, recovery: r.data && r.data.redirectType === 'PASSWORD_RECOVERY' };
+          return { ok: true, session: sess, email: sess && sess.user ? sess.user.email : null, userId: sess && sess.user ? sess.user.id || null : null, recovery: r.data && r.data.redirectType === 'PASSWORD_RECOVERY' };
         });
       },
       /** cb(event) — events: 'SIGNED_OUT', 'TOKEN_REFRESHED', 'SIGNED_IN', 'PASSWORD_RECOVERY'. Returns an unsubscribe fn. */
@@ -226,10 +237,12 @@
         return { ok: true };
       },
       /** Calls the deployed `delete-user` edge function with the user's own access token. */
-      deleteAccount: function () {
+      deleteAccount: function (o) {
         return run(async function () {
           var r = await auth.auth.getSession(); var sess = r.data && r.data.session;
           if (!sess) return { ok: false, kind: 'session-invalid', error: 'Please sign in again before deleting your account.' };
+          // Cloud backup is erased FIRST (explicitly, not only via the database cascade). If that fails for a real reason the account is kept.
+          if (o && o.wipeCloud) { var w = await auth.rpc('sync_delete_all'); if (w.error) { var wf = fail(w.error, errOpts); if (wf.kind !== 'sync-unavailable') return wf; } }
           var f = opts.fetchImpl || (typeof fetch === 'function' ? fetch : null);
           if (!f) return unavailable();
           var res = await f(cfg.authUrl + '/functions/v1/delete-user', { method: 'POST', headers: { Authorization: 'Bearer ' + sess.access_token, 'Content-Type': 'application/json', apikey: cfg.authKey } });
@@ -238,6 +251,27 @@
           await clearLocal();
           return { ok: true };
         });
+      },
+      /** Transport for sync.js: three RPCs on the authentication project (see supabase/migrations). Never throws. */
+      syncTransport: {
+        pull: function (after, limit) {
+          return run(async function () {
+            var r = await auth.rpc('sync_pull', { p_after: after || 0, p_limit: limit || 500 }), bad = check(r); if (bad) return bad;
+            var d = r.data || {}; return { ok: true, epoch: d.epoch, seq: d.seq, more: !!d.more, rows: Array.isArray(d.rows) ? d.rows : [] };
+          });
+        },
+        push: function (records, epoch) {
+          return run(async function () {
+            var r = await auth.rpc('sync_push', { p_records: records, p_epoch: epoch == null ? null : epoch }), bad = check(r); if (bad) return bad;
+            var d = r.data || {}; return { ok: true, epoch: d.epoch, seq: d.seq, epoch_mismatch: !!d.epoch_mismatch, applied: d.applied || [], conflicts: d.conflicts || [] };
+          });
+        },
+        wipe: function () {
+          return run(async function () {
+            var r = await auth.rpc('sync_delete_all'), bad = check(r); if (bad) return bad;
+            return { ok: true, epoch: r.data && r.data.epoch };
+          });
+        }
       },
       /** Club-name autocomplete. Returns [] on any failure. */
       searchClubs: async function (q) {

@@ -300,7 +300,7 @@ html,body{height:100%;touch-action:manipulation;font-family:-apple-system,'Inter
 .ft-title{font-size:18px;font-weight:700;color:var(--lbl);margin-bottom:3px}
 .ft-sub{font-size:12px;color:var(--lbl3);margin-bottom:14px}
 .ft-share-btn{width:100%;padding:13px;background:var(--blue);color:var(--on-accent);font-size:15px;font-weight:600;border:none;border-radius:var(--r);cursor:pointer;font-family:inherit;margin-bottom:8px}
-.ft-new-btn{width:100%;padding:11px;background:var(--fill2);color:var(--lbl);font-size:14px;font-weight:500;border:none;border-radius:var(--r);cursor:pointer;font-family:inherit}
+.ft-new-btn{width:100%;min-height:44px;padding:11px;background:var(--fill2);color:var(--lbl);font-size:14px;font-weight:500;border:none;border-radius:var(--r);cursor:pointer;font-family:inherit}
 
 /* ────────────────────────────────────────────────────────────────────────────── */
 /* TIMELINE */
@@ -508,6 +508,20 @@ select.ed-in{-webkit-appearance:none;appearance:none;padding-right:36px;backgrou
 .club-sug-item{padding:13px 18px;border-bottom:.5px solid var(--sep);font-size:16px;color:var(--lbl);cursor:pointer;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:rgba(0,0,0,.06)}
 .club-sug-item:last-child{border-bottom:none}
 .club-sug-item:active,.club-sug-item.pressed{background:var(--fill)}
+/* Access levels: Quick Match (unregistered) vs account. body.is-quick is set by app.js */
+body.is-quick .acct-only{display:none !important}
+body:not(.is-quick) .quick-only{display:none !important}
+.auth-close{align-self:flex-start;margin:-8px 0 8px -6px}
+.auth-save-note{background:var(--fill);border-radius:var(--r);padding:10px 12px;font-size:13px;line-height:1.4;color:var(--lbl);margin-bottom:12px}
+.quick-card{margin:10px 12px 0;background:var(--card);box-shadow:var(--sh);border-radius:var(--r);padding:14px 16px}
+.quick-card-t{font-size:15px;font-weight:700;color:var(--lbl);margin-bottom:3px}
+.quick-card-s{font-size:13px;color:var(--lbl3);line-height:1.4;margin-bottom:10px}
+.quick-btn{width:100%;padding:12px;border:none;border-radius:var(--r);background:var(--blue);color:var(--on-accent);font-size:15px;font-weight:600;font-family:inherit;cursor:pointer;min-height:44px;margin-top:6px}
+.quick-btn.sec{background:var(--fill2);color:var(--lbl);font-weight:500}
+.quick-btn.danger{background:var(--fill2);color:var(--red);font-weight:500}
+.ft-note{font-size:13px;color:var(--lbl2);line-height:1.4;margin:-6px 0 12px}
+.sync-conf{padding:10px 16px;border-top:.5px solid var(--sep);font-size:13px;color:var(--lbl2);line-height:1.4}
+.sync-conf button{margin:6px 8px 0 0;padding:8px 12px;min-height:44px;border:none;border-radius:var(--r);background:var(--fill2);color:var(--lbl);font-family:inherit;font-size:13px;font-weight:600;cursor:pointer}
 </style>
 </head>
 <body>
@@ -525,8 +539,9 @@ select.ed-in{-webkit-appearance:none;appearance:none;padding-right:36px;backgrou
       <div class="home-body">
         <!-- Primary action card -->
         <div id="homeActionCard"></div>
+        <div id="quickCard" class="quick-only"></div>
         <!-- My Teams -->
-        <div class="my-teams-card">
+        <div class="my-teams-card acct-only">
           <div class="my-teams-hdr">
             <div class="my-teams-title">Your Teams</div>
             <button class="my-teams-add-btn" data-click="openAddTeam">+ Add team</button>
@@ -534,12 +549,12 @@ select.ed-in{-webkit-appearance:none;appearance:none;padding-right:36px;backgrou
           <div id="teamListHome"></div>
         </div>
         <!-- Upcoming matches -->
-        <div id="upcomingSection" style="display:none">
+        <div id="upcomingSection" class="acct-only" style="display:none">
           <div class="recent-hdr">Upcoming matches</div>
           <div id="upcomingList"></div>
         </div>
         <!-- Recent matches -->
-        <div id="recentSection" style="display:none">
+        <div id="recentSection" class="acct-only" style="display:none">
           <div class="recent-hdr">Recent matches</div>
           <div id="recentList"></div>
         </div>
@@ -581,7 +596,7 @@ select.ed-in{-webkit-appearance:none;appearance:none;padding-right:36px;backgrou
           <label class="set-row" id="ycAlertRow" style="display:none" for="setYcAlerts"><span class="set-row-t">Yellow-card alerts when locked<small>A notification when a card is up, even if the phone is locked</small></span><span class="toggle-wrap"><input type="checkbox" id="setYcAlerts" data-change="onToggleYcAlerts" data-args='["$checked"]'><span class="toggle-slider"></span></span></label>
         </div>
       </div>
-      <div>
+      <div class="acct-only">
         <div class="sg-hdr">Fixtures</div>
         <div class="card">
           <div style="padding:4px 16px 14px">
@@ -602,9 +617,26 @@ select.ed-in{-webkit-appearance:none;appearance:none;padding-right:36px;backgrou
             <div class="row" data-click="signOut" style="cursor:pointer"><div style="color:var(--red);font-weight:500">Sign out</div></div>
             <div class="row" data-click="confirmDeleteAccount" style="cursor:pointer"><div style="color:var(--red);font-weight:500">Delete account</div></div>
           </div>
+          <div id="accSignedOut" style="display:none">
+            <div style="padding:14px 16px 4px;font-size:13px;color:var(--lbl2);line-height:1.45">You are using Quick Match. Create a free account to save your teams, squads, fixtures and match history, and to back them up.</div>
+            <div class="row" data-click="openAuth" data-args='["signup"]' style="cursor:pointer"><div style="color:var(--blue);font-weight:600">Create a free account</div><div class="team-item-chv">›</div></div>
+            <div class="row" data-click="openAuth" data-args='["signin"]' style="cursor:pointer"><div style="color:var(--blue);font-weight:500">Sign in</div><div class="team-item-chv">›</div></div>
+          </div>
         </div>
       </div>
-      <div>
+      <div id="syncSection" class="acct-only" style="display:none">
+        <div class="sg-hdr">Cloud backup</div>
+        <div class="card">
+          <div class="row"><div>Status</div><div id="syncStatus" role="status" style="font-size:13px;color:var(--lbl3);text-align:right;max-width:62%">—</div></div>
+          <div class="row" data-click="syncToggle" style="cursor:pointer"><div id="syncToggleLbl" style="color:var(--blue);font-weight:500">Turn on backup</div></div>
+          <div class="row" id="syncNowRow" data-click="syncNowClick" style="cursor:pointer"><div style="color:var(--blue);font-weight:500">Back up now</div></div>
+          <label class="set-row" id="syncNamesRow" for="syncNames"><span class="set-row-t">Include player names<small>Off: only shirt numbers are backed up (kinder for junior squads). Names stay on this phone.</small></span><span class="toggle-wrap"><input type="checkbox" id="syncNames" data-change="onToggleSyncNames" data-args='["$checked"]'><span class="toggle-slider"></span></span></label>
+          <div id="syncConflicts"></div>
+          <div class="row" id="syncWipeRow" data-click="syncWipe" style="cursor:pointer"><div style="color:var(--red);font-weight:500">Delete my cloud data</div></div>
+          <div style="padding:0 16px 12px;font-size:12px;color:var(--lbl3);line-height:1.4">Your teams, squads and finished matches are copied to your account so they come back on a new phone. The app always works offline and never waits for the internet during a match. JSON export stays available and free.</div>
+        </div>
+      </div>
+      <div class="acct-only">
         <div class="sg-hdr">Your data</div>
         <div class="card">
           <div class="row" data-click="exportBackup" style="cursor:pointer"><div style="color:var(--blue);font-weight:500">Export backup</div><div class="team-item-chv">›</div></div>
@@ -641,8 +673,10 @@ select.ed-in{-webkit-appearance:none;appearance:none;padding-right:36px;backgrou
     </div>
   </div>
 </div>
-  <div class="page open" id="pg-auth" role="dialog" aria-modal="true" aria-label="Sign in to RugbyCoach.AI">
+  <div class="page" id="pg-auth" role="dialog" aria-modal="true" aria-label="Account" data-esc="authClose">
     <div class="auth-wrap">
+      <button class="auth-link auth-close" id="authClose" type="button" data-click="authClose" style="display:none">← Not now</button>
+      <div class="auth-save-note" id="authSaveNote" role="status" style="display:none"></div>
       <div class="auth-brand"><b>RugbyCoach.AI</b><span>Built for grassroots rugby coaches</span></div>
 
       <div class="auth-view on" id="av-boot" aria-hidden="true"><div class="auth-p">Loading…</div></div>
@@ -774,7 +808,7 @@ select.ed-in{-webkit-appearance:none;appearance:none;padding-right:36px;backgrou
           <div class="toggle-lbl">Kick off</div>
           <label class="toggle-wrap"><input type="checkbox" id="toggleFor" aria-label="Kick-off: first team" data-change="handleKickoffToggle" data-args='["for"]'><div class="toggle-slider"></div></label>
         </div>
-        <div style="display:flex;gap:8px;padding:0 12px 12px">
+        <div class="acct-only" style="display:flex;gap:8px;padding:0 12px 12px">
           <button class="edit-sheet-btn" style="flex:1;margin:0" data-click="openTeamSheetForSetup" data-args='["for"]'>Edit team sheet</button>
           <button class="edit-sheet-btn" style="flex:1;margin:0;background:var(--fill2);border-radius:var(--r);display:none" data-click="triggerSheetUpload" data-args='["for"]'>↑ Upload</button>
         </div>
@@ -794,7 +828,7 @@ select.ed-in{-webkit-appearance:none;appearance:none;padding-right:36px;backgrou
           <div class="toggle-lbl">Kick off</div>
           <label class="toggle-wrap"><input type="checkbox" id="toggleAg" aria-label="Kick-off: second team" data-change="handleKickoffToggle" data-args='["against"]'><div class="toggle-slider"></div></label>
         </div>
-        <div style="display:flex;gap:8px;padding:0 12px 12px">
+        <div class="acct-only" style="display:flex;gap:8px;padding:0 12px 12px">
           <button class="edit-sheet-btn" style="flex:1;margin:0" data-click="openTeamSheetForSetup" data-args='["against"]'>Edit team sheet</button>
           <button class="edit-sheet-btn" style="flex:1;margin:0;background:var(--fill2);border-radius:var(--r);display:none" data-click="triggerSheetUpload" data-args='["against"]'>↑ Upload</button>
         </div>
@@ -932,10 +966,21 @@ select.ed-in{-webkit-appearance:none;appearance:none;padding-right:36px;backgrou
     <div class="ft-banner" id="ftBanner">
       <div class="ft-title">Full Time</div>
       <div class="ft-sub" id="ftScore">—</div>
-      <button class="ft-share-btn" data-click="openShare" data-args='[null]'>Share result</button>
-      <button class="ft-new-btn" data-click="viewHalfTimeStats">View Stats</button>
-      <button class="ft-new-btn" data-click="viewHalfTimeTimeline">View Timeline</button>
-      <button class="ft-new-btn" data-click="returnHome" style="margin-top:4px">New Match</button>
+      <div class="quick-only" id="ftQuick">
+        <div class="ft-note" id="ftQuickNote">This match is not saved yet. With a free account it is kept in your match history.</div>
+        <button class="ft-share-btn" id="ftCreate" data-click="quickSave" data-args='["signup"]'>Create a free account and save this match</button>
+        <button class="ft-new-btn" id="ftSignIn" data-click="quickSave" data-args='["signin"]' style="margin-bottom:8px">Sign in and save this match</button>
+        <button class="ft-new-btn" id="ftShareQ" data-click="openShare" data-args='[null]' style="margin-bottom:8px">Share the result</button>
+        <button class="ft-new-btn" data-click="viewHalfTimeStats" style="margin-bottom:8px">View Stats</button>
+        <button class="ft-new-btn" data-click="viewHalfTimeTimeline">View Timeline</button>
+        <button class="ft-new-btn" id="ftDiscard" data-click="discardQuick" style="margin-top:8px;color:var(--red)">Continue without saving</button>
+      </div>
+      <div class="acct-only">
+        <button class="ft-share-btn" data-click="openShare" data-args='[null]'>Share result</button>
+        <button class="ft-new-btn" data-click="viewHalfTimeStats">View Stats</button>
+        <button class="ft-new-btn" data-click="viewHalfTimeTimeline">View Timeline</button>
+        <button class="ft-new-btn" data-click="returnHome" style="margin-top:4px">New Match</button>
+      </div>
     </div>
   </div>
 
@@ -1056,6 +1101,27 @@ select.ed-in{-webkit-appearance:none;appearance:none;padding-right:36px;backgrou
 
   <!-- OVERLAYS -->
   <!-- Leave Match Dialog -->
+  <div class="dlg-overlay" id="dlg-sync-consent" data-esc="syncConsentNo" role="alertdialog" aria-modal="true" aria-labelledby="scTitle" aria-describedby="scSub">
+    <div class="dlg-box">
+      <div class="dlg-title" id="scTitle">Back up to your account?</div>
+      <div class="dlg-sub" id="scSub">Your teams, squads and finished matches are copied to your RugbyCoach.AI account so they come back if you change or lose your phone. They stay on this phone too, and the app keeps working offline. Only you can see them.</div>
+      <label style="display:flex;gap:10px;align-items:flex-start;padding:4px 18px 12px;font-size:13px;color:var(--lbl2);line-height:1.4;text-align:left"><input type="checkbox" id="scNames" checked style="margin-top:2px"><span>Include player names. Untick to back up shirt numbers only (you can change this later in Settings).</span></label>
+      <div class="dlg-btns">
+        <button class="dlg-cancel" id="syncConsentNo" data-click="syncConsent" data-args='[false]'>Not now</button>
+        <button class="dlg-ok" id="syncConsentYes" data-click="syncConsent" data-args='[true]'>Turn on backup</button>
+      </div>
+    </div>
+  </div>
+  <div class="dlg-overlay" id="dlg-claim" data-esc="claimNo" role="alertdialog" aria-modal="true" aria-labelledby="clTitle" aria-describedby="clSub">
+    <div class="dlg-box">
+      <div class="dlg-title" id="clTitle">Add saved data to this account?</div>
+      <div class="dlg-sub" id="clSub">This phone has teams and matches saved by an earlier version.</div>
+      <div class="dlg-btns">
+        <button class="dlg-cancel" id="claimNo" data-click="claimChoice" data-args='[false]'>Not now</button>
+        <button class="dlg-ok" id="claimYes" data-click="claimChoice" data-args='[true]'>Add to my account</button>
+      </div>
+    </div>
+  </div>
   <div class="dlg-overlay" id="dlg-leave" data-esc="leaveKeep" role="dialog" aria-modal="true" aria-labelledby="leaveTitle">
     <div class="dlg-box">
       <div class="dlg-title" id="leaveTitle">Leave match?</div>
@@ -1260,6 +1326,7 @@ select.ed-in{-webkit-appearance:none;appearance:none;padding-right:36px;backgrou
 <script src="js/session.js"></script>
 <script src="js/online.js"></script>
 <script src="js/native.js"></script>
+<script src="js/sync.js"></script>
 <script src="js/a11y.js"></script>
 <script src="js/app.js"></script>
 <div id="clubAcDrop"></div>

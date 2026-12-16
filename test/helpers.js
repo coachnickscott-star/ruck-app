@@ -17,7 +17,7 @@ const AUTH_KEY = 'sb-nzjdyqugpapamxrfjara-auth-token';
 const fakeSession = (email = 'coach@example.com', over = {}) => JSON.stringify(Object.assign({ access_token: 'a.b.c', refresh_token: 'r', token_type: 'bearer', expires_in: 3600, expires_at: Math.floor(T0 / 1000) + 3600, user: { id: 'u1', email } }, over));
 /** A returning, signed-in coach whose account was confirmed with the server `daysAgo` days ago. */
 const signedInSeed = (daysAgo = 1, email = 'coach@example.com') => ({ [AUTH_KEY]: fakeSession(email), rk3_account: JSON.stringify({ email, since: '2026-01-01T00:00:00Z', verifiedAt: T0 - daysAgo * 86400000 }) });
-async function boot({ seed, noSupabase = false, now = T0, lib = null, signedIn = true, onLine = null, capacitor = null } = {}) {
+async function boot({ seed, noSupabase = false, now = T0, lib = null, signedIn = true, onLine = null, capacitor = null, sync = false } = {}) {
   seed = Object.assign({}, signedIn ? signedInSeed() : {}, seed || {});
   const errors = [];
   const vc = new VirtualConsole(); vc.on('jsdomError', e => errors.push(String(e.message || e))); vc.on('error', e => errors.push(String(e)));
@@ -28,6 +28,7 @@ async function boot({ seed, noSupabase = false, now = T0, lib = null, signedIn =
     url: 'http://localhost/index.html', runScripts: 'dangerously', pretendToBeVisual: true, virtualConsole: vc,
     beforeParse(w) {
       w.__now = now; w.Date.now = () => w.__now;
+      if (sync) { w.__RC_SYNC = true; w.__RC_SYNC_DELAY = 0; }   // cloud backup is off in production until the owner applies the migration
       for (const [k, v] of Object.entries(seed)) w.localStorage.setItem(k, v);
       w.fetch = () => Promise.reject(new TypeError('Load failed'));   // airplane mode
       w.navigator.vibrate = () => true;
@@ -77,10 +78,17 @@ function fakeLib(net) {
       const st = opts && opts.auth && opts.auth.storage || { getItem: async () => null, setItem: async () => {}, removeItem: async () => {} };
       const KEY = 'sb-nzjdyqugpapamxrfjara-auth-token';
       const gate = () => { if (net.down) throw new TypeError('Load failed'); if (net.paused) { const e = new Error('project paused'); e.status = 540; e.name = 'AuthRetryableFetchError'; throw e; } };
-      const mkSession = email => ({ access_token: 'a.b.c', refresh_token: 'r' + Math.random(), expires_in: 3600, expires_at: Math.floor(w.Date.now() / 1000) + 3600, user: { id: 'u1', email, identities: [{}] } });
+      const mkSession = email => ({ access_token: 'a.b.c', refresh_token: 'r' + Math.random(), expires_in: 3600, expires_at: Math.floor(w.Date.now() / 1000) + 3600, user: { id: (net.users[email] && net.users[email].id) || 'u1', email, identities: [{}] } });
       const save = async s => { await st.setItem(KEY, JSON.stringify(s)); return s; };
       const emit = (ev, s) => net.listeners.forEach(f => f(ev, s));
       return {
+        // Cloud backup RPCs: net.rpcHandler(fn, args, email) is supplied by tests that run the REAL SQL (PGlite). Absent = the migration is not applied.
+        async rpc(fn, args) {
+          net.calls.push(['rpc', fn]); if (net.down) return { data: null, error: { name: 'TypeError', message: 'Load failed' } };
+          const raw = await st.getItem(KEY); if (!raw) return { data: null, error: { code: '28000', message: 'not authenticated' } };
+          if (!net.rpcHandler) return { data: null, error: { code: 'PGRST202', message: 'Could not find the function public.' + fn } };
+          try { return { data: await net.rpcHandler(fn, args, JSON.parse(raw).user.email), error: null }; } catch (e) { return { data: null, error: { code: e.code || '', message: e.message } }; }
+        },
         from: () => ({ select: () => ({ or: () => ({ limit: async () => ({ data: [], error: null }) }) }) }),
         auth: {
           async getSession() { const raw = await st.getItem(KEY); if (!raw) return { data: { session: null }, error: null }; const s = JSON.parse(raw);
@@ -94,7 +102,7 @@ function fakeLib(net) {
             const s = await save(mkSession(email)); emit('SIGNED_IN', s); return { data: { user: s.user, session: s }, error: null }; },
           async signUp({ email, password, options }) { net.calls.push(['signUp', options && options.emailRedirectTo]); gate();
             if (net.users[email]) return { data: { user: { email, identities: [] }, session: null }, error: null };
-            net.users[email] = { password, confirmed: !net.confirmEmail };
+            net.users[email] = { password, confirmed: !net.confirmEmail, id: 'u_' + email.toLowerCase().replace(/[^a-z0-9]/g, '') };
             if (net.confirmEmail) return { data: { user: { email, identities: [{}] }, session: null }, error: null };
             const s = await save(mkSession(email)); return { data: { user: s.user, session: s }, error: null }; },
           async resend(a) { net.calls.push(['resend', a.email]); gate(); return { data: {}, error: null }; },

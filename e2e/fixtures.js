@@ -98,8 +98,11 @@ const ui = {
   async startMatch(page, { home = 'Reds', away = 'Blues', half } = {}) {
     await page.locator('.home-card .home-cta').first().click();
     await base.expect(page.locator('#pg-setup')).toHaveClass(/open/);
-    await page.locator('#setupForSel').selectOption('_other'); await page.waitForTimeout(80); /* the app focuses the name field 50 ms after the choice */ await page.locator('#setupForName').fill(home);
-    await page.locator('#setupAgSel').selectOption('_other'); await page.waitForTimeout(80); await page.locator('#setupAgName').fill(away);
+    // Registered users pick "Type a team name"; Quick Match (no account) has no saved teams, so the name fields are already showing.
+    if (await page.locator('#setupForSel').isVisible()) { await page.locator('#setupForSel').selectOption('_other'); await page.waitForTimeout(80); /* the app focuses the name field 50 ms after the choice */ }
+    await page.locator('#setupForName').fill(home);
+    if (await page.locator('#setupAgSel').isVisible()) { await page.locator('#setupAgSel').selectOption('_other'); await page.waitForTimeout(80); }
+    await page.locator('#setupAgName').fill(away);
     if (half) await page.locator('#setupHalf').selectOption(half);
     await page.locator('[data-click="startMatch"]').click();
     await base.expect(page.locator('#pg-match')).toHaveClass(/open/);

@@ -6,6 +6,13 @@
  *  - Corrupt JSON is quarantined into rk_corrupt_* (never silently discarded or overwritten).
  *  - Quota / write failures are reported to the caller, never swallowed.
  *  - No silent truncation of match history.
+ *  - ACCOUNT SCOPING. Teams, squads, match history and fixtures are only readable/writable while an account scope is set
+ *    (setScope(userId)); they live under per-account keys rk3u_<userId>_*, so a second account on the same device cannot see
+ *    them and signing out never deletes them. With NO scope (an unregistered "Quick Match" user) nothing permanent can be
+ *    read or written: the only things kept are the live match (rk3_match) and ONE finished match waiting to be saved
+ *    (rk3_pending_save), which is removed as soon as it is saved to an account or explicitly discarded.
+ *    Data written by earlier versions (unscoped rk3_* / rk_* keys) is the "device pool": it is never deleted; it is COPIED into an
+ *    account only when that account claims it (claimPool). Local data is not app-encrypted (see docs/AUTH_ARCHITECTURE.md).
  *  - Account identity (rk3_account) is separate from device data; signing out never touches match data.
  *    Only an explicit eraseAll() (user ticks "erase data on this device" when deleting their account) removes it.
  */
@@ -20,8 +27,11 @@
   var SCHEMA = 3;
   var K = {
     meta: 'rk3_meta', teams: 'rk3_teams', hist: 'rk3_hist', settings: 'rk3_settings',
-    match: 'rk3_match', fixtures: 'rk3_fixtures', fixturesUrl: 'rk3_fixtures_url', account: 'rk3_account', lastEmail: 'rk3_last_email'
+    match: 'rk3_match', fixtures: 'rk3_fixtures', fixturesUrl: 'rk3_fixtures_url', account: 'rk3_account', lastEmail: 'rk3_last_email',
+    pending: 'rk3_pending_save', claim: 'rk3_claim'
   };
+  var SCOPE_PREFIX = 'rk3u_';
+  function cleanUid(u) { var c = String(u == null ? '' : u).replace(/[^A-Za-z0-9_-]/g, '').slice(0, 64); return c || null; }
   var LEGACY = {
     user: 'rk_user2', userOld: 'rk_user', settings: 'rk_settings2', teams: 'rk_teams2', hist: 'rk_hist2',
     match: 'rk_match_state', fixtures: 'rk_fixtures', fixturesUrl: 'rk_fixtures_url'
@@ -111,6 +121,10 @@
     opts = opts || {};
     var now = opts.now || function () { return Date.now(); };
     var status = { warnings: [], lastError: null };
+    var scope = null;                                   // account the permanent data belongs to (null = unregistered)
+    function sk(name) { return scope ? SCOPE_PREFIX + scope + '_' + name : null; }
+    function setScope(uid) { scope = cleanUid(uid); }
+    function getScope() { return scope; }
 
     function rawGet(k) { try { return ls.getItem(k); } catch (e) { status.lastError = { key: k, error: 'read', message: String(e && e.message) }; return null; } }
     function rawSet(k, str) {
@@ -166,30 +180,35 @@
     }
 
     // teams
-    function getTeams() { return asArray(readJSON(K.teams, [])).map(normTeam).filter(Boolean); }
-    function setTeams(arr) { return writeJSON(K.teams, asArray(arr).map(normTeam).filter(Boolean)); }
+    var NO_ACCOUNT = { ok: false, error: 'account', reason: 'unregistered' };
+    function getTeams() { return scope ? asArray(readJSON(sk('teams'), [])).map(normTeam).filter(Boolean) : []; }
+    function setTeams(arr) { return scope ? writeJSON(sk('teams'), asArray(arr).map(normTeam).filter(Boolean)) : NO_ACCOUNT; }
     // settings
     function getSettings() { var s = readJSON(K.settings, {}); return Object.assign({}, DEFAULT_SETTINGS, s && typeof s === 'object' ? s : {}); }
     function setSettings(o) { return writeJSON(K.settings, o); }
     // history — no truncation, de-duplicated by match id
-    function getHistory() { return asArray(readJSON(K.hist, [])).map(normMatch).filter(Boolean); }
+    function getHistory() { return scope ? asArray(readJSON(sk('hist'), [])).map(normMatch).filter(Boolean) : []; }
+    function setHistory(arr) { return scope ? writeJSON(sk('hist'), asArray(arr).map(normMatch).filter(Boolean)) : NO_ACCOUNT; }
     function addMatch(rec) {
+      if (!scope) return NO_ACCOUNT;
       var h = getHistory(), r = normMatch(rec);
       if (h.some(function (m) { return m.id === r.id; })) return { ok: true, duplicate: true, id: r.id };
       h.unshift(r);
-      var w = writeJSON(K.hist, h);
+      var w = writeJSON(sk('hist'), h);
       return w.ok ? { ok: true, id: r.id } : w;
     }
     /** Replace a saved match (used when a finished match's events are corrected). Never creates a new record. */
     function updateMatch(rec) {
+      if (!scope) return NO_ACCOUNT;
       var h = getHistory(), r = normMatch(rec), i = h.findIndex(function (m) { return m.id === r.id; });
       if (i < 0) return { ok: false, reason: 'not-found' };
-      h[i] = r; return writeJSON(K.hist, h);
+      h[i] = r; return writeJSON(sk('hist'), h);
     }
     function deleteMatch(id) {
+      if (!scope) return NO_ACCOUNT;
       var h = getHistory(), n = h.filter(function (m) { return m.id !== id; });
       if (n.length === h.length) return { ok: false, reason: 'not-found' };
-      return writeJSON(K.hist, n);
+      return writeJSON(sk('hist'), n);
     }
     // active match
     function getActiveMatch() {
@@ -199,9 +218,9 @@
     function setActiveMatch(s) { return writeJSON(K.match, s); }
     function clearActiveMatch() { try { ls.removeItem(K.match); } catch (e) { /* ignore */ } }
     // fixtures
-    function getFixtures() { return asArray(readJSON(K.fixtures, [])); }
-    function setFixtures(f, url) { var r = writeJSON(K.fixtures, f); if (url) rawSet(K.fixturesUrl, url); return r; }
-    function getFixturesUrl() { return rawGet(K.fixturesUrl) || ''; }
+    function getFixtures() { return scope ? asArray(readJSON(sk('fixtures'), [])) : []; }
+    function setFixtures(f, url) { if (!scope) return NO_ACCOUNT; var r = writeJSON(sk('fixtures'), f); if (url) rawSet(sk('fixtures_url'), url); return r; }
+    function getFixturesUrl() { return scope ? (rawGet(sk('fixtures_url')) || '') : ''; }
     // account record: identity + the last time the SERVER confirmed the account (drives the offline policy).
     // Never contains passwords or tokens — those live in secure storage (session.js).
     function getAccount() { var a = readJSON(K.account, null); return a && a.email ? a : null; }
@@ -210,6 +229,8 @@
       var prev = getAccount();
       var rec = { email: String(email), since: prev && prev.email === String(email) && prev.since ? prev.since : new Date(now()).toISOString(), verifiedAt: prev && prev.email === String(email) ? (prev.verifiedAt || null) : null };
       if (extra && extra.verifiedAt !== undefined) rec.verifiedAt = extra.verifiedAt;
+      var uid = extra && extra.uid ? cleanUid(extra.uid) : (prev && prev.email === String(email) ? prev.uid : null);   // lets the account scope be applied synchronously at launch
+      if (uid) rec.uid = uid;
       return writeJSON(K.account, rec);
     }
     function markVerified(at) { var a = getAccount(); return a ? setAccount(a.email, { verifiedAt: at == null ? now() : at }) : { ok: false }; }
@@ -221,8 +242,9 @@
       var removed = 0, keys = [];
       var known = Object.keys(K).map(function (n) { return K[n]; }).concat(Object.keys(LEGACY).map(function (n) { return LEGACY[n]; }));
       try { if (typeof ls.length === 'number' && typeof ls.key === 'function') for (var i = 0; i < ls.length; i++) keys.push(ls.key(i)); } catch (e) { /* fall back to known keys */ }
+      if (scope) ['teams', 'hist', 'fixtures', 'fixtures_url', 'sync', 'conflicts'].forEach(function (n) { known.push(SCOPE_PREFIX + scope + '_' + n); });
       known.forEach(function (k) { if (keys.indexOf(k) < 0) keys.push(k); });
-      keys.forEach(function (k) { if (/^(rk_|rk3_)/.test(k)) { try { ls.removeItem(k); removed++; } catch (e) { /* ignore */ } } });
+      keys.forEach(function (k) { if (/^(rk_|rk3_|rk3u_)/.test(k)) { try { ls.removeItem(k); removed++; } catch (e) { /* ignore */ } } });
       return { ok: true, removed: removed };
     }
 
@@ -236,21 +258,100 @@
     /** Merge a previous export. Existing teams / matches (same id) are kept, nothing is deleted. */
     function importAll(obj) {
       if (!obj || obj.app !== 'RugbyCoach.AI' || !obj.exportVersion) return { ok: false, error: 'This file is not a RugbyCoach.AI backup.' };
+      if (!scope) return { ok: false, error: 'Create a free account or sign in to import a backup.' };
       var teams = getTeams(), tIds = {}; teams.forEach(function (t) { tIds[t.id] = 1; });
       var addedT = 0, addedM = 0;
       asArray(obj.teams).map(normTeam).filter(Boolean).forEach(function (t) { if (!tIds[t.id]) { teams.push(t); tIds[t.id] = 1; addedT++; } });
       var hist = getHistory(), hIds = {}; hist.forEach(function (m) { hIds[m.id] = 1; });
       asArray(obj.history).map(normMatch).filter(Boolean).forEach(function (m) { if (!hIds[m.id]) { hist.push(m); hIds[m.id] = 1; addedM++; } });
       hist.sort(function (a, b) { return String(b.savedAt || '').localeCompare(String(a.savedAt || '')); });
-      var w1 = writeJSON(K.teams, teams); if (!w1.ok) return { ok: false, error: 'Not enough storage space to import.' };
-      var w2 = writeJSON(K.hist, hist); if (!w2.ok) return { ok: false, error: 'Not enough storage space to import.' };
+      var w1 = writeJSON(sk('teams'), teams); if (!w1.ok) return { ok: false, error: 'Not enough storage space to import.' };
+      var w2 = writeJSON(sk('hist'), hist); if (!w2.ok) return { ok: false, error: 'Not enough storage space to import.' };
       return { ok: true, teamsAdded: addedT, matchesAdded: addedM };
     }
 
+    // ───────────── one finished match waiting to be saved by an unregistered user ─────────────
+    function getPending() { var p = readJSON(K.pending, null); return p && p.rec && p.rec.id ? p : null; }
+    /** intent: 'save' once the user chose "create account / sign in and save this match" (it is then saved automatically after sign-in). */
+    function setPending(rec, meta) {
+      var r = normMatch(rec); if (!r) return { ok: false, error: 'invalid' };
+      var prev = getPending();
+      var p = { v: 1, savedAt: prev && prev.rec.id === r.id ? prev.savedAt : new Date(now()).toISOString(), intent: (meta && meta.intent !== undefined ? meta.intent : (prev && prev.rec.id === r.id ? prev.intent : null)) || null, rec: r };
+      return writeJSON(K.pending, p);
+    }
+    function setPendingIntent(intent) { var p = getPending(); if (!p) return { ok: false }; p.intent = intent || null; return writeJSON(K.pending, p); }
+    function clearPending() { try { ls.removeItem(K.pending); } catch (e) { /* ignore */ } }
+    /** Moves the pending match into the current account's history. The pending copy is removed ONLY after the save is read back. */
+    function commitPending() {
+      if (!scope) return NO_ACCOUNT;
+      var p = getPending(); if (!p) return { ok: false, reason: 'none' };
+      var r = addMatch(p.rec); if (!r.ok) return r;
+      if (!getHistory().some(function (m) { return m.id === p.rec.id; })) return { ok: false, error: 'verify' };
+      clearPending(); return { ok: true, id: p.rec.id, duplicate: !!r.duplicate };
+    }
+
+    // ───────────── the "device pool": data from earlier versions, owned by nobody until an account claims it ─────────────
+    function getClaim() { var c = readJSON(K.claim, null); return c && c.uid ? c : null; }
+    function poolSummary() {
+      var t = asArray(readJSON(K.teams, [])).length, h = asArray(readJSON(K.hist, [])).length, f = asArray(readJSON(K.fixtures, [])).length, c = getClaim();
+      return { teams: t, matches: h, fixtures: f, empty: !t && !h && !f, claimedBy: c ? c.uid : null };
+    }
+    /** Copies the pool into account `uid` (merge by id; what the account already has wins). Never deletes the pool. */
+    function claimPool(uid) {
+      var u = cleanUid(uid); if (!u) return { ok: false, error: 'uid' };
+      var c = getClaim(); if (c && c.uid !== u) return { ok: false, reason: 'claimed' };
+      var key = function (n) { return SCOPE_PREFIX + u + '_' + n; };
+      var teams = asArray(readJSON(key('teams'), [])).map(normTeam).filter(Boolean), tIds = {}; teams.forEach(function (t) { tIds[t.id] = 1; });
+      var addedT = 0, addedM = 0;
+      asArray(readJSON(K.teams, [])).map(normTeam).filter(Boolean).forEach(function (t) { if (!tIds[t.id]) { teams.push(t); tIds[t.id] = 1; addedT++; } });
+      var hist = asArray(readJSON(key('hist'), [])).map(normMatch).filter(Boolean), hIds = {}; hist.forEach(function (m) { hIds[m.id] = 1; });
+      asArray(readJSON(K.hist, [])).map(normMatch).filter(Boolean).forEach(function (m) { if (!hIds[m.id]) { hist.push(m); hIds[m.id] = 1; addedM++; } });
+      hist.sort(function (a, b) { return String(b.savedAt || '').localeCompare(String(a.savedAt || '')); });
+      var w1 = writeJSON(key('teams'), teams), w2 = writeJSON(key('hist'), hist); if (!w1.ok || !w2.ok) return { ok: false, error: 'quota' };
+      if (readJSON(key('fixtures'), null) === null) { var fx = readJSON(K.fixtures, null); if (Array.isArray(fx)) writeJSON(key('fixtures'), fx); var fu = rawGet(K.fixturesUrl); if (fu) rawSet(key('fixtures_url'), fu); }
+      if (asArray(readJSON(key('teams'), [])).length < teams.length || asArray(readJSON(key('hist'), [])).length < hist.length) return { ok: false, error: 'verify' };
+      writeJSON(K.claim, { uid: u, at: new Date(now()).toISOString() });
+      return { ok: true, teamsAdded: addedT, matchesAdded: addedM };
+    }
+    /** Removes ONE account's data from this device (and the pool it claimed). Other accounts on the device are untouched. */
+    function eraseUser(uid) {
+      var u = cleanUid(uid), removed = 0; if (!u) return { ok: false };
+      var keys = [];
+      try { if (typeof ls.length === 'number' && typeof ls.key === 'function') for (var i = 0; i < ls.length; i++) keys.push(ls.key(i)); } catch (e) { /* known keys only */ }
+      ['teams', 'hist', 'fixtures', 'fixtures_url', 'sync', 'conflicts'].forEach(function (n) { var k = SCOPE_PREFIX + u + '_' + n; if (keys.indexOf(k) < 0) keys.push(k); });
+      keys.forEach(function (k) { if (k && k.indexOf(SCOPE_PREFIX + u + '_') === 0) { try { ls.removeItem(k); removed++; } catch (e) { /* ignore */ } } });
+      var c = getClaim();
+      if (c && c.uid === u) {
+        [K.teams, K.hist, K.fixtures, K.fixturesUrl, K.claim, LEGACY.teams, LEGACY.hist, LEGACY.fixtures, LEGACY.fixturesUrl, LEGACY.match].forEach(function (k) { try { if (ls.getItem(k) != null) { ls.removeItem(k); removed++; } } catch (e) { /* ignore */ } });
+      }
+      return { ok: true, removed: removed };
+    }
+    /** After an account is deleted WITHOUT erasing the phone: its data becomes claimable by the next account (copied, nothing removed). */
+    function releaseToPool(uid) {
+      var u = cleanUid(uid); if (!u) return { ok: false };
+      var key = function (n) { return SCOPE_PREFIX + u + '_' + n; };
+      var teams = asArray(readJSON(K.teams, [])).map(normTeam).filter(Boolean), ids = {}; teams.forEach(function (t) { ids[t.id] = 1; });
+      asArray(readJSON(key('teams'), [])).map(normTeam).filter(Boolean).forEach(function (t) { if (!ids[t.id]) { teams.push(t); ids[t.id] = 1; } });
+      var hist = asArray(readJSON(K.hist, [])).map(normMatch).filter(Boolean), hi = {}; hist.forEach(function (m) { hi[m.id] = 1; });
+      asArray(readJSON(key('hist'), [])).map(normMatch).filter(Boolean).forEach(function (m) { if (!hi[m.id]) { hist.push(m); hi[m.id] = 1; } });
+      var w1 = writeJSON(K.teams, teams), w2 = writeJSON(K.hist, hist); if (!w1.ok || !w2.ok) return { ok: false, error: 'quota' };
+      var fx = readJSON(key('fixtures'), null); if (Array.isArray(fx) && readJSON(K.fixtures, null) === null) writeJSON(K.fixtures, fx);
+      var c = getClaim(); if (c && c.uid === u) { try { ls.removeItem(K.claim); } catch (e) { /* ignore */ } }
+      return { ok: true };
+    }
+    /** Per-account sync bookkeeping and the archive of local versions replaced by a newer cloud version. */
+    function getSyncState() { return scope ? readJSON(sk('sync'), null) : null; }
+    function setSyncState(o) { return scope ? writeJSON(sk('sync'), o) : NO_ACCOUNT; }
+    function getConflicts() { return scope ? asArray(readJSON(sk('conflicts'), [])) : []; }
+    function setConflicts(a) { return scope ? writeJSON(sk('conflicts'), asArray(a).slice(-50)) : NO_ACCOUNT; }
+
     return {
-      K: K, status: status, init: init,
+      K: K, status: status, init: init, setScope: setScope, getScope: getScope,
+      getPending: getPending, setPending: setPending, setPendingIntent: setPendingIntent, clearPending: clearPending, commitPending: commitPending,
+      getClaim: getClaim, poolSummary: poolSummary, claimPool: claimPool, eraseUser: eraseUser, releaseToPool: releaseToPool,
+      getSyncState: getSyncState, setSyncState: setSyncState, getConflicts: getConflicts, setConflicts: setConflicts,
       getTeams: getTeams, setTeams: setTeams, getSettings: getSettings, setSettings: setSettings,
-      getHistory: getHistory, addMatch: addMatch, updateMatch: updateMatch, deleteMatch: deleteMatch,
+      getHistory: getHistory, setHistory: setHistory, addMatch: addMatch, updateMatch: updateMatch, deleteMatch: deleteMatch,
       getActiveMatch: getActiveMatch, setActiveMatch: setActiveMatch, clearActiveMatch: clearActiveMatch,
       getFixtures: getFixtures, setFixtures: setFixtures, getFixturesUrl: getFixturesUrl,
       getAccount: getAccount, setAccount: setAccount, markVerified: markVerified, getLastEmail: getLastEmail, setLastEmail: setLastEmail, eraseAll: eraseAll, exportAll: exportAll, importAll: importAll

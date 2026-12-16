@@ -18,7 +18,7 @@ jobs:
       - run: npm ci --ignore-scripts
       - run: npm run check
       - run: npm test
-      - name: Guard — no secrets or ad SDKs in the web bundle
+      - name: Guard — no secrets, ad SDKs or "guest" wording in the web bundle (the unregistered mode is called Quick Match)
         run: |
           ! grep -RInE "sk-ant-|service_role|ANTHROPIC_API_KEY" www --include=*.js --include=*.html --exclude-dir=vendor
           ! grep -RInEi "admob|interstitial" www --include=*.js --include=*.html --exclude-dir=vendor
