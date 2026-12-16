@@ -58,7 +58,14 @@ New findings made while implementing it: (a) `Capacitor.registerPlugin` **does n
 5. The `sb_publishable_…` keys in `www/js/online.js` are public by design; they are only safe if (1)–(2) hold. The GitHub repository is **public**, so treat both keys as published.
 
 ## Remaining (not fixed — see SPRINT_BACKLOG)
-* Static HTML still uses 98 inline `onclick=` attributes (no user data in them). A strict Content-Security-Policy therefore cannot yet drop `'unsafe-inline'`. A CSP was **not** enabled because it cannot be validated in WKWebView from this machine and a wrong policy would blank the app.
+* ~~Static HTML uses 98 inline `onclick=`~~ — **resolved**: all inline handlers were replaced by a delegated, allow-listed dispatcher (see `SECURITY_CSP_AND_DEPENDENCIES.md`). `style-src 'unsafe-inline'` is still needed. A CSP is still **not enforced**: it has been tested in desktop WebKit and still needs a TestFlight check inside Capacitor's WKWebView (a wrong policy would blank the app).
 * `www/index.html` still holds ~1,100 lines of markup and CSS; only logic was modularised (Phase 8 scope).
 * `@capawesome-team/capacitor-android-foreground-service` is installed and declared in the manifest but never called by JS (Android only; not used on iOS).
 * Public GitHub history contains the old AdMob app/unit IDs (not secrets, but identifiers).
+
+## Addendum — free-version release preparation (December 2026)
+* Branches consolidated: `feature/reliability-optimisation` fast-forwarded to `claude/dreamy-keller-lddh1y` (no divergence, nothing lost); feature branch is the single development branch.
+* **Found and fixed:** (1) focus did not return to the tapped control after closing a sheet in WKWebView/Safari (taps do not focus buttons) and Tab trapping depended on native Tab order; (2) the event-edit sheet's native `<select>`s rendered 26 pt tall instead of ≥44 pt; (3) Settings showed "App Version 1.3.0" while the binary was 1.0; (4) iOS/Android/npm versions disagreed. All now covered by tests (`e2e/usability.spec.js`, `test/version.test.js`).
+* New: independent Supabase health check (`docs/MONITORING.md`), backup procedure (`docs/BACKUP_PROCEDURE.md`), App Review risk assessment (`RELEASE_CHECKLIST.md` §5).
+* Native build verified on Xcode 27.2 / iOS 27.2 simulator: 5/5 Capacitor plugins registered, UIScene manifest intact, auth gate shown on fresh install, no ad SDKs / tracking keys / ATT strings.
+* Open: no app-level `PrivacyInfo.xcprivacy` (the Capacitor frameworks ship their own); confirm with a TestFlight upload that App Store Connect raises no "required reason API" warning.

@@ -71,3 +71,17 @@ Do these on a **physical iPhone** (ideally also an iPhone SE/mini-size screen) w
 - [ ] Dark mode (system + Settings → Appearance) and outdoor readability in sunlight.
 - [ ] Edit event on a finished match from History, then re-open: score and timeline agree.
 - [ ] If a CSP is trialled (`SECURITY_CSP_AND_DEPENDENCIES.md`): zero violations in Web Inspector in a TestFlight build.
+
+## I. 30-minute iPhone pass (do this first; everything else is deeper)
+Simulator-verified: launch, UIScene, gate on fresh install, Keychain write/read, URL scheme registered. **Everything below needs your phone.**
+Use TestFlight or a Xcode run *only after* you have exported a JSON backup from the App Store build (Settings → Back up). Do **not** install over the live app until that backup exists.
+1. [ ] Export JSON backup from the current App Store build. Note: team count, last match score.
+2. [ ] Install 1.0.1 over it → still signed in (or one sign-in if you were a guest); teams/history intact (A).
+3. [ ] Airplane mode → kill app → open: straight to home with the offline notice (B).
+4. [ ] Start a match, score a try + conversion, give a yellow card. Lock the phone. Card-over notification arrives on time (H).
+5. [ ] Kill the app mid-match, reopen: recovery offers continue / last-seen (C).
+6. [ ] Half-time, full-time, History shows the match; edit an event; share the score via the iOS share sheet and WhatsApp (F).
+7. [ ] Export JSON via the share sheet → save to Files → delete a team → Import → team returns (F).
+8. [ ] Forgot password → e-mail → tap link opens the app on the new-password screen (B; needs the Supabase redirect URL).
+9. [ ] Register a throw-away account, confirm by e-mail, sign out, sign in, **Delete account**, then try signing in again: must fail (B; proves `delete-user`).
+10. [ ] Dark mode, Dynamic Type largest, VoiceOver on the scoring screen; use one-handed outdoors in sun.

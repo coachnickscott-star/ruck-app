@@ -71,3 +71,11 @@
 2. Supabase region for the auth project (the in-app text says "West Europe, London"; confirm in the dashboard).
 3. App Store Connect → App Privacy questionnaire must match this text (see `RELEASE_CHECKLIST.md`).
 4. Whether to keep collecting emails at all once premium is added (StoreKit does not need an account).
+
+## Addendum — native features added since (for owner approval; `privacy.html` NOT changed)
+The policy is silent about three on-device features. None sends data anywhere, so there is no *accuracy* breach, but a sentence each avoids surprises:
+* **Yellow-card alerts** — "If you turn on yellow-card alerts, the app schedules notifications on your phone. They are created and delivered on the device; no notification data is sent to us or to a push service."
+* **Screen stays on / haptics** — "During a live match the app keeps the screen awake and can vibrate lightly. Both can be turned off in Settings."
+* **Sharing** — already covered ("passed to the app you choose"); add "Facebook, X" if you want them named, since the share sheet offers them.
+Also unresolved from above: controller identity, one contact address, region claim (London), retention wording.
+App Store Connect privacy answers: Email Address (linked, App Functionality); no tracking; no third-party advertising; no analytics SDKs.

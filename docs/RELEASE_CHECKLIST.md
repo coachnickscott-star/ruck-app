@@ -44,3 +44,17 @@ npx cap open ios
 ## 4. Supabase (owner)
 - [ ] Complete the "Supabase review checklist" in `docs/TECHNICAL_AUDIT.md` (RLS, `delete-user` function).
 - [ ] Consider a keep-alive/health plan so a free-tier project is not auto-paused again (this caused the original registration failure). The app no longer depends on it for core use.
+
+## 5. App Review risk: mandatory account registration (read before submitting 1.0.1)
+* **Guideline 5.1.1(v)** (account-based apps): Apple asks that apps which do not include significant account-based features let people use them without logging in. Today the account protects only **club search, password recovery and the future premium tier**; teams, matches and history are stored locally. **This is the main rejection risk.** Mitigations, in order of strength: (a) explain in the *App Review notes* what the account is for (cloud club directory, identity for the Pro tier, device-independent sign-in) and that offline use is supported after sign-in; (b) ship a visible account-based benefit in 1.0.1 or state the roadmap; (c) fall back to an optional account (the owner has decided against this).
+* **Account deletion (5.1.1(v)):** in-app deletion exists (Settings). It depends on the `delete-user` Edge Function actually deleting the auth user. **Verify against the real project with a throw-away account** (checklist B) before submitting.
+* **Demo account:** provide working credentials in App Review notes (a confirmed e-mail account; reviewers cannot receive your e-mails). Keep it alive; do not let the Supabase project pause.
+* **Sign in with Apple** is only required when the app offers third-party/social sign-in. E-mail+password for your own account does not trigger it.
+* **Privacy:** App Privacy "nutrition label" must declare *Contact Info → Email Address*, linked to the user, used for App Functionality (no tracking). No ATT prompt is needed: there is no tracking and no advertising SDK (verified in the built app).
+* **Password reset/e-mail links** use the `ai.rugbycoach.app://auth-callback` scheme; the redirect URL must be allow-listed in Supabase or links will not return to the app.
+* **Privacy policy URL** must be live and match the app (see `PRIVACY_REVIEW.md`).
+* **Third-party share links** (WhatsApp / Facebook / X) are user-initiated and open outside the app; no SDKs.
+
+## 6. Version & build numbers (1.0.1)
+Consistent and enforced by `test/version.test.js`: npm 1.0.1, iOS MARKETING_VERSION 1.0.1 / build 4, Android 1.0.1 / code 2.
+**Confirm** these exceed the latest uploaded values in App Store Connect and Play Console.

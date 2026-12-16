@@ -5,10 +5,14 @@ Legend: **P0** before next App Store release · **P1** next sprint · **P2** lat
 ## P0 — gates for release
 1. ☐ **Device test of this branch**, esp. upgrade-over-live (`MANUAL_TEST_CHECKLIST.md` A, C). *Owner + me.*
 2. ☐ **Confirm the live build's source commit** and reconcile unmerged branches (`develop`, `claude/*`).
-3. ☐ **Native build** (Xcode) after AdMob removal; verify no ATT prompt; bump version/build; fix in-app version label (1.3.0 vs Xcode 1.0).
+3. ✅ **Native build** on Xcode 27.2 verified in the simulator (no ad SDKs / ATT); version 1.0.1 (4) consistent incl. in-app label (test-enforced). ☐ Archive + TestFlight upload still to do.
 4. ☐ **Owner approves privacy wording**; update `privacy.html`, in-app text, App Store privacy answers.
 5. ☐ **Supabase access review**: RLS, `delete-user` function, keep-alive so the free project cannot pause again.
-6. ☐ Push to GitHub triggers CI for the first time — fix anything it surfaces.
+6. ✅ CI runs on every push (Node 22/24 + WebKit e2e + Supabase health on change).
+7. ☐ **Activate the daily Supabase health schedule** (needs the workflow on `main`; `MONITORING.md`) and enable failed-workflow notifications.
+8. ☐ **App Review risk 5.1.1(v)** for mandatory registration: decide the justification / demo account (`RELEASE_CHECKLIST.md` §5).
+9. ☐ **Verify `delete-user` Edge Function** deletes the auth user (throw-away account).
+10. ☐ **Manual backup of both Supabase projects** per `BACKUP_PROCEDURE.md`.
 
 ## P1 — reliability & match-day polish
 7. ◐ **Native plugins installed (Capacitor-8-compatible: keep-awake 8.0.1, local-notifications 8.3.1, haptics 8.0.2) and wired; logic is tested with faked plugins. STILL NEEDS a device test** (locked-phone notification delivery, wake lock, haptics — `MANUAL_TEST_CHECKLIST.md` D/H). Original note: **Install native plugins** and test on device: `@capacitor-community/keep-awake` (if WKWebView wake-lock proves unreliable), `@capacitor/local-notifications` (yellow-card expiry while locked — iOS cannot run JS in the background, so a *scheduled local notification* is the only way), `@capacitor/haptics`. JS hooks already exist (`scheduleCardAlerts`, `acquireWakeLock`, `notifyHaptic`). Needs notification-permission prompt wording and `NSUserNotificationsUsageDescription`-style copy review.
@@ -43,3 +47,8 @@ Legend: **P0** before next App Store release · **P1** next sprint · **P2** lat
 * **D5** Recovery threshold: ask the coach when the app was away > 15 s with the clock running (adjustable constant `RECOVERY_GAP_MS`).
 * **D6** Keep JSON backup free (recommended) or make it premium.
 * **D7** Keep Android in scope?
+* **D10** 30-day offline window (`AUTH_ARCHITECTURE.md`).
+* **D11** Capacitor 8.3 → 8.7 patch upgrade (clears dev-tool advisories): do it in its own commit with a simulator + device pass? (Recommended after 1.0.1.)
+* **D12** Add the notification/keep-awake/haptics sentences to the privacy policy (`PRIVACY_REVIEW.md` addendum).
+* **D13** Activate the health check on `main` (cherry-pick two files, no app change).
+* **D14** Confirm 1.0.1 / build 4 / Android code 2 exceed the uploaded versions.

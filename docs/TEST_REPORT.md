@@ -84,3 +84,29 @@ Real locked-phone notification delivery, WKWebView wake lock, real haptics, Voic
 
 ### Dependencies
 `npm audit`: 9 findings, all build tooling (Capacitor CLI chain, `sharp`); none shipped. Triage in `docs/SECURITY_CSP_AND_DEPENDENCIES.md`.
+
+## Free-version release preparation (December 2026) — results
+**Automated:** jsdom/node `npm test` **191 / 191** (182 + 7 health-check + 2 version). Playwright WebKit **150 / 150** on both Linux CI *and* macOS WebKit locally (it was 129/150 on macOS before the fixes below: the failures were real WKWebView/Safari behaviours, not only test noise).
+**CI:** `CI` (Node 22, Node 24, e2e) and `Supabase health` green on `6ab59d3`; rerun on the final commit (see report).
+**Supabase health:** run once against both live projects from this Mac and once on a GitHub runner: both `healthy` (HTTP 200).
+
+### Found by this pass and fixed
+| Finding | Cause | Fix / test |
+|---|---|---|
+| Focus not returned to the control that opened a sheet | WKWebView/Safari do not focus a tapped button, so `activeElement` was `<body>` | `a11y.js` remembers the activated control; `usability.spec` |
+| Tab trap leaked out of dialogs | relied on native Tab order (WebKit skips buttons) | explicit cycling |
+| Edit-sheet selects 26 pt tall | native select ignored `min-height` | `select.ed-in{appearance:none}` + chevron |
+| Settings "App Version 1.3.0" | stale literal | 1.0.1, `test/version.test.js` |
+| iOS 1.0(3) / Android 1.0(1) / npm 1.0.0 disagreed | manual drift | all 1.0.1; test-enforced |
+| e2e fragile on macOS | ghost-tap guard race; `canShare` takes the share-sheet path; canvas colour on `<html>` | tests wait/force the fallback/read root colour |
+`playwright.config.js` keeps `retries: 1` in CI, which can mask a flaky test; consider 0 once stable.
+
+### Native — verified on the iPhone 17 simulator (iOS 27.2, Xcode 27.2, unsigned Debug build)
+* Clean build with `CODE_SIGNING_ALLOWED=NO`; `cap sync` finds 5 plugins; **all 5 registered** (`packageClassList` + symbols in the binary): SecureStorage, KeepAwake, App, Haptics, LocalNotifications.
+* Launch → sign-in/registration gate on a fresh install, no black screen; `UISceneDelegateClassName = App.SceneDelegate` intact; no Capacitor faults in the log (only simulator cfprefs/UID noise).
+* Built Info.plist: 1.0.1 (4), `ai.rugbycoach.app`; **no** tracking, SKAdNetwork, AdMob or ATT keys; no ad frameworks (only Capacitor, Cordova).
+* iOS recognises `ai.rugbycoach.app://` (system "Open in RugbyCoach.AI?" prompt). Earlier: real Keychain write/read-back.
+* Gotcha: a corrupt SwiftPM binary cache in an old derived-data folder gave "no XCFramework found"; a fresh derived-data path fixed it (not a code issue).
+
+### NOT verifiable here — simulator limits or needs a person (no UI-driving tool available)
+Tapping through flows in the simulator; the notification permission prompt and delivery while locked (simulator cannot lock/clock-skip realistically); real haptics; screen-wake behaviour; backgrounding mid-match and kill/relaunch recovery in the native shell (covered by jsdom/WebKit tests but not natively); e-mail links; Android build; CSP inside WKWebView; share sheet / WhatsApp hand-off; Files export. All listed in `MANUAL_TEST_CHECKLIST.md` §I.
