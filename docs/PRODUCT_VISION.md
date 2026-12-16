@@ -3,8 +3,11 @@
 Status: **agreed direction, not implemented.** Pricing and final premium scope are subject to owner approval.
 Nothing in this document is built; the app currently ships only the free tier below.
 
-## Touchline — Free
-- Mandatory account registration (e-mail + password, Supabase). No guest mode.
+## Quick Match — no account
+Decision (17 Dec 2026): unregistered users can **track one match at a time**, repeatably and offline: timer, scoring, yellow cards and result sharing. They **cannot permanently save** teams, squads, fixtures or match history. A finished match is held temporarily and offered: *Create a free account and save this match · Sign in and save this match · Share the result · Continue without saving*. It survives registration, e-mail confirmation and login, and is discarded only after a verified save or an explicit choice. Quick Match is never a once-per-device trial.
+
+## Touchline — Free (registered account)
+- Free **account** (e-mail + password, Supabase) is required to *save* anything permanently. There is no wall: see Quick Match below.
 - Offline match tracking for previously authenticated users (30-day offline window; see `AUTH_ARCHITECTURE.md`).
 - Match timer and scoring.
 - Yellow-card management (countdowns that follow playing time, optional local alerts).
@@ -14,6 +17,7 @@ Nothing in this document is built; the app currently ships only the free tier be
 - Event editing and undo.
 - Score sharing.
 - JSON backups (always free; never a paid feature).
+- **Cloud backup and restore** of teams, squads, finished matches and a few settings to the account (Phase 1: built and tested locally, **not yet applied/enabled**; player names optional; see `CLOUD_BACKUP_DESIGN.md`).
 - No advertising.
 
 ## Pro Coach — Premium
@@ -47,7 +51,7 @@ Premium needs *structured, multi-step possessions*, so the next model should:
 - Compute every insight **on the device from recorded events**. No paid AI API calls; no data leaves the device for analysis.
 
 ### Constraints that carry over
-- £0 additional recurring cost; no paid AI APIs; JSON backup stays free; mandatory authentication stays; existing user data preserved;
+- £0 additional recurring cost; no paid AI APIs; JSON backup stays free; an account is required to save data (Quick Match needs none); existing user data preserved;
   iOS first with Android compatibility; no advertising.
 - Payments are **out of scope until approved** (App Store in-app purchase is required for iOS digital features; see `MONETISATION_PLAN.md`).
 

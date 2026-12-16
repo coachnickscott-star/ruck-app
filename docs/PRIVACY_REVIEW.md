@@ -1,6 +1,6 @@
 # Privacy review — DRAFT for owner approval
 
-**Updated for mandatory authentication (Dec 2026).** `privacy.html` and the in-app Privacy page have now been rewritten on this branch to match the revised model (account required, secure session storage, 30-day offline use, deletion, no ads/analytics, stale “Ruck”/AdMob text removed). **They are drafts: they need the owner's approval before any release, and the open items below must be decided.** The older table is kept for traceability.
+**Updated 17 Dec 2026 for Quick Match + optional cloud backup (supersedes the mandatory-authentication wording below; the policy text on this branch now reflects the three access levels).** Earlier note: updated for mandatory authentication (Dec 2026). `privacy.html` and the in-app Privacy page have now been rewritten on this branch to match the revised model (account required, secure session storage, 30-day offline use, deletion, no ads/analytics, stale “Ruck”/AdMob text removed). **They are drafts: they need the owner's approval before any release, and the open items below must be decided.** The older table is kept for traceability.
 
 ## Revised authentication model vs policy (what changed)
 | Topic | Policy now says | Reality |
@@ -79,3 +79,27 @@ The policy is silent about three on-device features. None sends data anywhere, s
 * **Sharing** — already covered ("passed to the app you choose"); add "Facebook, X" if you want them named, since the share sheet offers them.
 Also unresolved from above: controller identity, one contact address, region claim (London), retention wording.
 App Store Connect privacy answers: Email Address (linked, App Functionality); no tracking; no third-party advertising; no analytics SDKs.
+
+## Addendum — Quick Match and cloud backup (17 Dec 2026) — DRAFT for owner approval
+`privacy.html` and the in-app Privacy page were rewritten on this branch for the three access levels. **They are drafts: the live policy (GitHub Pages, `main`) is unchanged.**
+
+### What each level processes
+| Level | Personal data | Where | Notes |
+|---|---|---|---|
+| Quick Match | None collected. The live and one finished match sit in device storage until saved or discarded. | Device only | No account, no e-mail, no upload. |
+| Touchline | E-mail + password hash (Supabase); teams, squads, fixtures, history on the device, **per account** | Supabase (auth) + device | Not encrypted by the app. |
+| Cloud backup (if enabled) | Teams, squads (shirt numbers, **optionally names**), finished matches incl. scorer/kicker/carded **player names**, 5 settings | Supabase `public.sync_records`, RLS-restricted | Opt-in with consent; names optional; delete cloud data in Settings; erased on account deletion. |
+
+### Junior players (the sensitive part)
+* Names (and, with match records, performance details) of **players who may be under 18** become personal data held by us once backup is on. The coach enters them, not the child.
+* Mitigations built: **"Also back up player names" is a separate, default-OFF choice in the consent dialog, changeable in Settings; with it off only shirt numbers and club names leave the phone** (tested: no name reaches the database). Deleting a record erases its payload (tombstone keeps only the id). "Delete my cloud data" and account deletion erase everything.
+* Still for the owner: (1) **Default is names OFF** (data minimisation; the consent checkbox `#scNames` starts unticked and says names will not be restored on a new phone). Trade-off: a restored squad shows shirt numbers only unless the coach opted in — decide whether that is the right default; (2) the policy text tells coaches to enter only names they are entitled to record: legal review advised; (3) no age checks exist or are proposed.
+* Data subject requests: access/portability = JSON export (free) and the cloud copy equals it; erasure = in-app delete cloud data / delete account; rectification = edit in app (syncs).
+
+### Compliance items needing the owner
+1. **UK GDPR:** controller identity, lawful basis (contract for the service; consent for names), retention (until deletion; tombstones keep only ids), international transfers (Supabase region — **verify it is London/EU before the policy says so; the claim was removed from the draft**).
+2. **ICO registration/fee** for processing personal data (roughly £40–£60 a year; verify) — a recurring cost to approve.
+3. **App Store privacy label:** add *User Content* (linked, App Functionality) **if backup ships on**; Email Address (registered users). No tracking, no ATT.
+4. **Single contact address** (`privacy.html` still shows the personal Gmail address; the in-app page showed `hello@rugbycoach.ai`; I did not change this — decision needed).
+5. Publish the policy **at the same time** as enabling backup. The draft describes backup as "optional, when available".
+6. Not end-to-end encrypted: disclosed; consider whether that is acceptable for junior-player data.

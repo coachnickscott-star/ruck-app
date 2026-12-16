@@ -21,7 +21,7 @@ async function world(over = {}) {
 const device = async (w, o = {}) => { const b = await boot(Object.assign({ lib: fakeLib(w.net), sync: true, seed: signedInSeed(1) }, o)); await flush(); return b; };
 const rows = async (db, uid = A) => (await db.sql(`select kind, id, deleted, data from public.sync_records where user_id = $1 order by kind, id`, [uid])).rows;
 const addTeam = (b, id, name, squad = '[{ num: 1, name: "Ann Junior" }]') => b.ev(`S.teams.push({ id: '${id}', name: '${name}', league: '', squad: ${squad}, kickers: [] }); saveTeams();`);
-const turnOn = async (b, names = true) => { assert.ok(b.$('dlg-sync-consent').classList.contains('show'), 'consent is asked'); b.$('scNames').checked = names; await b.w.syncConsent(true); await flush(12); };
+const turnOn = async (b, names = true) => { assert.ok(b.$('dlg-sync-consent').classList.contains('show'), 'consent is asked'); assert.equal(b.$('scNames').checked, false, 'player names are OFF unless the coach opts in'); b.$('scNames').checked = names; await b.w.syncConsent(true); await flush(12); };
 const status = b => b.$('syncStatus').textContent;
 const rpcs = net => net.calls.filter(c => Array.isArray(c) && c[0] === 'rpc').length;
 

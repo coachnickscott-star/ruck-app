@@ -20,19 +20,25 @@ a{color:#007aff}
 <h1>Privacy Policy</h1>
 <p class="sub">RugbyCoach.AI — Rugby Match Tracker · Last updated: December 2026</p>
 
-<p><strong>The short version.</strong> RugbyCoach.AI needs an account to open, but your teams, squads, scores and match history are stored only on your device and work without internet. There is no advertising, no tracking and no analytics.</p>
+<p><strong>The short version.</strong> You can use RugbyCoach.AI to time, score and share a match without an account (Quick Match). A free account lets you save teams, squads, fixtures and match history on your device, and, if you choose, back them up to your account. There is no advertising, no tracking and no analytics.</p>
+
+<h2>Quick Match (no account)</h2>
+<p>Without an account we collect nothing about you. The match you are tracking is kept on your device so it survives the app closing, and a finished match is kept until you save it to an account or choose Continue without saving. Nothing else is saved and nothing is sent to us.</p>
 
 <h2>Account information</h2>
-<p>When you register we collect your email address and a password. Our authentication provider, Supabase, stores the password only as a salted hash. We use your email to sign you in, to send account confirmation and password-reset emails, and to reply if you contact us. We do not sell or share it for marketing.</p>
+<p>When you register we collect your email address and a password. Our authentication provider, Supabase, stores the password only as a salted hash. We use your email to sign you in, to send confirmation and password-reset emails, and to reply if you contact us. We do not sell or share it for marketing.</p>
 
 <h2>Staying signed in and offline use</h2>
-<p>Your sign-in session is stored in your device's secure storage (iOS Keychain / Android Keystore) so you stay signed in. After signing in once, the app can be used offline for up to 30 days; it re-confirms your account with our server whenever it is online. Signing out removes the session from your device.</p>
+<p>Your sign-in session is stored in your device's secure storage (iOS Keychain / Android Keystore). After signing in once, the app can be used offline for up to 30 days; it re-confirms your account with our server whenever it is online. Signing out removes the session from your device.</p>
 
 <h2>Data stored on your device</h2>
-<p>Match data, team information, squad sheets, fixtures and match history are stored locally on your device. This data is not uploaded; we cannot see or recover it. Signing out does not delete it. It is removed only if you delete the app, or tick "erase my teams, match history and settings from this device" when deleting your account.</p>
+<p>Teams, squads, fixtures and match history are stored on your device, separately for each account that signs in on it, so one account cannot open another's data in the app. This data is not encrypted by the app itself; it is protected by your device's passcode and iOS data protection. Signing out does not delete it. It is removed only if you delete the app, or tick &ldquo;erase my teams, match history and settings from this device&rdquo; when deleting your account.</p>
+
+<h2>Cloud backup (optional, when available)</h2>
+<p>If you turn on cloud backup, your teams, squads, finished matches and a few settings (match length, count direction, appearance, screen-on and haptics) are copied to your account on our Supabase database so they can be restored on a new phone. Squads and match records can include player names, which are personal information about those players, some of whom may be children. You can choose to back up shirt numbers only, without names, and you should only enter names you are entitled to record. Only your account can read your backup (enforced by row-level security in the database). It is encrypted in transit and at rest by Supabase but is not end-to-end encrypted, so we are technically able to access it. You can delete your cloud data at any time in Settings → Cloud backup, and it is erased when you delete your account. The live match you are tracking is never uploaded while it is in progress.</p>
 
 <h2>Deleting your account</h2>
-<p>Use Settings → Account → Delete account in the app (requires an internet connection), or email us. This permanently removes your email and sign-in from our systems.</p>
+<p>Use Settings → Account → Delete account in the app (requires an internet connection), or email us. This permanently removes your email, your sign-in and any cloud backup from our systems.</p>
 
 <h2>Optional online features</h2>
 <p>When you type a team name while online, the text you type (two or more characters) is sent to our club-name database to suggest club names; it is not linked to your account. If you paste a calendar link, the app requests it directly from the website that hosts it, which will see your device's IP address. Team sheets are read on your device and are not uploaded.</p>
@@ -44,7 +50,7 @@ a{color:#007aff}
 <p>When you use the Share feature, the text of the score update is passed to the app you choose (such as WhatsApp). We do not control how those apps handle shared content.</p>
 
 <h2>Children's privacy</h2>
-<p>RugbyCoach.AI is not directed at children under 13. We do not knowingly collect personal information from children under 13.</p>
+<p>RugbyCoach.AI is for coaches and is not directed at children under 13; we do not knowingly collect personal information from children. Coaches may record the names of young players if they choose to; see Cloud backup above for how to avoid uploading them.</p>
 
 <h2>Changes to this policy</h2>
 <p>We may update this policy from time to time. The latest version will always be available at this URL. Continued use of the app after changes constitutes acceptance of the updated policy.</p>

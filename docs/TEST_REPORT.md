@@ -110,3 +110,42 @@ Real locked-phone notification delivery, WKWebView wake lock, real haptics, Voic
 
 ### NOT verifiable here — simulator limits or needs a person (no UI-driving tool available)
 Tapping through flows in the simulator; the notification permission prompt and delivery while locked (simulator cannot lock/clock-skip realistically); real haptics; screen-wake behaviour; backgrounding mid-match and kill/relaunch recovery in the native shell (covered by jsdom/WebKit tests but not natively); e-mail links; Android build; CSP inside WKWebView; share sheet / WhatsApp hand-off; Files export. All listed in `MANUAL_TEST_CHECKLIST.md` §I.
+
+## Quick Match, per-account data and cloud backup (17 Dec 2026) — results
+**Automated:** `npm test` **258 / 258** (was 191) · Playwright WebKit **165 / 165** (55 tests × 3 iPhone viewports, was 150) · all run locally (macOS) and in CI. The SQL tests run the **real migration in real Postgres** (PGlite, free, in-process).
+
+### Coverage of the requested regression list
+| Requirement | Test(s) |
+|---|---|
+| Fresh installation without an account | `quick` "fresh installation…", `auth` "first install: …Quick Match", e2e `auth.spec` "fresh install…" |
+| Quick Match offline | `quick` "Quick Match offline: setup → … → share, with no network at all", e2e `quick.spec` (network down) |
+| Guest match recovery after unexpected termination | `quick` "GUEST MATCH RECOVERY" (mid-match and after full time) |
+| Guest cannot save permanent history | `quick` "GUEST CANNOT SAVE PERMANENT DATA", `storage` "no account scope: nothing permanent…" |
+| Registration after completing a guest match | `quick` "REGISTRATION AFTER A GUEST MATCH", "EMAIL CONFIRMATION…" (app killed between), e2e "Sign in and save this match" |
+| Saving that match to the correct account | `quick` "…saved to the new account (and only that account)", "SIGN IN AND SAVE", `storage` "pending save…" |
+| Failed registration without losing the match | `quick` "FAILED REGISTRATION never loses the match" (offline, existing e-mail, weak password, wrong password, Not now) |
+| Existing authenticated users upgrading | `quick` "EXISTING AUTHENTICATED USERS UPGRADING", `auth` "UPGRADE …" ×3 |
+| Switching accounts on a shared device | `quick` "SHARED DEVICE" ×2, "device pool claimed once", `storage` "accounts are isolated…" |
+| Offline saving and later synchronisation | `cloud-app` "OFFLINE saving then later synchronisation", `sync` "OFFLINE saving…" |
+| Cloud restoration on a new device | `cloud-app` "CLOUD RESTORATION ON A NEW DEVICE", `sync` "first backup … NEW device restores all of it" |
+| RLS isolation between two test users | `rls` "ISOLATION", "anonymous…", "NO direct write access", "unauthenticated JWT" |
+| Account deletion | `rls` "ACCOUNT DELETION … cascades", `cloud-app` "ACCOUNT DELETION with cloud backup" (cloud erased first; failure keeps the account), `auth` delete tests |
+| Cloud data removal | `cloud-app` / `sync` "Delete my cloud data … epoch" |
+| Stale devices resurrect deleted records / overwrite newer data | `rls` "TOMBSTONES", "optimistic concurrency"; `sync` "STALE DEVICE …", "concurrent edits", "delete-here vs edit-elsewhere" |
+
+### Mutation checks (each deliberately broken and confirmed caught)
+SQL: RLS `using (true)`, direct-write grant, revivable tombstones, stale revisions overwrite, no cascade. Sync client: archive removed, deletes never pushed, names ignored, base hash from current local (in-flight edit lost), remote deletes ignored. Storage/app: guest history write, unscoped history, pending cleared before the save is verified, claimed pool re-claimable, erase touching other accounts, "save intent" ignored, other account's live match offered, echo `SIGNED_OUT` ending the next session. Survivors that were redundant defence-in-depth (client epoch check; claim verification beyond the quota error) are noted in the test files.
+
+### Real bugs these tests found (all fixed)
+1. A late `SIGNED_OUT` event from the library's own sign-out ended the **next** account's session (shared-device test).
+2. User ids containing `_` were rewritten by the key sanitiser, so the app's scope and the store's scope could disagree.
+3. A session that ended during a live match would have saved the match as an unsaved Quick Match instead of to its account.
+4. A failed offline sync did not report how many changes were waiting.
+5. Backup was blocked while the full-time screen was open, delaying the backup of a match that had just been saved.
+6. The full-time buttons (View Stats/Timeline) were 39 pt tall (< 44 pt); nothing had measured that screen.
+
+### Native (iPhone 17 simulator, iOS 27.2, Xcode 27.2, unsigned Debug)
+Builds; 5/5 plugins registered; fresh install opens on the **Quick Match** home (no gate, screenshot-verified). **Not verifiable here:** tapping through flows, e-mail links, force-quit recovery natively, backup on two real devices (§J of the manual checklist).
+
+### Honest limits
+PGlite is single-connection (no true concurrent transactions; ordering safety relies on the row lock); PostgREST request limits and JWT plumbing are not exercised; the app-level backup tests use a fake auth client in front of the real SQL. Run the migration on a local Supabase before production.

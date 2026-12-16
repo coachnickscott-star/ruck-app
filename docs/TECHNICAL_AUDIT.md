@@ -69,3 +69,9 @@ New findings made while implementing it: (a) `Capacitor.registerPlugin` **does n
 * New: independent Supabase health check (`docs/MONITORING.md`), backup procedure (`docs/BACKUP_PROCEDURE.md`), App Review risk assessment (`RELEASE_CHECKLIST.md` §5).
 * Native build verified on Xcode 27.2 / iOS 27.2 simulator: 5/5 Capacitor plugins registered, UIScene manifest intact, auth gate shown on fresh install, no ad SDKs / tracking keys / ATT strings.
 * Open: no app-level `PrivacyInfo.xcprivacy` (the Capacitor frameworks ship their own); confirm with a TestFlight upload that App Store Connect raises no "required reason API" warning.
+
+## Addendum — access levels and cloud backup (17 Dec 2026)
+* The mandatory sign-in wall was replaced by **Quick Match / Touchline** (`AUTH_ARCHITECTURE.md`). Permanent data is scoped per account on the device; one finished Quick Match is held until saved or discarded.
+* New module `www/js/sync.js` and `supabase/migrations/20261217000000_cloud_backup.sql` (not applied; app flag `syncAvailable:false`). Critical review of the original proposal: `CLOUD_BACKUP_DESIGN.md`.
+* Dev dependency added: `@electric-sql/pglite` (MIT, in-process Postgres for tests; not shipped).
+* Risk register: local data is still not encrypted by the app; cloud backup is not end-to-end encrypted; names of junior players need the owner's decision; backup depends on Supabase free-tier availability (pause risk).

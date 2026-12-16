@@ -47,6 +47,16 @@ for (const scheme of ['light', 'dark']) {
     test('settings and history screens', async ({ page }) => {
       await page.locator('.home-cog').click(); await axe(page, 'settings'); expect.soft(await smallTargets(page, '#pg-settings'), 'settings targets').toEqual([]); expect.soft(await overflowX(page)).toBe(0);
     });
+    test('cloud backup: consent dialog and Settings section (feature flag on; nothing is uploaded unless the coach opts in)', async ({ page, net }) => {
+      await page.addInitScript(() => { window.__RC_SYNC = true; window.__RC_SYNC_DELAY = 0; });
+      await page.goto('/index.html'); await expect(page.locator('#dlg-sync-consent')).toHaveClass(/show/);
+      await expect(page.locator('#scNames')).not.toBeChecked();          // player names are opt-in
+      await axe(page, 'backup consent dialog'); expect.soft(await smallTargets(page, '#dlg-sync-consent'), 'consent targets').toEqual([]);
+      await page.locator('#syncConsentNo').click(); await expect(page.locator('#dlg-sync-consent')).not.toHaveClass(/show/);
+      await page.locator('.home-cog').click(); await expect(page.locator('#syncSection')).toBeVisible(); await expect(page.locator('#syncStatus')).toContainText('Off');
+      await axe(page, 'settings with cloud backup'); expect.soft(await smallTargets(page, '#pg-settings'), 'settings (backup) targets').toEqual([]);
+      expect(net.calls.filter(c => /sync_/.test(c.path))).toEqual([]);   // declined: no backup request was made
+    });
     test('account page, Quick Match home and Quick Match full-time options', async ({ page, context }) => {
       await page.evaluate(() => { localStorage.clear(); }); const p2 = await context.newPage(); await p2.goto('/index.html');
       await expect(p2.locator('#quickCard')).toContainText('Create a free account');

@@ -56,3 +56,13 @@ Legend: **P0** before next App Store release · **P1** next sprint · **P2** lat
 ## Owner decisions recorded (16 Dec 2026)
 Approved: monitoring workflow on `main` (done, 3 files only, commit 3095205); 30-day offline window; mandatory authentication retained for now; Capacitor upgrade deferred; pinch-to-zoom retained; JSON backup stays free; iOS first, Android distribution deferred; version 1.0.1 / build 4 subject to checking uploaded builds; **no** merge of the feature branch into `main`; **no** App Store submission.
 Open follow-ups: choose SMTP provider + sender domain (`SUPABASE_DASHBOARD_AUTH_SETUP.md`); decide on cloud sync (`CLOUD_SYNC_PROPOSAL.md`); confirm uploaded build numbers; follow `UPGRADE_SAFETY_PROCEDURE.md` before installing on the phone.
+
+## Update 17 Dec 2026 — access levels and cloud backup
+Decided: **Quick Match** (no account) · **Touchline** (free account, saved data) · **Pro Coach** (future). Cloud backup **Phase 1 approved** (implemented locally, not applied). Done on `feature/reliability-optimisation`: Quick Match flows, per-account local data, pending-save across registration/confirmation, device-pool claim, backup engine + migration + tests, docs.
+New open items:
+20. ☐ **Approve + apply** the cloud-backup migration to the authentication project (separate approval; run on a local Supabase first).
+21. ☐ **Privacy:** approve the drafted text (`PRIVACY_REVIEW.md` addendum), default for player names (now OFF), ICO fee, App Store label (User Content), single contact address, region claim.
+22. ☐ Real-iPhone pass of `MANUAL_TEST_CHECKLIST.md` §J (Quick Match, shared device, upgrade ×2, backup on two devices).
+23. ☐ Custom SMTP + redirect URL + templates (`SUPABASE_DASHBOARD_AUTH_SETUP.md`) — still the top registration blocker.
+24. ☐ Phase 2 (later): multi-device live sync of fixtures, true two-connection concurrency test on a local Supabase.
+Decision **D15**: default for "Also back up player names" (OFF now). **D16**: Quick Match setup has no saved teams or squads by design; confirm that is the intended boundary.

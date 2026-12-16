@@ -85,3 +85,30 @@ Use TestFlight or a Xcode run *only after* you have exported a JSON backup from 
 8. [ ] Forgot password → e-mail → tap link opens the app on the new-password screen (B; needs the Supabase redirect URL).
 9. [ ] Register a throw-away account, confirm by e-mail, sign out, sign in, **Delete account**, then try signing in again: must fail (B; proves `delete-user`).
 10. [ ] Dark mode, Dynamic Type largest, VoiceOver on the scoring screen; use one-handed outdoors in sun.
+
+## J. Quick Match, per-account data and cloud backup (iPhone; NOT verifiable in the simulator without UI driving)
+Back up first (`UPGRADE_SAFETY_PROCEDURE.md`). Use throw-away accounts.
+**Quick Match (no account)**
+1. [ ] Fresh install (or Sign out): the app opens on home, **no sign-in wall**, card says *Quick Match*; Teams / Recent / Upcoming / Fixtures / Export are not shown.
+2. [ ] Airplane mode: start a match, score a try + conversion, a yellow card, half time, full time. Everything works; share sheet opens with the score.
+3. [ ] At full time you see exactly: *Create a free account and save this match · Sign in and save this match · Share the result · Continue without saving*.
+4. [ ] Force-quit during the match and after full time: the match (or the "Unsaved match" card) is still there; History is empty.
+5. [ ] "Continue without saving" asks first; Cancel keeps the match; Confirm removes it. Starting a new match while one is unsaved asks first.
+6. [ ] Play Quick Match several times in a row: no "trial used" behaviour.
+**Registration / sign-in with a waiting match**
+7. [ ] "Create a free account and save": the account page says your match is safe; register; leave the app to open the confirmation e-mail; return; the match is saved to the new account (History shows it) and the "Unsaved match" card disappears.
+8. [ ] Repeat with: wrong password, existing e-mail, no signal — the match is never lost.
+9. [ ] "Sign in and save" with an existing account saves it to *that* account only.
+**Shared phone / upgrade**
+10. [ ] Account A creates a team; sign out; account B signs in: B sees none of A's data; sign out; A signs in: everything is back.
+11. [ ] Upgrade over the App Store build while **signed in**: straight to home, teams/history intact, no questions. Upgrade as a former **no-account** user: Quick Match home + "Saved data found on this phone"; after signing in you are asked "Add saved data to this account?"; Yes → everything appears.
+**Cloud backup (only after the migration is applied and syncAvailable is true; two devices)**
+12. [ ] Backup consent appears once after sign-in; decline → nothing uploaded; Settings can turn it on.
+13. [ ] Turn on (names ticked): status says *Backed up just now*; second phone: sign in, turn on → teams, squads, history, settings appear.
+14. [ ] Airplane mode: add a team → status shows "Waiting for a connection · 1 change waiting"; reconnect → *Backed up*.
+15. [ ] During a live match no backup activity occurs (watch Settings status afterwards); it catches up after full time.
+16. [ ] Edit the same team on both phones while one is offline; reconnect: one version wins, **Settings shows "Your version of … was replaced"** with *Restore my version as a copy*.
+17. [ ] Delete a team on phone 1; stale phone 2 (offline) edits it then reconnects: it does **not** come back; its version is archived.
+18. [ ] Names off (shirt numbers only): the second phone shows numbers without names.
+19. [ ] *Delete my cloud data* on phone 1: phone 2 says the backup was deleted from another device and does **not** re-upload until you turn it on.
+20. [ ] Delete account: the cloud data is erased first; the app returns to Quick Match; data kept on the phone is offered to the next account.

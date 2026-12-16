@@ -3,7 +3,7 @@
 Offline-first rugby match tracker for grassroots coaches: match clock, scoring, yellow-card timers, timeline, squads and history.
 iOS app (`ai.rugbycoach.app`) built with **Capacitor 8 + plain HTML/CSS/JavaScript** — no framework, no bundler.
 
-* **An account is required** (register or sign in on first install; no guest mode). After signing in once, everything works **offline** for up to 30 days at a time — launching never needs the network. Teams, squads and match history stay on the device. Club-name search is an optional online extra. See `docs/AUTH_ARCHITECTURE.md`.
+* **Quick Match needs no account** (time, score, share one match at a time; nothing is saved permanently). **A free account** (register or sign in) saves teams, squads, fixtures and history, per account on the device. After signing in once, everything works **offline** for up to 30 days at a time — launching never needs the network. Teams, squads and match history stay on the device. Club-name search is an optional online extra. See `docs/AUTH_ARCHITECTURE.md`.
 * All teams, squads and match history live on the device (`localStorage`), with versioned schemas and in-app export/import.
 * No advertising, no tracking, no AI/API keys in the client.
 

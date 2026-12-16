@@ -1,4 +1,8 @@
-# Proposal: secure cloud sync of teams, squads and match history — **NOT IMPLEMENTED, NOT APPLIED**
+# Proposal: secure cloud sync of teams, squads and match history
+
+> **Update (17 Dec 2026): Phase 1 was approved and is implemented locally. The proposal below was reviewed critically and several rules changed (global sequence → per-user counter, permanent tombstones, RPC-only writes, epoch, cloud-wins conflicts, optional player names). The authoritative description is now `CLOUD_BACKUP_DESIGN.md`. The migration is NOT applied to production.**
+
+(Original proposal follows, unchanged, for the record.)
 
 Purpose: give the mandatory account a genuinely useful, account-based function, to address App Store guideline **5.1.1(v)**
 ("if your app doesn't include significant account-based features, let people use it without a login").

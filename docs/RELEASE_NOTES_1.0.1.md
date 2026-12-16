@@ -19,7 +19,9 @@ Version **1.0.1**, iOS build **4** (previous: 1.0 build 3), Android versionName 
 - **Delete account** and **Sign out** in Settings.
 
 **Changes**
-- An account is required to use the app. Once you have signed in, you can use all your local match features **without internet for up to 30 days** before the app asks you to reconnect once.
+- **Quick Match:** you can track a match (timer, scoring, yellow cards, sharing the result) without an account. To save teams, squads, fixtures and match history, create a free account. At full time you can create an account or sign in and save the match, share it, or continue without saving.
+- Once you have signed in, you can use all your saved match features **without internet for up to 30 days** before the app asks you to reconnect once.
+- Teams and history are kept per account on your phone, so another account on the same phone cannot open them.
 - Your sign-in is now kept in the iPhone's secure storage (Keychain).
 - Advertising has been removed.
 - Your existing teams, squads, match history and settings are kept.

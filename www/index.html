@@ -127,7 +127,7 @@ html,body{height:100%;touch-action:manipulation;font-family:-apple-system,'Inter
 .btn-primary:active{opacity:.82}
 
 /* ────────────────────────────────────────────────────────────────────────────── */
-/* LOGIN & AUTHENTICATION (mandatory sign-in gate) */
+/* ACCOUNT PAGE (opened on request; Quick Match needs no account) */
 /* ────────────────────────────────────────────────────────────────────────────── */
 #pg-auth{background:var(--card);z-index:200;padding-top:var(--safe-top,env(safe-area-inset-top,0px))}
 #pg-privacy.open{z-index:210}
@@ -694,7 +694,7 @@ body:not(.is-quick) .quick-only{display:none !important}
 
       <form class="auth-view" id="av-signup" data-submit="authSubmit" data-args='["signup"]' novalidate>
         <div class="auth-h">Create your account</div>
-        <div class="auth-p">An account is needed to use RugbyCoach.AI. Your teams and matches still live on this device and work without internet.</div>
+        <div class="auth-p">A free account saves your teams, squads, fixtures and match history. Everything still works without internet.</div>
         <div class="auth-field"><label for="suEmail">Email</label><input class="auth-input" id="suEmail" type="email" autocomplete="username" inputmode="email" autocapitalize="none" autocorrect="off" placeholder="you@example.com"></div>
         <div class="auth-field"><label for="suPass">Password (8+ characters)</label><div class="auth-pw"><input class="auth-input" id="suPass" type="password" autocomplete="new-password" placeholder="Choose a password"><button type="button" data-click="togglePw" data-args='["suPass","$el"]' aria-label="Show password">Show</button></div></div>
         <div class="auth-field"><label for="suPass2">Confirm password</label><input class="auth-input" id="suPass2" type="password" autocomplete="new-password" placeholder="Repeat password"></div>
@@ -1005,25 +1005,43 @@ body:not(.is-quick) .quick-only{display:none !important}
       <h2>Privacy Policy</h2>
       <p>Last updated: December 2026</p>
 
-      <h3>The short version</h3>
-      <p>RugbyCoach.AI needs an account to open, but your teams, squads, scores and match history are stored only on your device and work without internet. There is no advertising, no tracking and no analytics.</p>
+            <h3>The short version</h3>
+      <p>You can use RugbyCoach.AI to time, score and share a match without an account (Quick Match). A free account lets you save teams, squads, fixtures and match history on your device, and, if you choose, back them up to your account. There is no advertising, no tracking and no analytics.</p>
 
-      <h3>What we collect</h3>
-      <p>When you register we collect your email address and a password. Our authentication provider (Supabase) stores the password only as a salted hash, never in plain text. We also hold the account's sign-in records needed to keep you signed in. Match data (teams, scores, events, timelines) is stored locally on your device and is not uploaded.</p>
+      <h3>Quick Match (no account)</h3>
+      <p>Without an account we collect nothing about you. The match you are tracking is kept on your device so it survives the app closing, and a finished match is kept until you save it to an account or choose Continue without saving. Nothing else is saved and nothing is sent to us.</p>
 
-      <h3>Staying signed in</h3>
-      <p>Your sign-in session is stored in your device's secure storage (iOS Keychain / Android Keystore) so you do not have to sign in every time. After you have signed in once, you can use the app offline for up to 30 days; the app re-confirms your account with our server whenever it is online. Your session is removed from the device when you sign out.</p>
+      <h3>Account information</h3>
+      <p>When you register we collect your email address and a password. Our authentication provider, Supabase, stores the password only as a salted hash. We use your email to sign you in, to send confirmation and password-reset emails, and to reply if you contact us. We do not sell or share it for marketing.</p>
 
-      <h3>How we use it</h3>
-      <p>Your email address is used to sign you in, to send confirmation and password-reset emails, and to reply if you contact us. We will never sell your data or share it with third parties for marketing purposes.</p>
+      <h3>Staying signed in and offline use</h3>
+      <p>Your sign-in session is stored in your device's secure storage (iOS Keychain / Android Keystore). After signing in once, the app can be used offline for up to 30 days; it re-confirms your account with our server whenever it is online. Signing out removes the session from your device.</p>
 
-      <h3>Where it's stored</h3>
-      <p>Account data is stored securely on Supabase servers located in the EU (West Europe, London). Match data remains on your device and is not uploaded to any server. Local match data is not encrypted by the app beyond your device's own protection.</p>
+      <h3>Data stored on your device</h3>
+      <p>Teams, squads, fixtures and match history are stored on your device, separately for each account that signs in on it, so one account cannot open another's data in the app. This data is not encrypted by the app itself; it is protected by your device's passcode and iOS data protection. Signing out does not delete it. It is removed only if you delete the app, or tick &ldquo;erase my teams, match history and settings from this device&rdquo; when deleting your account.</p>
 
-      <h3>Your rights</h3>
-      <p>You can delete your account at any time in Settings → Account → Delete account (needs an internet connection). That permanently removes your email and sign-in from our systems. You can also tick "erase my teams, match history and settings from this device" at the same time. You can also ask us by email. Signing out never deletes your teams or match history.</p>
+      <h3>Cloud backup (optional, when available)</h3>
+      <p>If you turn on cloud backup, your teams, squads, finished matches and a few settings (match length, count direction, appearance, screen-on and haptics) are copied to your account on our Supabase database so they can be restored on a new phone. Squads and match records can include player names, which are personal information about those players, some of whom may be children. You can choose to back up shirt numbers only, without names, and you should only enter names you are entitled to record. Only your account can read your backup (enforced by row-level security in the database). It is encrypted in transit and at rest by Supabase but is not end-to-end encrypted, so we are technically able to access it. You can delete your cloud data at any time in Settings → Cloud backup, and it is erased when you delete your account. The live match you are tracking is never uploaded while it is in progress.</p>
 
-      <h3>Contact</h3>
+      <h3>Deleting your account</h3>
+      <p>Use Settings → Account → Delete account in the app (requires an internet connection), or email us. This permanently removes your email, your sign-in and any cloud backup from our systems.</p>
+
+      <h3>Optional online features</h3>
+      <p>When you type a team name while online, the text you type (two or more characters) is sent to our club-name database to suggest club names; it is not linked to your account. If you paste a calendar link, the app requests it directly from the website that hosts it, which will see your device's IP address. Team sheets are read on your device and are not uploaded.</p>
+
+      <h3>Advertising and analytics</h3>
+      <p>RugbyCoach.AI does not show advertisements, does not use advertising identifiers, and does not use analytics or tracking.</p>
+
+      <h3>Sharing</h3>
+      <p>When you use the Share feature, the text of the score update is passed to the app you choose (such as WhatsApp). We do not control how those apps handle shared content.</p>
+
+      <h3>Children's privacy</h3>
+      <p>RugbyCoach.AI is for coaches and is not directed at children under 13; we do not knowingly collect personal information from children. Coaches may record the names of young players if they choose to; see Cloud backup above for how to avoid uploading them.</p>
+
+      <h3>Changes to this policy</h3>
+      <p>We may update this policy from time to time. The latest version will always be available at this URL. Continued use of the app after changes constitutes acceptance of the updated policy.</p>
+
+<h3>Contact</h3>
       <p>For any privacy questions or deletion requests, contact us at hello@rugbycoach.ai</p>
     </div>
   </div>
@@ -1105,7 +1123,7 @@ body:not(.is-quick) .quick-only{display:none !important}
     <div class="dlg-box">
       <div class="dlg-title" id="scTitle">Back up to your account?</div>
       <div class="dlg-sub" id="scSub">Your teams, squads and finished matches are copied to your RugbyCoach.AI account so they come back if you change or lose your phone. They stay on this phone too, and the app keeps working offline. Only you can see them.</div>
-      <label style="display:flex;gap:10px;align-items:flex-start;padding:4px 18px 12px;font-size:13px;color:var(--lbl2);line-height:1.4;text-align:left"><input type="checkbox" id="scNames" checked style="margin-top:2px"><span>Include player names. Untick to back up shirt numbers only (you can change this later in Settings).</span></label>
+      <label style="display:flex;gap:10px;align-items:flex-start;padding:4px 18px 12px;font-size:13px;color:var(--lbl2);line-height:1.4;text-align:left"><input type="checkbox" id="scNames" style="margin-top:2px"><span>Also back up player names. Leave this unticked to back up shirt numbers only: kinder for junior players, but names will not be restored on a new phone. Only tick it if you are entitled to record those names. You can change this later in Settings.</span></label>
       <div class="dlg-btns">
         <button class="dlg-cancel" id="syncConsentNo" data-click="syncConsent" data-args='[false]'>Not now</button>
         <button class="dlg-ok" id="syncConsentYes" data-click="syncConsent" data-args='[true]'>Turn on backup</button>

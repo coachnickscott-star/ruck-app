@@ -23,11 +23,11 @@ npx cap open ios
 - [ ] Archive → Validate → upload to TestFlight. Install the **TestFlight build over the live App Store build** on a real phone and repeat checklist section A.
 
 ## 2. App Store Connect
-- [ ] **App Privacy**: remove "Advertising Data / Device ID / Usage Data → used for third-party advertising / tracking". Remaining: Contact Info → Email (every user — an account is required), linked to the user, *not* used for tracking. Confirm after reading `docs/PRIVACY_REVIEW.md`.
+- [ ] **App Privacy**: remove "Advertising Data / Device ID / Usage Data → used for third-party advertising / tracking". Remaining: Contact Info → Email (registered users only; Quick Match collects nothing), linked to the user, *not* used for tracking. **If cloud backup is enabled, also declare User Content (teams, squads and match records, which can include player names), linked to the user, for App Functionality.** Confirm after reading `docs/PRIVACY_REVIEW.md`.
 - [ ] Remove the App Tracking Transparency declaration ("Does this app track users?" → No).
-- [ ] Update the App Store description / what's new: **account required**, then works offline (30 days between online check-ins); undo; no ads.
+- [ ] Update the App Store description / what's new: **Quick Match needs no account; a free account saves teams, squads, fixtures and history**; works offline (30 days between online check-ins); undo; no ads.
 - [ ] Reply to the negative review about registration failure once the fix is live.
-- [ ] **Review notes MUST include a working demo account** (e-mail + password, already confirmed) because the app cannot be opened without signing in — Apple requires demo credentials for apps with mandatory login. Create it by hand in Supabase; do not commit it.
+- [ ] **Review notes: explain Quick Match** (the app opens without login and tracks a match; an account only saves data) **and include a working demo account** (e-mail + password, already confirmed) so the reviewer can see Touchline features. Create it by hand in Supabase; do not commit it.
 - [ ] Release manually (not automatically) after TestFlight sign-off.
 
 ## 2b. Authentication prerequisites (blockers)
@@ -45,7 +45,8 @@ npx cap open ios
 - [ ] Complete the "Supabase review checklist" in `docs/TECHNICAL_AUDIT.md` (RLS, `delete-user` function).
 - [ ] Consider a keep-alive/health plan so a free-tier project is not auto-paused again (this caused the original registration failure). The app no longer depends on it for core use.
 
-## 5. App Review risk: mandatory account registration (read before submitting 1.0.1)
+## 5. App Review: account registration (read before submitting 1.0.1)
+**Status after the 17 Dec 2026 decision:** the main 5.1.1(v) risk is **resolved by design** — the core function (timing, scoring, cards, sharing) works with **no login**, and the account now has genuine account-based features (saved teams/squads/history per account, restore, optional cloud backup). The bullets below remain relevant (account deletion, demo account, privacy label). The old concern text follows for the record.
 * **Guideline 5.1.1(v)** (account-based apps): Apple asks that apps which do not include significant account-based features let people use them without logging in. Today the account protects only **club search, password recovery and the future premium tier**; teams, matches and history are stored locally. **This is the main rejection risk.** Mitigations, in order of strength: (a) explain in the *App Review notes* what the account is for (cloud club directory, identity for the Pro tier, device-independent sign-in) and that offline use is supported after sign-in; (b) ship a visible account-based benefit in 1.0.1 or state the roadmap; (c) fall back to an optional account (the owner has decided against this).
 * **Account deletion (5.1.1(v)):** in-app deletion exists (Settings). It depends on the `delete-user` Edge Function actually deleting the auth user. **Verify against the real project with a throw-away account** (checklist B) before submitting.
 * **Demo account:** provide working credentials in App Review notes (a confirmed e-mail account; reviewers cannot receive your e-mails). Keep it alive; do not let the Supabase project pause.
@@ -58,3 +59,10 @@ npx cap open ios
 ## 6. Version & build numbers (1.0.1)
 Consistent and enforced by `test/version.test.js`: npm 1.0.1, iOS MARKETING_VERSION 1.0.1 / build 4, Android 1.0.1 / code 2.
 **Confirm** these exceed the latest uploaded values in App Store Connect and Play Console.
+
+## 7. Cloud backup & Quick Match release blockers (17 Dec 2026)
+- [ ] **Decision:** apply `supabase/migrations/20261217000000_cloud_backup.sql` to the *authentication* project (not applied; needs your approval). Until then the app ships with backup OFF (`syncAvailable:false`) and everything else works.
+- [ ] If backup ships ON: privacy policy + in-app text published *at the same time*; App Privacy label updated (User Content); ICO registration decided; Supabase region claim verified.
+- [ ] Two-device TestFlight test of backup/restore/conflict/delete (`MANUAL_TEST_CHECKLIST.md` §J).
+- [ ] Quick Match + upgrade checks on a real iPhone: no-account launch, match recovery after force-quit, register-and-save with a real confirmation e-mail, upgrade over the App Store build (signed-in user *and* a former no-account user) — §J.
+- [ ] Registration e-mail delivery works for non-team addresses (custom SMTP) — still the top registration blocker (`SUPABASE_DASHBOARD_AUTH_SETUP.md`).
