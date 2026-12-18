@@ -169,3 +169,9 @@ test('deleteAccount wipes local tokens on success and keeps them on failure', as
   o = O.create(fakeLib({ auth: { getSession: async () => sess } }), { storage: st, fetchImpl: async () => ({ ok: true, status: 200 }) });
   assert.equal((await o.deleteAccount()).ok, true); assert.deepEqual(Object.keys(st.m), []);
 });
+
+test('backup switched off or schema dropped server-side (permission denied / missing function) is "unavailable", never a raw database message', () => {
+  for (const e of [{ code: '42501', message: 'permission denied for function sync_pull' }, { message: 'permission denied for table sync_records' }, { code: 'PGRST202', message: 'Could not find the function' }]) {
+    const c = O.classify(e); assert.equal(c.kind, 'sync-unavailable'); assert.ok(!/permission denied|function/.test(c.error), c.error);
+  }
+});

@@ -6,7 +6,7 @@ const fs = require('node:fs');
 const { JSDOM, VirtualConsole } = require('jsdom');
 const WWW = path.join(__dirname, '..', 'www');
 // Scripts are inlined so the page can run on an http://localhost origin (file:// origins cannot hold localStorage).
-const inlineScripts = html => html.replace(/<script src="([^"]+)"><\/script>/g, (_, src) => '<script>' + fs.readFileSync(path.join(WWW, src), 'utf8').replace(/<\/script/gi, '<\\/script') + '</script>');
+const inlineScripts = (html, config) => html.replace(/<script src="([^"]+)"><\/script>/g, (_, src) => '<script>' + (src === 'js/staging-config.js' ? 'Object.assign(RC.online.CONFIG, ' + JSON.stringify(config) + ');' : fs.readFileSync(path.join(WWW, src), 'utf8')).replace(/<\/script/gi, '<\\/script') + '</script>');
 
 const INDEX = path.join(__dirname, '..', 'www', 'index.html');
 const T0 = 1_700_000_000_000, MIN = 60000;
@@ -17,20 +17,23 @@ const AUTH_KEY = 'sb-nzjdyqugpapamxrfjara-auth-token';
 const fakeSession = (email = 'coach@example.com', over = {}) => JSON.stringify(Object.assign({ access_token: 'a.b.c', refresh_token: 'r', token_type: 'bearer', expires_in: 3600, expires_at: Math.floor(T0 / 1000) + 3600, user: { id: 'u1', email } }, over));
 /** A returning, signed-in coach whose account was confirmed with the server `daysAgo` days ago. */
 const signedInSeed = (daysAgo = 1, email = 'coach@example.com') => ({ [AUTH_KEY]: fakeSession(email), rk3_account: JSON.stringify({ email, since: '2026-01-01T00:00:00Z', verifiedAt: T0 - daysAgo * 86400000 }) });
-async function boot({ seed, noSupabase = false, now = T0, lib = null, signedIn = true, onLine = null, capacitor = null, sync = false } = {}) {
+async function boot({ seed, noSupabase = false, now = T0, lib = null, signedIn = true, onLine = null, capacitor = null, sync = false, config = null, fetchImpl = null } = {}) {
   seed = Object.assign({}, signedIn ? signedInSeed() : {}, seed || {});
   const errors = [];
   const vc = new VirtualConsole(); vc.on('jsdomError', e => errors.push(String(e.message || e))); vc.on('error', e => errors.push(String(e)));
   let html = fs.readFileSync(INDEX, 'utf8');
   if (noSupabase || lib) html = html.replace('<script src="vendor/supabase.js"></script>', ''); // simulates a library that failed to load / offline CDN
-  html = inlineScripts(html);
+  // Optional (live-staging tests only): point the app at another backend. Production never takes this path.
+  if (config) html = html.replace('<script src="js/app.js"></script>', '<script src="js/staging-config.js"></script><script src="js/app.js"></script>');
+  html = inlineScripts(html, config);
   const dom = new JSDOM(html, {
     url: 'http://localhost/index.html', runScripts: 'dangerously', pretendToBeVisual: true, virtualConsole: vc,
     beforeParse(w) {
       w.__now = now; w.Date.now = () => w.__now;
       if (sync) { w.__RC_SYNC = true; w.__RC_SYNC_DELAY = 0; }   // cloud backup is off in production until the owner applies the migration
       for (const [k, v] of Object.entries(seed)) w.localStorage.setItem(k, v);
-      w.fetch = () => Promise.reject(new TypeError('Load failed'));   // airplane mode
+      w.fetch = fetchImpl || (() => Promise.reject(new TypeError('Load failed')));   // airplane mode unless a real fetch is supplied
+      if (fetchImpl) { w.Headers = Headers; w.Request = Request; w.Response = Response; }
       w.navigator.vibrate = () => true;
       if (onLine !== null) Object.defineProperty(w.navigator, 'onLine', { get: () => onLine, configurable: true });
       if (lib) w.supabase = lib(w);

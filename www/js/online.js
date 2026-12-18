@@ -82,7 +82,7 @@
     else if (code === 'email_not_confirmed' || /email not confirmed/.test(low)) kind = 'unconfirmed';
     else if (code === 'user_already_exists' || code === 'email_exists' || /already registered|already been registered|user already/.test(low)) kind = 'exists';
     else if (/rate_limit/.test(code) || /rate limit|too many|security purposes/.test(low) || status === 429) kind = 'rate-limit';
-    else if (/^(pgrst202|pgrst205|42883|42p01)$/.test(code)) kind = 'sync-unavailable';
+    else if (/^(pgrst202|pgrst205|42883|42p01|42501)$/.test(code) || /permission denied for (function|table)/.test(low)) kind = 'sync-unavailable';   // function missing, schema dropped, or backup switched off server-side
     else if (code === '53400' || /storage limit/.test(low)) kind = 'sync-quota';
     else if (code === '54000' || /too large|too many records/.test(low)) kind = 'sync-too-large';
     else if (code === '28000' || code === 'pgrst301' || /jwt expired|not authenticated/.test(low)) kind = 'sync-auth';
