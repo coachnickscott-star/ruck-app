@@ -721,7 +721,7 @@ body.signed-out #pg-auth,body.signed-out #pg-privacy{visibility:visible}
         <div class="auth-msg" id="suMsg" role="alert" aria-live="polite"></div>
         <button class="auth-cta" id="suBtn" type="submit">Create account</button>
         <button class="auth-link" type="button" id="suRetry" style="display:none" data-click="authSubmit" data-args='["signup"]'>Try again</button>
-        <div class="auth-fine">By creating an account you agree to our <a href="#" data-click="openPrivacyPage" style="color:var(--blue)">Privacy Policy</a>.</div>
+        <div class="auth-fine">Read our <a href="#" data-click="openPrivacyPage" style="color:var(--blue)">Privacy Policy</a> to learn how we use your data.</div>
         <button class="auth-link" type="button" data-click="authView" data-args='["signin"]'>Already have an account? Sign in</button>
       </form>
 
@@ -1034,43 +1034,53 @@ body.signed-out #pg-auth,body.signed-out #pg-privacy{visibility:visible}
     </div>
     <div class="privacy-body">
       <h2>Privacy Policy</h2>
-      <p>Last updated: December 2026</p>
+      <p>Last updated: 18 December 2026</p>
 
-            <h3>The short version</h3>
-      <p>RugbyCoach.AI needs a free account: you register once with your email address and password, and can then use the app offline for up to 30 days at a time. The account protects your saved teams, squads, fixtures and match history, and lets you back them up and restore them on a new phone. There is no advertising, no tracking and no analytics.</p>
+      <h3>Who we are</h3>
+      <p>RugbyCoach.AI is operated by Nicholas Scott, trading as RugbyCoach.AI, in the United Kingdom. Nicholas Scott is the data controller for account administration, service operation and support. For privacy questions or requests, email <a href="mailto:hello@rugbycoach.ai">hello@rugbycoach.ai</a>.</p>
 
-      <h3>Account information</h3>
-      <p>When you register we collect your email address and a password. Our authentication provider, Supabase, stores the password only as a salted hash. We use your email to sign you in, to send confirmation and password-reset emails, and to reply if you contact us. We do not sell or share it for marketing.</p>
+      <h3>In brief</h3>
+      <p>The updated app requires a free account and works offline after sign-in. Your coaching records are stored on your device. Optional free cloud backup, where available, lets you restore supported records on another device. We do not sell personal data, display advertising, use advertising identifiers or track you across apps or websites. We do not use app analytics.</p>
 
-      <h3>Staying signed in and offline use</h3>
-      <p>Your sign-in session is stored in your device's secure storage (iOS Keychain / Android Keystore). After signing in once, the app can be used offline for up to 30 days; it re-confirms your account with our server whenever it is online. Signing out removes the session from your device.</p>
+      <h3>Account and sign-in</h3>
+      <p>We process your email address, unique account ID, authentication and session information to create and secure your account, confirm your email address and help you reset your password. Our authentication provider, Supabase, stores passwords as salted hashes. Hostinger provides our transactional email service. A working email address and password are required to use the updated app; without them you cannot create or access an account.</p>
+      <p>On supported devices your session is held in secure device storage (iOS Keychain or Android Keystore). After signing in, you can work offline for up to 30 days at a time. Signing out removes your session, but does not remove your saved coaching records.</p>
 
-      <h3>Data stored on your device</h3>
-      <p>Teams, squads, reusable team sheets, fixtures and match history are stored on your device, separately for each account that signs in on it, so one account cannot open another's data in the app. This data is not encrypted by the app itself; it is protected by your device's passcode and iOS data protection. Signing out does not delete it. It is removed if you delete the app, or when you delete your account (the account-deletion screen offers a backup file first and erases this account's data from the device unless you untick the option).</p>
+      <h3>Coaching records on your device</h3>
+      <p>Teams, squads, reusable team sheets, fixtures, match history and preferences are stored on your device, separately for each signed-in account. The app itself does not separately encrypt these records; protect your device with its passcode and operating-system security features. You can export a backup file yourself. Keep any exported files secure. Deleting the app normally removes its local records; copies you export or retain elsewhere are not removed by us.</p>
 
-      <h3>Cloud backup (free, when available)</h3>
-      <p>If you turn on cloud backup, your teams, squads, finished matches and a few settings (match length, count direction, appearance, screen-on and haptics) are copied to your account on our Supabase database so they can be restored on a new phone. Squads and match records can include player names, which are personal information about those players, some of whom may be children. You can choose to back up shirt numbers only, without names, and you should only enter names you are entitled to record. Only your account can read your backup (enforced by row-level security in the database). It is encrypted in transit and at rest by Supabase but is not end-to-end encrypted, so we are technically able to access it. You can delete your cloud data at any time in Settings → Cloud backup, and it is erased when you delete your account. The live match you are tracking is never uploaded while it is in progress.</p>
+      <h3>Optional cloud backup (free)</h3>
+      <p>Cloud backup is off until you choose to enable it in Settings. It copies your teams, squads, team sheets, completed match records (including scores and events) and selected preferences (match length, count direction, appearance, screen-on and haptics) to your Supabase account. It does not back up imported fixture calendars or a match while it is in progress.</p>
+      <p>The separate “Also back up player names” choice is off by default. With it off, we exclude names entered in the dedicated squad, kicker, scorer and carded-player fields; shirt numbers and club or team names remain. Do not include personal names or sensitive details in other fields. If you turn name backup on, those player names may be restored on another device. You can change the preference in Settings. Changes made offline are uploaded when synchronisation next succeeds.</p>
+      <p>Access controls restrict ordinary users to their own backup. Supabase encrypts data in transit and at rest; backup is not end-to-end encrypted, so authorised service administrators can access it when necessary to operate, secure or support the service. No backup service can guarantee recovery in every circumstance. Keep an independent export of important records.</p>
 
-      <h3>Deleting your account</h3>
-      <p>Use Settings → Account → Delete account in the app (requires an internet connection), or email us. This permanently removes your email, your sign-in and any cloud backup from our systems.</p>
+      <h3>Player information and junior rugby</h3>
+      <p>The app is designed for coaches and is not directed at children. Player names, shirt numbers and match events may identify players, including people under 18. If you enter information about other people, make sure your club or you have a lawful basis to record it, have given players or their parents or guardians appropriate privacy information where required, and are authorised to use cloud backup if you enable it. Use shirt numbers instead of names where practicable. Do not enter medical, injury or other sensitive personal information.</p>
+      <p>For records managed on behalf of a club, the club or responsible coach normally decides the purpose and lawful basis for processing those records; we provide optional backup on their instructions. A coach's decision to enable name backup is not consent from the player. Players or their representatives can contact the relevant club or coach about those records, or contact us for assistance.</p>
 
-      <h3>Optional online features</h3>
-      <p>When you type a team name while online, the text you type (two or more characters) is sent to our club-name database to suggest club names; it is not linked to your account. If you paste a calendar link, the app requests it directly from the website that hosts it, which will see your device's IP address. Team sheets are read on your device and are not uploaded.</p>
+      <h3>Club search, imports and sharing</h3>
+      <p>When you type at least two characters in a team-name search while online, the text is sent to a separate Supabase club directory to return suggestions. The query is not sent with your account session. Technical service logs may include search requests, IP addresses, timestamps and request details. Local suggestions may also be stored on your device.</p>
+      <p>If you import fixtures using a calendar URL, your device requests that URL directly from its host, which can see your IP address. Team sheet documents are read on your device; the original files are not uploaded by RugbyCoach.AI. If you choose to back up the resulting records, the optional backup rules above apply. When you share a score, export or result, the information is passed to the app or recipient you choose. Their own privacy practices apply.</p>
 
-      <h3>Advertising and analytics</h3>
-      <p>RugbyCoach.AI does not show advertisements, does not use advertising identifiers, and does not use analytics or tracking.</p>
+      <h3>On-device features</h3>
+      <p>If enabled, yellow-card alerts are scheduled and delivered on your device rather than through a remote push service. Screen-on and vibration features operate locally and can be changed in Settings.</p>
 
-      <h3>Sharing</h3>
-      <p>When you use the Share feature, the text of the score update is passed to the app you choose (such as WhatsApp). We do not control how those apps handle shared content.</p>
+      <h3>Why we use personal data</h3>
+      <p>Where we are the controller, we rely on performance of our service agreement to provide accounts, authentication and the coaching tools you request. We rely on our legitimate interests in securing the service, preventing misuse, diagnosing faults, answering enquiries and providing club suggestions, taking account of your privacy rights. Where we are required to do so, we process information to meet legal obligations. Optional cloud backup is provided as part of the service you request. You can turn it off at any time or delete the stored copy. We do not use personal data for automated decisions that produce legal or similarly significant effects.</p>
 
-      <h3>Children's privacy</h3>
-      <p>RugbyCoach.AI is for coaches and is not directed at children under 13; we do not knowingly collect personal information from children. Coaches may record the names of young players if they choose to; see Cloud backup above for how to avoid uploading them.</p>
+      <h3>Service providers and international processing</h3>
+      <p>We use Supabase for authentication, database hosting and optional backup, Hostinger for email, and GitHub Pages to host this public policy. These providers and their infrastructure suppliers may process data to deliver and secure those services. We may disclose information where legally required. Our providers may process information outside the UK, including in the EEA and the United States. Where UK GDPR restricts an international transfer, appropriate safeguards are required, such as adequacy decisions or contractual transfer terms including the UK Addendum to standard contractual clauses. You can contact us for details of the applicable safeguards. See the <a href="https://supabase.com/legal/customer-resources/data-processing-addendum">Supabase data processing addendum</a> and <a href="https://www.hostinger.com/legal/dpa">Hostinger data processing addendum</a>.</p>
 
-      <h3>Changes to this policy</h3>
-      <p>We may update this policy from time to time. The latest version will always be available at this URL. Continued use of the app after changes constitutes acceptance of the updated policy.</p>
+      <h3>Retention and deletion</h3>
+      <p>We keep your live account information while your account remains open, and cloud records while you retain them in your backup. When a synced team or match is deleted and synchronisation completes, its backup content is removed; a minimal deletion marker remains so stale devices do not recreate it. Turning backup off stops future sync but does not itself erase your cloud copy. Use Settings → Cloud backup → Delete my cloud data to erase your cloud copy and disable backup; your device records remain.</p>
+      <p>To delete your account, use Settings → Account → Delete account while online, or contact us by email. This removes your sign-in, email address and cloud backup from live systems. The app offers an export first and erases the account's local records on that device by default, unless you elect to keep them. Other devices, previously exported files and recipients of shares may still hold copies; remove those separately.</p>
+      <p>Supabase's current free plan retains API and database logs for one day. Other service and security logs follow the relevant provider's retention schedule. Residual copies, if any, in infrastructure backups are removed through the applicable backup retention cycle. We keep support correspondence only as long as reasonably necessary to resolve the enquiry, manage disputes or meet legal requirements.</p>
 
-<h3>Contact</h3>
-      <p>For any privacy questions or deletion requests, contact us at hello@rugbycoach.ai</p>
+      <h3>Your privacy rights</h3>
+      <p>Under UK data protection law, you may have rights to access, correct, erase, restrict or receive a portable copy of your personal data. You can also withdraw consent where it is the basis for processing. You have the right to object to processing based on legitimate interests. To exercise these rights, email <a href="mailto:hello@rugbycoach.ai">hello@rugbycoach.ai</a>. We may need to verify your identity before responding. You may also complain to the UK Information Commissioner's Office at <a href="https://ico.org.uk/make-a-complaint/">ico.org.uk</a>.</p>
+
+      <h3>Changes to this notice</h3>
+      <p>We will update this notice when our processing changes and make material changes clear in the app or release information. The latest policy is available on our website and in the updated app.</p>
     </div>
   </div>
 
