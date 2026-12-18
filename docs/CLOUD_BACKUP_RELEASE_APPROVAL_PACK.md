@@ -3,9 +3,17 @@
 > **Current instructions:** follow the updated `APP_STORE_SUBMISSION_PACK_1.0.1.md`, `ACCEPTANCE_CHECKLIST_1.0.1.md` (all six gates), and `CLOUD_BACKUP_PRODUCTION_PLAN.md`. Older recommendations for backup-off sequencing and the draft wording below are superseded. ICO fee/registration decision, actual provider log classification (retained club search text and user agent directly observed; Search History is collected; linkage/diagnostic categorisation must be verified or conservatively declared) and junior-player/controller-processor obligations remain to confirm before release. Keep player names default OFF. 
 
 # Cloud backup — release approval pack (for the owner)
-Prepared 18 Dec 2026. **Nothing here has been applied, merged, enabled or submitted.** Companion documents: `CLOUD_BACKUP_PRODUCTION_PLAN.md` (the procedure and sign-off block), `PRIVACY_REVIEW.md`, `ACCEPTANCE_CHECKLIST_1.0.1.md`.
+Prepared 18 Dec 2026. **Production migration applied and verified on 18 Dec 2026 following owner approval. No merge, backup build flag change, privacy-policy publication or Apple submission.** Companion documents: `CLOUD_BACKUP_PRODUCTION_PLAN.md` (the procedure and sign-off block), `PRIVACY_REVIEW.md`, `ACCEPTANCE_CHECKLIST_1.0.1.md`.
 
-## 0. What I need from you (in order)
+## Current decision and deployment record (18 Dec 2026)
+
+- Owner decision: target **1.0.1 with optional cloud backup available but off by default**, names separately off by default. Prior recommendation A below is historical.
+- Production migration approved and completed: fresh preflight 7/7 (including index clash check); postflight 14/14 (including both cascade checks and index); account count unchanged, public tables +2, both new tables empty. See execution record in `CLOUD_BACKUP_PRODUCTION_PLAN.md`. Do not reapply unnecessarily.
+- Updated privacy policy is already on the feature branch; Nicholas Scott trading as RugbyCoach.AI; hello@rugbycoach.ai; authentication/backup London, club directory Ireland. Owner confirmed contact mailbox.
+- Owner approved proposed App Privacy declarations (Email Address, User ID, Other User Content, Search History, and conservative Diagnostics for observed provider logs; no tracking). Use the updated submission pack and verify classifications at entry; nothing saved/submitted in App Store Connect yet. Prior label table below is historical and superseded where inconsistent.
+- ICO registration is for the owner to complete. Real production account deletion and auth were owner-tested before migration; cloud-enabled end-to-end production debug test and real-iPhone acceptance remain open. No automatic approval to enable the release flag, merge or submit.
+
+## 0. Original decisions (historical recommendations)
 | # | Decision | My recommendation |
 |---|---|---|
 | 1 | **Sequencing**: (A) submit **1.0.1 with backup OFF** now, enable backup in a later 1.0.2; or (B) hold 1.0.1 and ship it **with backup ON**. | **A.** 1.0.1 is fully tested with backup off. The migration is invisible to the live app and can be applied any time you approve it; the backup build then gets its own TestFlight round, policy and label. |
@@ -29,7 +37,7 @@ Evidence it has been rehearsed: the same pre-flight → apply → post-flight �
 **Guard against name clashes:** the pre-flight fails if any of the new table or function names already exist, so `create … if not exists` / `create or replace` can never silently adopt or overwrite something that is already there.
 **Where users' coaching data lives:** teams, squads and matches are on each coach's phone, not in the production database, so the migration cannot reach them. The live App Store build never calls the new functions.
 **Tested locally:** the migration was applied to a database that already held users (and re-applied) — existing users and their sign-ins were unaffected; re-applying left backup data intact; the rollback left `auth.users` untouched.
-**What I cannot confirm:** I have not looked at the production database (I am forbidden to), so "all production data is preserved" is a conclusion from the migration's contents, the clash guard and the local rehearsal — **not an observation of production.** The observation is made by you at §1 steps 1 and 4: *users unchanged, public tables +2*. If that comparison is not exactly right, stop and run the rollback.
+**Production observation (18 Dec 2026):** users unchanged, public tables +2, fresh backup tables empty. This verifies the prescribed preservation baseline, not an exhaustive row-by-row comparison of existing records or a device test.
 
 ## 3. Is the migration reversible? — yes, at three levels (tested with live apps connected)
 | Level | Action | Effect | Data lost |
@@ -39,7 +47,7 @@ Evidence it has been rehearsed: the same pre-flight → apply → post-flight �
 | C. Full removal | Run `supabase/rollback/20261217000000_cloud_backup_rollback.sql` (one transaction) | Drops only the two tables and three functions | **Only backup copies** (if any exist). Phones keep all local data; nothing in `auth.users` or existing tables is touched. |
 **Before anyone has enabled backup, level C is completely lossless** (the new tables are empty). After users have backed up, C deletes their cloud copies, but their phones keep everything. Re-applying after C makes each app pause and ask the user to turn backup on again (the safe behaviour, tested). Honest limit: the rollback was proven on the local stack and the SQL is standard, but not run on the hosted project.
 
-## 4. Proposed privacy policy changes
+## 4. Historical proposed privacy policy changes (superseded by the updated branch policy)
 Current state: the **live** policy (GitHub Pages, `main`) is the old 5 Apr 2026 text. The branch's `privacy.html` and in-app Privacy page are already rewritten for the account-first model (mandatory sign-in, Keychain session, 30-day offline, deletion, backup “when available”). **Publish before the build it describes reaches users.** Further changes I propose (not yet applied to `privacy.html`, so you can edit them first):
 
 1. **Split into two versions by sequencing.** For 1.0.1 *(option A)*: the branch text **minus** the “Cloud backup” section. For the backup build: the branch text **with** the section below.
@@ -53,7 +61,7 @@ Current state: the **live** policy (GitHub Pages, `main`) is the old 5 Apr 2026 
 7. **Region (needs you):** I removed the claim “West Europe, London” from the draft because I could not verify it. Check Supabase → Project Settings → Infrastructure, then state it (and note the club-name database is a *separate* project: `Settings → Infrastructure` for that one too).
 8. **Rights (UK GDPR)** and ICO complaint line: unchanged from the draft. **Legal review is advised** for the junior-player paragraph; I am not a lawyer.
 
-## 5. Apple App Privacy declarations (App Store Connect → App Privacy)
+## 5. Historical Apple App Privacy draft (use updated submission pack)
 **Tracking: No** for both builds (no ATT, no ad SDK, no analytics, no data broker). **Third parties:** Supabase acts as our service provider (processor) only. Age rating 4+ stays; this is not a Kids Category app.
 | Data type (Apple category) | In 1.0.1 (backup off) | In the backup build | Linked to user? | Tracking? | Purpose |
 |---|---|---|---|---|---|
@@ -70,13 +78,16 @@ Everything else (location, contacts, photos, health, financial, purchases, brows
 * Account-deletion rule (5.1.1(v)): satisfied in-app (you verified it on production).
 * Review notes for the backup build should say: backup is optional, off by default, player names are a separate default-off choice.
 
-## 6. Sequencing, if you pick A (recommended)
+## 6. Historical alternative sequencing (not selected)
 1. Now: approve §4.1 (policy without backup), §5 for 1.0.1; publish policy; complete the remaining checklist items 1–7, 9–12, 15–19 on a real iPhone; submit 1.0.1.
 2. Any quiet day after §2 approval: apply the migration (§1). Invisible to the live app.
 3. Then: backup build (`syncAvailable: true`) → checklist Gate 6 on TestFlight → policy with backup + label with User Content → submission. Each step needs its own approval.
 
 ## 7. Approval record
-Owner: ______________________  Date: ____________
-☐ Sequencing: A / B      ☐ Production plan approved as written      ☐ Privacy changes approved (with answers to §4.6, §4.7)
-☐ App Privacy declarations approved      ☐ ICO position decided
+Owner: Nicholas Scott — 18 Dec 2026 (approval in chat)
+- [x] Sequencing B, optional backup in 1.0.1
+- [x] Production plan approved and migration completed
+- [x] Privacy changes/controller/contact approved
+- [x] Proposed App Privacy declarations approved
+- [ ] ICO registration confirmed
 *Even when approved, each of these remains a separate go-ahead: apply the migration · merge to `main` · enable backup in a build · submit to Apple.*
