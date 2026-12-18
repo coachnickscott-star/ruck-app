@@ -106,7 +106,7 @@ test('ACCOUNT DELETION with cloud backup: cloud data is erased FIRST, then the a
   const w = await world(); const b = await device(w); addTeam(b, 't1', 'Reds'); await turnOn(b); assert.ok((await rows(w.db)).length > 0);
   const order = []; b.w.fetch = async () => { order.push('delete-user'); return { ok: true, status: 200 }; };
   w.net.order.length = 0; const orig = w.net.rpcHandler; w.net.rpcHandler = async (fn, a, e) => { order.push(fn); return orig(fn, a, e); };
-  b.w.openSettings(); b.w.confirmDeleteAccount(); await b.w.deleteAccount(); await flush(10);
+  b.w.openSettings(); b.w.confirmDeleteAccount(); b.$('delEraseLocal').checked = false; await b.w.deleteAccount(); await flush(10);
   assert.deepEqual(order, ['sync_delete_all', 'delete-user']); assert.equal((await rows(w.db)).length, 0, 'no cloud rows remain'); assert.equal(b.ev('S.scope'), null); assert.ok(b.w.localStorage.getItem('rk3_teams'), 'default keeps the phone\'s data, claimable again');
   // a failing erase keeps the account
   const w2 = await world(); const c = await device(w2); await turnOn(c); w2.net.rpcHandler = async fn => { if (fn === 'sync_delete_all') { const e = new Error('Load failed'); throw e; } return {}; };
@@ -135,4 +135,17 @@ test('SIGN-OUT stops backup; a second account on the same phone starts with its 
   a.$('siEmail').value = 'second@example.com'; a.$('siPass').value = 'password1'; await a.w.authSubmit('signin'); await flush(12);
   assert.equal(a.ev('S.scope'), 'u2'); assert.ok(a.$('dlg-sync-consent').classList.contains('show'), 'B is asked separately'); await a.w.syncConsent(true); await flush(12);
   assert.equal((await rows(w.db, A)).length, before, 'A\'s cloud data is unchanged'); assert.ok(!(await rows(w.db, B)).some(r => r.id === 't1'), 'A\'s team was never uploaded as B\'s'); assert.equal(a.ev('store.getTeams().length'), 0);
+});
+
+test('CLUB, DEFAULT TEAM AND TEAM SHEETS back up and restore on a new device (real SQL); with names OFF only shirt numbers leave the phone; stays under the 5 MB cap', async () => {
+  const w = await world(); const a = await device(w);
+  a.ev(`S.teams.push({ id: 't1', name: 'Reading II', league: '', club: 'Reading RFC', isDefault: true, squad: [{ num: 1, name: 'Ann Junior' }], kickers: [{ num: 1, name: 'Ann Junior' }],
+    sheets: [{ id: 's1', name: 'Week 1', squad: [{ num: 1, name: 'Ann Junior' }], kickers: [], updatedAt: 5, usedAt: 9 }, { id: 's2', name: 'Week 2', squad: [{ num: 1, name: 'Ann Junior' }, { num: 2, name: 'Cal Junior' }], kickers: [], updatedAt: 7, usedAt: 0 }] }); saveTeams();`);
+  await turnOn(a, false);
+  const stored = JSON.stringify(await rows(w.db));
+  assert.ok(!/Junior|Ann|Cal/.test(stored), 'no player names (including inside sheets) reach the database'); assert.ok(/Reading RFC/.test(stored) && /Week 2/.test(stored), 'club, default flag and sheet names do');
+  assert.ok(Buffer.byteLength(stored) < 5 * 1024 * 1024);
+  const n = await device(w, { seed: signedInSeed(1) }); await turnOn(n);
+  const t = n.ev('store.getTeams()[0]'); assert.equal(t.club, 'Reading RFC'); assert.equal(t.isDefault, true); assert.equal(t.sheets.length, 2); assert.equal(t.sheets.find(s => s.id === 's2').squad.length, 2);
+  n.w.openSetup(); assert.equal(n.$('setupForSel').value, 't1', 'the default team follows the account to the new phone'); assert.equal(n.ev('S._setupForTeamName'), 'Reading II');
 });

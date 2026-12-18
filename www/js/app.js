@@ -1,7 +1,7 @@
 /* RugbyCoach.AI — UI layer. Core logic lives in util/engine/storage/ics/squad (unit-tested);
  * online services live in online.js and are strictly optional. This file must never depend on the network. */
 'use strict';
-const U = RC.util, E = RC.engine, ICS = RC.ics, SQUAD = RC.squad, NATIVE = RC.native.create({ log: (m, e) => console.warn(m, e) });
+const U = RC.util, E = RC.engine, ICS = RC.ics, SQUAD = RC.squad, T = RC.teams, NATIVE = RC.native.create({ log: (m, e) => console.warn(m, e) });
 
 // ════════════════════════════════════════════════════════
 // STORAGE (falls back to memory if localStorage is blocked)
@@ -88,7 +88,8 @@ const ACTIONS = {
   kickAdd: d => toggleKickerSelect(+d.num, d.inline === '1'),
   evOpts: d => openEvOpts(d.id),
   dismissCard: d => { E.dismissCard(M, d.id); persistMatch(); renderCards(true); },
-  kickPick: d => selectKickerEl(+d.num)
+  kickPick: d => selectKickerEl(+d.num),
+  sheetLoad: d => sheetLoad(d.id), sheetDup: d => sheetDup(d.id), sheetDel: d => sheetDel(d.id), oppPick: d => oppPick(+d.i)
 };
 document.addEventListener('click', e => { const el = e.target.closest && e.target.closest('[data-act]'); if (!el) return; const f = ACTIONS[el.dataset.act]; if (f) f(el.dataset, e); });
 
@@ -367,7 +368,8 @@ function renderAccount() {
   gset('setAuthState', 'textContent', !S.user ? 'Signed out' : A.level === 'remote' ? 'Signed in · online' : 'Offline access · last confirmed ' + ageText(acc.verifiedAt));
   renderBanner();
 }
-function confirmDeleteAccount() { const c = $('delEraseLocal'); if (c) c.checked = false; $('dlg-delete-account').classList.add('show'); }
+function confirmDeleteAccount() { const c = $('delEraseLocal'); if (c) c.checked = true;   // default: erase this account's data from the phone (export is offered first)
+  $('dlg-delete-account').classList.add('show'); }
 async function deleteAccount() {
   $('dlg-delete-account').classList.remove('show');
   const erase = !!($('delEraseLocal') && $('delEraseLocal').checked);
@@ -565,7 +567,8 @@ function syncDismissConflict(cid) { if (SYNC) { SYNC.dismissConflict(cid); rende
 function renderTeamListHome() {
   const c = $('teamListHome');
   if (S.teams.length === 0) { c.innerHTML = '<div class="teams-empty">No teams yet. Create one to get started.</div>'; return; }
-  c.innerHTML = S.teams.map(t => `<div class="team-item" role="button" tabindex="0" data-act="teamOpts" data-id="${esc(U.safeId(t.id))}"><div class="team-item-badge">${esc(t.name.substring(0, 2).toUpperCase())}</div><div class="team-item-info"><div class="team-item-name">${esc(t.name)}</div><div class="team-item-sub">${esc(t.league)}</div></div><div class="team-item-chv">›</div></div>`).join('');
+  const def = T.defaultTeam(S.teams), ordered = T.groupByClub(S.teams).reduce((a, g) => a.concat(g.teams), []);
+  c.innerHTML = ordered.map(t => { const sub = [t.club && t.club !== t.name ? t.club : '', t.league].filter(Boolean).join(' · '), n = T.sheetsOf(t).length; return `<div class="team-item" role="button" tabindex="0" data-act="teamOpts" data-id="${esc(U.safeId(t.id))}"><div class="team-item-badge">${esc(t.name.substring(0, 2).toUpperCase())}</div><div class="team-item-info"><div class="team-item-name">${esc(t.name)}${def && def.id === t.id ? '<span class="def-pill">Default</span>' : ''}</div><div class="team-item-sub">${esc(sub)}${sub && n ? ' · ' : ''}${n ? n + (n === 1 ? ' sheet' : ' sheets') : ''}</div></div><div class="team-item-chv">›</div></div>`; }).join('');
 }
 function renderRecentMatches() {
   const h = store.getHistory(), s = $('recentSection'), r = $('recentList');
@@ -589,22 +592,22 @@ function renderUpcomingMatches() {
 function renderHomeActionCard() {
   const c = $('homeActionCard');
   if (S.teams.length > 0) {
-    const t = S.teams[0];
-    c.innerHTML = `<div class="home-card" data-act="teamOpts" data-id="${esc(U.safeId(t.id))}"><div class="home-card-eyebrow">Quick Start</div><div class="home-card-title">Start match with ${esc(t.name)}</div><div class="home-card-sub">Tap to set up a new match with your team.</div><button class="home-cta">Start match →</button></div>`;
+    // One tap to the match setup with the default team and its latest sheet already chosen.
+    const t = T.defaultTeam(S.teams) || S.teams[0], sh = T.latestSheet(t);
+    const sub = sh ? `Team sheet: ${esc(sh.name)} · ${sh.squad.length} players` : 'Tap to set up a new match with your team.';
+    c.innerHTML = `<div class="home-card" data-click="openSetup" data-args='["${esc(U.safeId(t.id))}"]'><div class="home-card-eyebrow">Quick Start</div><div class="home-card-title">Start match with ${esc(t.name)}</div><div class="home-card-sub">${sub}</div><button class="home-cta">Start match →</button></div>`;
   } else {
     c.innerHTML = `<div class="home-card" data-click="openSetup"><div class="home-card-eyebrow">Match Tracker</div><div class="home-card-title">Track a match</div><div class="home-card-sub">Follow the score, log who scored, and share the result in real time.</div><button class="home-cta">Start match →</button></div>`;
   }
 }
 function renderHome() { renderPendingCard(); renderHomeActionCard(); renderTeamListHome(); renderRecentMatches(); renderUpcomingMatches(); }
 
-function showTeamOptions(id) { S._selectedTeamId = id; const t = S.teams.find(x => x.id === id); if (!t) return; gset('teamOptTeamName', 'textContent', t.name); openOvl('ovl-team-options'); }
+function showTeamOptions(id) { S._selectedTeamId = id; const t = S.teams.find(x => x.id === id); if (!t) return; gset('teamOptTeamName', 'textContent', t.name); const d = T.defaultTeam(S.teams), isDef = !!(d && d.id === id); gset('teamOptDefault', 'textContent', isDef ? 'Default team ✓' : 'Make default team'); gset('teamOptDefault', 'disabled', isDef); openOvl('ovl-team-options'); }
+function setDefaultFromOptions() { const id = S._selectedTeamId; closeOvl('ovl-team-options'); if (!S.teams.some(t => t.id === id)) return; T.setDefault(S.teams, id); S.teams.forEach(t => { if (!t.isDefault) delete t.isDefault; }); saveTeams(); renderHome(); toast('Default team set'); }
 function showRecentMatchOptions(id) { S._selectedMatchId = id; const m = store.getHistory().find(x => x.id === id); if (!m) return; gset('matchOptTitle', 'textContent', `${m.myTeam} vs ${m.opp}`); openOvl('ovl-match-options'); }
 function startMatchWithTeam() {
   const t = S.teams.find(x => x.id === S._selectedTeamId); if (!t) return;
-  S._setupForTeamName = t.name; S.mySquad = JSON.parse(JSON.stringify(t.squad || [])); S._setupForTeamKickers = JSON.parse(JSON.stringify(t.kickers || []));
-  S._setupOppTeamKickers = []; S._setupAgTeamName = ''; S.oppSquad = [];
-  closeOvl('ovl-team-options'); openSetup();
-  setTimeout(() => { const sel = $('setupForSel'); if (sel) sel.value = t.id; }, 100);
+  closeOvl('ovl-team-options'); openSetup(t.id);
 }
 function editTeamFromOptions() { const id = S._selectedTeamId; closeOvl('ovl-team-options'); openEditTeam(id); }
 function deleteTeam() {
@@ -630,16 +633,23 @@ function openSettings() {
 // ════════════════════════════════════════════════════════
 // TEAM EDITOR / SQUAD SHEETS (all names rendered through esc / textContent)
 // ════════════════════════════════════════════════════════
+const clone = o => JSON.parse(JSON.stringify(o));
 function openEditTeam(id) {
   S.editTeamId = id; const t = id ? S.teams.find(x => x.id === id) : null;
+  S._editTeam = t ? clone(t) : { id: null, name: '', league: '', club: '', squad: [], kickers: [], sheets: [] };
+  if (!Array.isArray(S._editTeam.sheets)) S._editTeam.sheets = [];
+  const cur = T.latestSheet(S._editTeam); S._editSheetId = cur ? cur.id : null;
   gset('teamEditNavTitle', 'textContent', t ? 'Edit Team' : 'Add Team');
-  $('teTeamName').value = t ? t.name : ''; $('teLeague').value = t ? t.league : '';
-  S._editTeamKickers = t ? JSON.parse(JSON.stringify(t.kickers || [])) : [];
-  renderSquadGrid(t ? t.squad : [], false); renderKickersList(S._editTeamKickers, false); openPage('pg-team-edit');
+  $('teTeamName').value = t ? t.name : ''; $('teLeague').value = t ? t.league : ''; $('teClub').value = t ? (t.club || '') : '';
+  const d = T.defaultTeam(S.teams); $('teDefault').checked = !!(t && d && d.id === t.id) || (!t && S.teams.length === 0);
+  S._editTeamKickers = cur ? clone(cur.kickers || []) : []; $('teSheetName').value = cur ? cur.name : '';
+  renderSquadGrid(cur ? cur.squad : [], false); renderKickersList(S._editTeamKickers, false); renderSheetList(); openPage('pg-team-edit');
 }
 function renderSquadGrid(squad, inline) {
   const g = $(inline ? 'squadGridInline' : 'squadGrid'); g.innerHTML = '';
+  const sec = txt => { const d = document.createElement('div'); d.className = 'sq-sec'; d.textContent = txt; g.appendChild(d); };
   for (let i = 1; i <= 23; i++) {
+    if (i === 1) sec('Starting XV (1–15)'); if (i === 16) sec('Substitutes (16–23)');
     const p = squad.find(x => x.num === i);
     const cell = document.createElement('div'); cell.className = 'sq-cell';
     const n = document.createElement('span'); n.className = 'sq-num'; n.textContent = i;
@@ -647,6 +657,61 @@ function renderSquadGrid(squad, inline) {
     inp.setAttribute('aria-label', 'Player ' + i + ' name'); inp.maxLength = 40;
     cell.append(n, inp); g.appendChild(cell);
   }
+}
+function fmtDay(ms) { return ms ? new Date(ms).toLocaleDateString('en-GB') : ''; }
+function renderSheetList() {
+  const et = S._editTeam, list = T.sheetsOf(et), c = $('sheetList');
+  if (!list.length) { c.innerHTML = '<div class="teams-empty">No saved sheets yet. Fill in the grid and press Save, or import from a file.</div>'; return; }
+  c.innerHTML = list.map(sh => { const id = esc(U.safeId(sh.id)), nm = esc(sh.name), when = fmtDay(sh.usedAt || sh.updatedAt), cur = sh.id === S._editSheetId;
+    return `<div class="sheet-row${cur ? ' cur' : ''}"><button class="sh-name" data-act="sheetLoad" data-id="${id}" aria-label="Load sheet ${nm}">${nm}${cur ? ' ✓' : ''}<small>${sh.squad.length} players${when ? ' · ' + when : ''}</small></button><button class="sh-b" data-act="sheetDup" data-id="${id}" aria-label="Duplicate sheet ${nm}">Copy</button><button class="sh-b d" data-act="sheetDel" data-id="${id}" aria-label="Delete sheet ${nm}">Delete</button></div>`; }).join('');
+}
+/** Is the grid different from the sheet it was loaded from? (so loading another sheet can warn instead of silently discarding typing) */
+function editorDirty() {
+  const cur = S._editSheetId && T.findSheet(S._editTeam, S._editSheetId), sq = JSON.stringify(readSquad($('pg-team-edit'))), kk = JSON.stringify(S._editTeamKickers || []);
+  return cur ? (sq !== JSON.stringify(cur.squad || []) || kk !== JSON.stringify(cur.kickers || [])) : (sq !== '[]' || kk !== '[]');
+}
+function sheetLoad(id) {
+  const go = () => { const sh = T.findSheet(S._editTeam, id); if (!sh) return; S._editSheetId = sh.id; S._editTeamKickers = clone(sh.kickers || []); $('teSheetName').value = sh.name; renderSquadGrid(sh.squad, false); renderKickersList(S._editTeamKickers, false); renderSheetList(); toast('Loaded "' + sh.name + '"'); };
+  if (id !== S._editSheetId && editorDirty()) askConfirm('Discard changes?', 'The grid has changes that are not saved to its sheet. Load the other sheet anyway?', 'Load sheet', go, true); else go();
+}
+function sheetDup(id) {
+  const r = T.duplicateSheet(S._editTeam, id, Date.now()); if (r.error) { toast(r.error === 'limit' ? 'A team can keep up to ' + T.MAX_SHEETS + ' sheets.' : 'Sheet not found.'); return; }
+  if (persistEditorTeam()) { renderSheetList(); toast('Copied as "' + r.name + '"'); }
+}
+function sheetDel(id) {
+  const sh = T.findSheet(S._editTeam, id); if (!sh) return;
+  askConfirm('Delete this sheet?', '"' + sh.name + '" will be removed. Past matches keep their own copy of the players.', 'Delete', () => {
+    T.deleteSheet(S._editTeam, id);
+    if (S._editSheetId === id) { const nx = T.latestSheet(S._editTeam); S._editSheetId = nx ? nx.id : null; S._editTeamKickers = nx ? clone(nx.kickers) : []; $('teSheetName').value = nx ? nx.name : ''; renderSquadGrid(nx ? nx.squad : [], false); renderKickersList(S._editTeamKickers, false); }
+    if (persistEditorTeam()) renderSheetList();
+  }, true);
+}
+/** Writes the grid into the sheet being edited (or a new one) on the editor's working copy. */
+function captureGrid() {
+  const et = S._editTeam, squad = readSquad($('pg-team-edit')), kickers = clone(S._editTeamKickers || []), nm = $('teSheetName').value.trim(), now = Date.now();
+  const cur = S._editSheetId && T.findSheet(et, S._editSheetId);
+  if (cur && !cur.virtual) { const r = T.saveSheet(et, { id: cur.id, name: nm || cur.name, squad, kickers }, now); return r; }
+  if (squad.length || kickers.length) { const r = T.saveSheet(et, { name: nm || (cur ? cur.name : 'Main squad'), squad, kickers }, now); if (!r.error) { S._editSheetId = r.id; $('teSheetName').value = r.name; } return r; }
+  return {};
+}
+/** Commits the working copy to the account's teams (no page change). Returns the stored team or null. */
+function persistEditorTeam() {
+  const name = $('teTeamName').value.trim(); if (!name) { toast('Team name required'); return null; }
+  const et = S._editTeam; let t = S.editTeamId ? S.teams.find(x => x.id === S.editTeamId) : null;
+  if (!t) { t = { id: U.newId('t') }; S.teams.push(t); S.editTeamId = t.id; }
+  t.name = name; t.league = $('teLeague').value.trim(); const club = $('teClub').value.trim(); if (club) t.club = club; else delete t.club;
+  t.squad = clone(et.squad || []); t.kickers = clone(et.kickers || []); t.sheets = clone(et.sheets || []); if (!t.sheets.length) delete t.sheets;
+  if ($('teDefault').checked) T.setDefault(S.teams, t.id); else if (t.isDefault) t.isDefault = false;
+  S.teams.forEach(x => { if (!x.isDefault) delete x.isDefault; });
+  return saveTeams().ok === false ? null : t;
+}
+function saveSheetAsNew() {
+  const et = S._editTeam, squad = readSquad($('pg-team-edit'));
+  if (!squad.length) { toast('Enter at least one player first'); return; }
+  let nm = $('teSheetName').value.trim() || 'Team sheet'; if (T.sheetsOf(et).some(x => x.name === nm)) nm = nm + ' (new)';
+  const r = T.saveSheet(et, { name: nm, squad, kickers: clone(S._editTeamKickers || []) }, Date.now()); if (r.error) { toast('A team can keep up to ' + T.MAX_SHEETS + ' sheets.'); return; }
+  S._editSheetId = r.id; $('teSheetName').value = r.name;
+  if (persistEditorTeam()) { renderSheetList(); renderHome(); toast('Saved as "' + r.name + '"'); }
 }
 function readSquad(root) { const sq = []; for (let i = 1; i <= 23; i++) { const e = root.querySelector('#sq_' + i); const nm = e ? e.value.trim() : ''; if (nm) sq.push({ num: i, name: nm }); } return sq; }
 function kickerRows(kickers, inline) {
@@ -685,40 +750,69 @@ function confirmAddKicker() {
   closeOvl('ovl-add-kicker');
 }
 function saveTeam() {
-  const name = $('teTeamName').value.trim(); if (!name) { toast('Team name required'); return; }
-  const squad = readSquad($('pg-team-edit'));
-  let t = S.editTeamId ? S.teams.find(x => x.id === S.editTeamId) : null;
-  if (!t) { t = { id: U.newId('t'), name, league: '', squad: [], kickers: [] }; S.teams.push(t); }
-  t.name = name; t.league = $('teLeague').value.trim(); t.squad = squad; t.kickers = S._editTeamKickers || [];
-  if (saveTeams().ok === false) return;
+  if (!$('teTeamName').value.trim()) { toast('Team name required'); return; }
+  const r = captureGrid(); if (r && r.error) { toast('A team can keep up to ' + T.MAX_SHEETS + ' sheets.'); return; }
+  if (!persistEditorTeam()) return;
   renderHome(); closePage('pg-team-edit');
 }
 
 // ════════════════════════════════════════════════════════
 // MATCH SETUP
 // ════════════════════════════════════════════════════════
-function openSetup() {
-  if (!S._setupForTeamName) $('setupForSel').value = '';
-  $('setupAgName').value = ''; show('setupAgNameRow', false); $('setupAgSel').value = ''; $('setupForName').value = '';
+function openSetup(presetTeamId) {
+  // Every setup starts clean: nothing from the previous match's squads leaks into this one.
+  S._setupForTeamName = ''; S._setupAgTeamName = ''; S.mySquad = []; S.oppSquad = []; S._setupForTeamKickers = []; S._setupOppTeamKickers = [];
+  S._setupForTeamId = null; S._setupAgTeamId = null; S._setupForSheetId = null; S._setupAgSheetId = null;
+  $('setupForSel').value = ''; $('setupAgName').value = ''; show('setupAgNameRow', false); $('setupAgSel').value = ''; $('setupForName').value = ''; show('setupForNameRow', false);
+  show('setupForSheetRow', false); show('setupAgSheetRow', false);
   const std = ['40', '35', '30', '25', '20', '7', '10'], hv = String(S.settings.half || '40');
   if (std.includes(hv)) { $('setupHalf').value = hv; show('customHalfRow', false); $('customHalfVal').value = ''; } else { $('setupHalf').value = 'custom'; show('customHalfRow', true); $('customHalfVal').value = hv; }
   $('setupDir').value = S.settings.dir; $('setupYC').value = '10'; show('customYCRow', false); $('customYCVal').value = '';
-  renderSetupTeams();
-  setTimeout(() => { if (S._setupForTeamName) { const t = S.teams.find(t => t.name === S._setupForTeamName); if (t) $('setupForSel').value = t.id; } }, 50);
+  renderSetupTeams(); renderOppSuggest();
+  const t = (typeof presetTeamId === 'string' && S.teams.find(x => x.id === presetTeamId)) || T.defaultTeam(S.teams);   // the default team (and its latest sheet) is ready to go
+  if (t) selectSetupTeam('for', t.id);
   openPage('pg-setup');
 }
 function renderSetupTeams() {
   const opts = '<option value="">Choose a saved team…</option>' + S.teams.map(t => `<option value="${esc(U.safeId(t.id))}">${esc(t.name)}</option>`).join('') + '<option value="_other">Type a team name or search England clubs…</option>';
   $('setupForSel').innerHTML = opts; $('setupAgSel').innerHTML = opts;
 }
+/** Choose a saved team for a side exactly as if it had been picked in the list. */
+function selectSetupTeam(side, id) { $(side === 'for' ? 'setupForSel' : 'setupAgSel').value = id; onSetupTeamSelect(side, id); }
 function onSetupTeamSelect(side, id) {
   const isFor = side === 'for', row = $(isFor ? 'setupForNameRow' : 'setupAgNameRow');
-  const set = (name, squad, kick) => { if (isFor) { S._setupForTeamName = name; S.mySquad = squad; S._setupForTeamKickers = kick; } else { S._setupAgTeamName = name; S.oppSquad = squad; S._setupOppTeamKickers = kick; } };
-  if (id === '_other') { set('', [], []); row.style.display = ''; setTimeout(() => $(isFor ? 'setupForName' : 'setupAgName').focus(), 50); return; }
+  const set = (name, squad, kick, tid, sid) => { if (isFor) { S._setupForTeamName = name; S.mySquad = squad; S._setupForTeamKickers = kick; S._setupForTeamId = tid; S._setupForSheetId = sid; } else { S._setupAgTeamName = name; S.oppSquad = squad; S._setupOppTeamKickers = kick; S._setupAgTeamId = tid; S._setupAgSheetId = sid; } };
+  show(isFor ? 'setupForSheetRow' : 'setupAgSheetRow', false);
+  if (id === '_other') { set('', [], [], null, null); row.style.display = ''; setTimeout(() => $(isFor ? 'setupForName' : 'setupAgName').focus(), 50); return; }
   row.style.display = 'none';
-  if (!id) { set('', [], []); return; }
-  const t = S.teams.find(x => x.id === id);
-  if (t) set(t.name, JSON.parse(JSON.stringify(t.squad || [])), JSON.parse(JSON.stringify(t.kickers || [])));
+  if (!id) { set('', [], [], null, null); return; }
+  const t = S.teams.find(x => x.id === id); if (!t) { set('', [], [], null, null); return; }
+  const sh = T.latestSheet(t);   // most recently used / saved sheet is offered first
+  set(t.name, clone(sh ? sh.squad : (t.squad || [])), clone(sh ? sh.kickers : (t.kickers || [])), t.id, sh ? sh.id : null);
+  renderSetupSheets(side, t, sh ? sh.id : null);
+}
+function renderSetupSheets(side, team, selId) {
+  const isFor = side === 'for', list = T.sheetsOf(team), sel = $(isFor ? 'setupForSheet' : 'setupAgSheet');
+  if (!list.length) { show(isFor ? 'setupForSheetRow' : 'setupAgSheetRow', false); return; }
+  sel.innerHTML = list.map(x => `<option value="${esc(U.safeId(x.id))}">${esc(x.name)} · ${x.squad.length} players</option>`).join(''); sel.value = selId || list[0].id;
+  show(isFor ? 'setupForSheetRow' : 'setupAgSheetRow', true);
+}
+function onSetupSheetSelect(side, id) {
+  const isFor = side === 'for', t = S.teams.find(x => x.id === (isFor ? S._setupForTeamId : S._setupAgTeamId)); if (!t) return;
+  const sh = T.findSheet(t, id); if (!sh) return;
+  if (isFor) { S.mySquad = clone(sh.squad); S._setupForTeamKickers = clone(sh.kickers); S._setupForSheetId = sh.id; } else { S.oppSquad = clone(sh.squad); S._setupOppTeamKickers = clone(sh.kickers); S._setupAgSheetId = sh.id; }
+}
+/** Previous opponents (from saved match history, so available offline) as one-tap suggestions. */
+function renderOppSuggest() {
+  const c = $('oppSuggest'); if (!c) return; const names = T.recentOpponents(store.getHistory(), S.teams, 6); S._oppNames = names;
+  if (!names.length) { c.innerHTML = ''; c.style.display = 'none'; return; }
+  c.style.display = ''; c.innerHTML = '<div class="lbl">Previous opponents</div>' + names.map((n, i) => `<button type="button" class="chip" data-act="oppPick" data-i="${i}">${esc(n)}</button>`).join('');
+}
+function oppPick(i) {
+  const n = (S._oppNames || [])[i]; if (!n) return;
+  const t = S.teams.find(x => T.nameKey(x.name) === T.nameKey(n));
+  if (t) { selectSetupTeam('against', t.id); return; }
+  $('setupAgSel').value = '_other'; onSetupTeamSelect('against', '_other'); $('setupAgName').value = n; S._setupAgTeamName = n;
 }
 function handleKickoffToggle(side) { const f = $('toggleFor'), a = $('toggleAg'); if (f.checked && a.checked) { if (side === 'for') a.checked = false; else f.checked = false; } }
 function onHalfDurChange() { show('customHalfRow', $('setupHalf').value === 'custom'); }
@@ -749,14 +843,16 @@ function saveTeamFromSheet() {
   if (S.inlineSheetSide === 'for') teamName = $('setupForSel').value === '_other' ? $('setupForName').value.trim() : (S._setupForTeamName || '');
   else teamName = (!$('setupAgSel').value || $('setupAgSel').value === '_other') ? $('setupAgName').value.trim() : (S._setupAgTeamName || '');
   if (!teamName) { toast('Enter a team name on the match setup page first'); return; }
-  const existing = S.teams.find(t => t.name.toLowerCase() === teamName.toLowerCase());
+  const kickers = clone(S._inlineTeamKickers || []), existing = S.teams.find(t => T.nameKey(t.name) === T.nameKey(teamName));
+  const nameSheet = () => 'Sheet ' + new Date().toLocaleDateString('en-GB');
   if (existing) {
-    askConfirm('Update saved team?', `Replace the saved squad for "${existing.name}" with this one?`, 'Update', () => {
-      existing.squad = squad; existing.kickers = S._inlineTeamKickers || []; saveTeams(); renderHome(); toast('Team updated');
+    askConfirm('Save to this team?', `Save this team sheet to "${existing.name}" as a new sheet (your other saved sheets are kept)?`, 'Save sheet', () => {
+      const r = T.saveSheet(existing, { name: nameSheet(), squad, kickers }, Date.now()); if (r.error) { toast('A team can keep up to ' + T.MAX_SHEETS + ' sheets.'); return; }
+      saveTeams(); renderHome(); toast('Team sheet saved');
     });
     return;
   }
-  const t = { id: U.newId('t'), name: teamName, league: '', squad, kickers: S._inlineTeamKickers || [] };
+  const t = { id: U.newId('t'), name: teamName, league: '', squad: [], kickers: [] }; T.saveSheet(t, { name: 'Main squad', squad, kickers }, Date.now());
   S.teams.push(t); saveTeams(); renderHome(); renderSetupTeams();
   if (S.inlineSheetSide === 'for') { S._setupForTeamName = teamName; setTimeout(() => { $('setupForSel').value = t.id; show('setupForNameRow', false); }, 50); }
   toast('Team saved');
@@ -771,18 +867,53 @@ function loadScript(src) {
 function triggerSheetUpload(side) { S.inlineSheetSide = side; const inp = $('sheetFileInput'); inp.value = ''; inp.click(); }
 async function handleSheetFileUpload(e) {
   const file = e.target.files && e.target.files[0]; if (!file) return;
-  showUploadStatus('Reading file…');
+  const side = S.inlineSheetSide;
+  toast('Reading file…', 1500);
   try {
     const name = file.name.toLowerCase(); let text = '';
     if (name.endsWith('.pdf')) text = await extractPdfText(file);
     else if (name.endsWith('.docx')) text = await extractDocxText(file);
     else if (name.endsWith('.txt')) text = await file.text();
-    else { showUploadStatus('Please choose a .pdf, .docx or .txt file'); return; }
-    const squad = SQUAD.parseSquad(text);
-    if (!squad.length) { showUploadStatus('Could not find players in that file. You can type the team sheet in manually.'); setTimeout(hideUploadStatus, 4500); return; }
-    openTeamSheetForSetup(S.inlineSheetSide);
-    setTimeout(() => { squad.forEach(p => { const i = $('squadGridInline').querySelector('#sq_' + p.num); if (i) i.value = p.name; }); showUploadStatus('Imported ' + squad.length + ' players — please check the names'); setTimeout(hideUploadStatus, 3500); }, 200);
-  } catch (err) { console.error('Teamsheet import failed', err); showUploadStatus('Could not read that file. You can type the team sheet in manually.'); setTimeout(hideUploadStatus, 4500); }
+    else { toast('Please choose a .pdf, .docx or .txt file', 4000); return; }
+    const res = SQUAD.parseSquadDetailed(text), squad = res.players;
+    if (!squad.length) { toast('Could not find players in that file. You can type the team sheet in manually.', 5000); return; }
+    openImportReview(squad, side, res.warnings);
+  } catch (err) { console.error('Teamsheet import failed', err); toast('Could not read that file. You can type the team sheet in manually.', 5000); }
+}
+/** Review screen: nothing is added until the coach confirms. Duplicates, bad numbers and replacements are flagged. */
+function currentSquadFor(side) { return side === 'edit' ? readSquad($('pg-team-edit')) : ((side === 'for' ? S.mySquad : S.oppSquad) || []); }
+function openImportReview(parsed, side, warnings) {
+  S._ir = { side, rows: T.reviewImport(parsed, currentSquadFor(side)) };
+  const list = $('irList'); list.textContent = '';
+  const flagText = { number: 'Shirt number must be 1–23.', duplicate: 'This number appears more than once.', replaces: 'Replaces the name already on this number.', name: 'Name looks too short.' };
+  S._ir.rows.forEach((r, i) => {
+    const row = document.createElement('div'); row.className = 'ir-row';
+    const cb = document.createElement('input'); cb.type = 'checkbox'; cb.checked = r.include; cb.id = 'ir_c' + i; cb.setAttribute('aria-label', 'Include ' + (r.name || 'player ' + (i + 1)));
+    const num = document.createElement('input'); num.type = 'text'; num.inputMode = 'numeric'; num.id = 'ir_n' + i; num.value = r.num; num.maxLength = 2; num.setAttribute('aria-label', 'Shirt number');
+    const nm = document.createElement('input'); nm.type = 'text'; nm.id = 'ir_m' + i; nm.value = r.name; nm.maxLength = 40; nm.setAttribute('aria-label', 'Player name');
+    row.append(cb, num, nm); list.appendChild(row);
+    if (r.flags.length) { const f = document.createElement('div'); f.className = 'ir-flag'; f.textContent = r.flags.map(x => flagText[x]).join(' '); list.appendChild(f); }
+  });
+  gset('irNote', 'textContent', S._ir.rows.length + ' players found. ' + (warnings && warnings.length ? warnings.join(' ') + ' ' : '') + 'Nothing is saved until you confirm. Fix any name or number, and untick anyone who should not be added. ' + (side === 'edit' ? '' : 'Players are added to this match; use "Save to team" in the team sheet to keep them.'));
+  openOvl('ovl-import-review');
+}
+function cancelImportReview() { closeOvl('ovl-import-review'); S._ir = null; }
+function confirmImportReview() {
+  if (!S._ir) return; const picked = [], seen = {};
+  for (let i = 0; i < S._ir.rows.length; i++) {
+    if (!$('ir_c' + i).checked) continue;
+    const num = parseInt($('ir_n' + i).value, 10), name = $('ir_m' + i).value.trim();
+    if (!(num >= 1 && num <= 23)) { toast('Shirt numbers must be between 1 and 23.', 4000); return; }
+    if (seen[num]) { toast('Number ' + num + ' is used twice. Change one or untick it.', 4000); return; }
+    if (name.length < 1) { toast('Every selected player needs a name.', 4000); return; }
+    seen[num] = 1; picked.push({ num, name });
+  }
+  if (!picked.length) { toast('No players selected.', 3000); return; }
+  const side = S._ir.side, merged = currentSquadFor(side).filter(p => !seen[p.num]).concat(picked).sort((a, b) => a.num - b.num);
+  closeOvl('ovl-import-review'); S._ir = null;
+  if (side === 'edit') { renderSquadGrid(merged, false); toast(picked.length + ' players added — press Save to keep them', 4500); return; }
+  if (side === 'for') S.mySquad = merged; else S.oppSquad = merged;
+  openTeamSheetForSetup(side); toast(picked.length + ' players added to this match', 3500);
 }
 async function extractPdfText(file) {
   if (typeof pdfjsLib === 'undefined') await loadScript('vendor/pdf.min.js');
@@ -1026,6 +1157,14 @@ function startMatch() {
   M = E.create({ myTeam, opp, halfMins, ycMins, dir: $('setupDir').value, kickoffTeam: $('toggleAg').checked && !$('toggleFor').checked ? 'against' : 'for',
     mySquad: S.mySquad || [], oppSquad: S.oppSquad || [], myKickers: S._setupForTeamKickers || [], oppKickers: S._setupOppTeamKickers || [] }, Date.now());
   M.owner = S.scope || null; _clockTxt = null; _cardSig = ''; S._warnedQuota = false;
+  { // remember which saved sheets were used: they are offered first next time. The match keeps its OWN copy of the players (engine.create).
+    let touched = false; const now = Date.now();
+    [['for', S._setupForTeamId, S._setupForSheetId], ['against', S._setupAgTeamId, S._setupAgSheetId]].forEach(([side, tid, sid]) => {
+      const t = tid && S.teams.find(x => x.id === tid); if (!t || !sid) return; const sh = T.touchSheet(t, sid, now);
+      if (sh) { touched = true; if (side === 'for') M.mySheet = { id: sh.id, name: sh.name }; else M.oppSheet = { id: sh.id, name: sh.name }; }
+    });
+    if (touched) saveTeams();
+  }
   gset('matchTitle', 'textContent', `${M.myTeam} vs ${M.opp}`); gset('scoreMyName', 'textContent', M.myTeam); gset('scoreOppName', 'textContent', M.opp);
   closePage('pg-setup'); openPage('pg-match'); renderTl(); syncMatchUI(); persistMatch();
 }
@@ -1399,12 +1538,25 @@ async function importBackupFile(e) {
 // CLUB AUTOCOMPLETE (optional; silently disabled when offline)
 // ════════════════════════════════════════════════════════
 let _acTimer = null, _acInput = null, _acList = [];
+function localClubSuggestions(q, remote) {
+  return T.suggest(q, { teams: S.teams, opponents: T.recentOpponents(store.getHistory(), S.teams, 40), cache: store.getClubCache(), remote }, 8);
+}
+/** Suggestions come first from this phone (own clubs/teams, previous opponents, earlier search results), so they work offline; online results are added. */
 function initClubAutocomplete(inputId) {
   const inp = $(inputId); if (!inp) return;
-  inp.addEventListener('input', function () { clearTimeout(_acTimer); const q = this.value.trim(); if (q.length < 2 || !online || !online.available()) { hideClubAc(); return; } _acTimer = setTimeout(() => fetchClubAc(inp, q), 300); });
+  inp.addEventListener('input', function () {
+    clearTimeout(_acTimer); const q = this.value.trim(); if (q.length < 2) { hideClubAc(); return; }
+    const local = localClubSuggestions(q); if (local.length) renderClubAc(inp, local); else hideClubAc();
+    if (!online || !online.available() || isOffline()) return;
+    _acTimer = setTimeout(() => fetchClubAc(inp, q), 300);
+  });
   inp.addEventListener('blur', () => setTimeout(hideClubAc, 300));
 }
-async function fetchClubAc(inp, q) { const names = await online.searchClubs(q); if (!names.length || document.activeElement !== inp) { hideClubAc(); return; } renderClubAc(inp, names); }
+async function fetchClubAc(inp, q) {
+  const names = await online.searchClubs(q); if (names.length) store.addClubCache(names);
+  if (document.activeElement !== inp) { hideClubAc(); return; }
+  const all = localClubSuggestions(q, names); if (!all.length) { hideClubAc(); return; } renderClubAc(inp, all);
+}
 function renderClubAc(inp, names) {
   const drop = $('clubAcDrop'); if (!drop) return; _acInput = inp; _acList = names;
   const rect = inp.getBoundingClientRect(), vvh = window.visualViewport ? window.visualViewport.height : window.innerHeight, below = vvh - rect.bottom - 8, h = Math.min(220, names.length * 49);
@@ -1415,7 +1567,7 @@ function renderClubAc(inp, names) {
 function hideClubAc() { const d = $('clubAcDrop'); if (d) d.style.display = 'none'; _acInput = null; }
 document.addEventListener('pointerdown', e => {
   const it = e.target.closest && e.target.closest('#clubAcDrop .club-sug-item'); if (!it || !_acInput) return; e.preventDefault();
-  const name = _acList[+it.dataset.i]; if (name) { _acInput.value = name; if (_acInput.id === 'setupForName') S._setupForTeamName = name; else if (_acInput.id === 'setupAgName') S._setupAgTeamName = name; _acInput.focus(); } hideClubAc();
+  const name = _acList[+it.dataset.i]; if (name) { _acInput.value = name; if (_acInput.id === 'setupForName') S._setupForTeamName = name; else if (_acInput.id === 'setupAgName') S._setupAgTeamName = name; else if (_acInput.id === 'teTeamName' && !$('teClub').value.trim()) $('teClub').value = name; _acInput.focus(); } hideClubAc();
 });
 
 // ════════════════════════════════════════════════════════
@@ -1446,7 +1598,7 @@ function bindSettings() {
 /* Explicit registry of the functions markup may invoke via data-click / data-change / data-submit (no inline handlers,
  * so a strict Content-Security-Policy without 'unsafe-inline' scripts is possible). Names not listed here can never be called from markup. */
 const MARKUP_ACTIONS = {
-  claimChoice, discardPending, onToggleSyncNames, savePendingNow, sharePending, syncConsent, syncDismissConflict, syncNowClick, syncRestoreConflict, syncToggle, syncWipe,
+  cancelImportReview, claimChoice, confirmImportReview, discardPending, onSetupSheetSelect, saveSheetAsNew, setDefaultFromOptions, onToggleSyncNames, savePendingNow, sharePending, syncConsent, syncDismissConflict, syncNowClick, syncRestoreConflict, syncToggle, syncWipe,
   alertsExplainerChoice,
   applyClockDialog,
   authSubmit,
@@ -1561,7 +1713,7 @@ function init() {
   try { load(); } catch (e) { console.error('load failed', e); }
   renderHome(); bindSettings();
   try { RC.a11y.init(document); } catch (e) { console.error('a11y init failed', e); }
-  initClubAutocomplete('setupForName'); initClubAutocomplete('setupAgName');
+  initClubAutocomplete('setupForName'); initClubAutocomplete('setupAgName'); initClubAutocomplete('teClub'); initClubAutocomplete('teTeamName');
   try { restoreActiveMatch(); } catch (e) { console.error('restore failed', e); }
   initAuth().catch(e => { console.error('auth init failed', e); if (!S.scope) applyScope(null); });
 }

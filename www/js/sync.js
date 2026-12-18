@@ -38,7 +38,7 @@
   /** Removes every player name (squads, kickers, scorers, carded players). Team names are club names and stay. */
   function stripNames(kind, data) {
     var c = clone(data);
-    if (kind === 'team') { c.squad = stripSquad(c.squad); c.kickers = stripSquad(c.kickers); }
+    if (kind === 'team') { c.squad = stripSquad(c.squad); c.kickers = stripSquad(c.kickers); (c.sheets || []).forEach(function (sh) { sh.squad = stripSquad(sh.squad); sh.kickers = stripSquad(sh.kickers); }); }
     else if (kind === 'match') {
       ['mySquad', 'oppSquad', 'myKickers', 'oppKickers'].forEach(function (k) { if (Array.isArray(c[k])) c[k] = stripSquad(c[k]); });
       (c.evs || []).forEach(function (e) { ['scorerName', 'kickerName', 'playerName'].forEach(function (k) { if (k in e) e[k] = ''; }); });
@@ -155,7 +155,7 @@
             }
             // ── push ──
             s = st(); var ops = dirtyOps(s, snapshot(s));
-            if (!ops.length) break;
+            if (!ops.length || s.epoch == null) break;   // the server requires the epoch from a pull; without it we do not write
             var again = false;
             for (var i = 0; i < ops.length; i += BATCH) {
               var batch = ops.slice(i, i + BATCH);

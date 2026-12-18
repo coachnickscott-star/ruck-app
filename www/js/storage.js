@@ -48,10 +48,21 @@
     if (!t || typeof t !== 'object') return null;
     var name = String(t.name == null ? '' : t.name).trim();
     if (!name) return null;
-    return {
+    var out = {
       id: util.safeId(t.id) || util.newId('t'), name: name, league: String(t.league == null ? '' : t.league),
       squad: normSquad(t.squad), kickers: normSquad(t.kickers)
     };
+    // Optional, additive fields (club, default team, reusable team sheets). Absent in data written by older versions.
+    if (t.club != null && String(t.club).trim()) out.club = String(t.club).trim().slice(0, 40);
+    if (t.isDefault) out.isDefault = true;
+    var sheets = asArray(t.sheets).map(normSheet).filter(Boolean).slice(0, 20);
+    if (sheets.length) out.sheets = sheets;
+    return out;
+  }
+  function normSheet(s) {
+    if (!s || typeof s !== 'object') return null;
+    return { id: util.safeId(s.id) || util.newId('s'), name: String(s.name == null ? '' : s.name).trim().slice(0, 40) || 'Team sheet',
+      squad: normSquad(s.squad), kickers: normSquad(s.kickers), updatedAt: Number.isFinite(+s.updatedAt) ? +s.updatedAt : 0, usedAt: Number.isFinite(+s.usedAt) ? +s.usedAt : 0 };
   }
   function normEvent(e) {
     if (!e || typeof e !== 'object') return null;
@@ -77,6 +88,7 @@
     ['mySquad', 'oppSquad'].forEach(function (k) { if (Array.isArray(m[k]) && m[k].length) rec[k] = normSquad(m[k]); });
     ['myKickers', 'oppKickers'].forEach(function (k) { if (Array.isArray(m[k]) && m[k].length) rec[k] = normSquad(m[k]); });
     if (m.editedAt) rec.editedAt = m.editedAt;
+    if (m.mySheet && m.mySheet.id) rec.mySheet = { id: util.safeId(m.mySheet.id), name: String(m.mySheet.name || '').slice(0, 40) };
     return rec;
   }
 
@@ -184,6 +196,13 @@
     function getTeams() { return scope ? asArray(readJSON(sk('teams'), [])).map(normTeam).filter(Boolean) : []; }
     function setTeams(arr) { return scope ? writeJSON(sk('teams'), asArray(arr).map(normTeam).filter(Boolean)) : NO_ACCOUNT; }
     // settings
+    /** Club names returned by earlier online searches, kept so suggestions work offline. Public club names only; device-wide, not account data. */
+    function getClubCache() { var c = readJSON('rk3_clubcache', []); return Array.isArray(c) ? c.filter(function (x) { return typeof x === 'string'; }).slice(0, 300) : []; }
+    function addClubCache(names) {
+      var cur = getClubCache(), seen = {}; cur.forEach(function (n) { seen[n.toLowerCase()] = 1; });
+      (names || []).forEach(function (n) { n = String(n || '').trim().slice(0, 60); if (n && !seen[n.toLowerCase()]) { seen[n.toLowerCase()] = 1; cur.unshift(n); } });
+      return writeJSON('rk3_clubcache', cur.slice(0, 300));
+    }
     function getSettings() { var s = readJSON(K.settings, {}); return Object.assign({}, DEFAULT_SETTINGS, s && typeof s === 'object' ? s : {}); }
     function setSettings(o) { return writeJSON(K.settings, o); }
     // history — no truncation, de-duplicated by match id
@@ -353,6 +372,7 @@
       getTeams: getTeams, setTeams: setTeams, getSettings: getSettings, setSettings: setSettings,
       getHistory: getHistory, setHistory: setHistory, addMatch: addMatch, updateMatch: updateMatch, deleteMatch: deleteMatch,
       getActiveMatch: getActiveMatch, setActiveMatch: setActiveMatch, clearActiveMatch: clearActiveMatch,
+      getClubCache: getClubCache, addClubCache: addClubCache,
       getFixtures: getFixtures, setFixtures: setFixtures, getFixturesUrl: getFixturesUrl,
       getAccount: getAccount, setAccount: setAccount, markVerified: markVerified, getLastEmail: getLastEmail, setLastEmail: setLastEmail, eraseAll: eraseAll, exportAll: exportAll, importAll: importAll
     };

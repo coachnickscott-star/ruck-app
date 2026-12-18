@@ -89,7 +89,7 @@ html,body{height:100%;touch-action:manipulation;font-family:-apple-system,'Inter
 .field:last-child{border-bottom:none}
 .field label{display:block;font-size:11px;font-weight:600;color:var(--lbl3);
   padding-top:9px;margin-bottom:2px;text-transform:uppercase;letter-spacing:.5px}
-.field input{width:100%;padding:4px 0 9px;font-size:17px;color:var(--lbl);
+.field input{width:100%;min-height:44px;box-sizing:border-box;padding:4px 0 9px;font-size:17px;color:var(--lbl);
   background:transparent;border:none;outline:none;font-family:inherit}
 .field input::placeholder{color:var(--lbl4)}
 .field select{width:100%;min-height:44px;padding:4px 0 9px;font-size:17px;color:var(--lbl);
@@ -512,12 +512,27 @@ select.ed-in{-webkit-appearance:none;appearance:none;padding-right:36px;backgrou
 body.signed-out #app,body.signed-out .page{visibility:hidden}
 body.signed-out #pg-auth,body.signed-out #pg-privacy{visibility:visible}
 .auth-save-note{background:var(--fill);border-radius:var(--r);padding:10px 12px;font-size:13px;line-height:1.4;color:var(--lbl);margin-bottom:12px}
+.sheet-row{display:flex;align-items:center;gap:6px;padding:6px 12px 6px 18px;border-bottom:.5px solid var(--sep)}
+.sheet-row .sh-name{flex:1;min-width:0;font-size:15px;color:var(--lbl);background:none;border:none;text-align:left;font-family:inherit;min-height:44px;cursor:pointer}
+.sheet-row .sh-name small{display:block;font-size:12px;color:var(--lbl3)}
+.sheet-row.cur .sh-name{font-weight:700;color:var(--blue)}
+.sheet-row button.sh-b{min-width:44px;min-height:44px;border:1px solid var(--sep);background:transparent;color:var(--lbl);border-radius:var(--r);font-family:inherit;font-size:13px;font-weight:600;cursor:pointer}
+.sheet-row button.sh-b.d{color:var(--red)}
+.sq-sec{grid-column:1/-1;font-size:12px;font-weight:700;letter-spacing:.4px;text-transform:uppercase;color:var(--lbl2);padding:6px 2px 0}
+.opp-chips{display:flex;flex-wrap:wrap;gap:8px;padding:8px 18px 12px}
+.opp-chips .chip{min-height:44px;padding:0 14px;border:none;border-radius:22px;background:var(--fill2);color:var(--lbl);font-family:inherit;font-size:14px;cursor:pointer}
+.opp-chips .lbl{width:100%;font-size:12px;color:var(--lbl3)}
+.def-pill{display:inline-block;margin-left:6px;padding:1px 7px;border-radius:9px;background:var(--blue);color:var(--on-accent);font-size:11px;font-weight:700;vertical-align:middle}
+.ir-row{display:grid;grid-template-columns:44px 52px 1fr;gap:8px;align-items:center;padding:4px 14px;border-bottom:.5px solid var(--sep)}
+.ir-row input[type=text]{min-height:44px;font-size:16px;border:.5px solid var(--sep);border-radius:6px;padding:4px 8px;background:var(--card);color:var(--lbl);font-family:inherit;width:100%;box-sizing:border-box}
+.ir-row input[type=checkbox]{width:24px;height:24px;margin:10px}
+.ir-flag{grid-column:2/-1;font-size:12px;color:var(--orange,#b45309);padding:0 0 4px}
 .held-card{margin:10px 12px 0;background:var(--card);box-shadow:var(--sh);border-radius:var(--r);padding:14px 16px}
 .held-t{font-size:15px;font-weight:700;color:var(--lbl);margin-bottom:3px}
 .held-s{font-size:13px;color:var(--lbl3);line-height:1.4;margin-bottom:10px}
 .held-btn{width:100%;padding:12px;border:none;border-radius:var(--r);background:var(--blue);color:var(--on-accent);font-size:15px;font-weight:600;font-family:inherit;cursor:pointer;min-height:44px;margin-top:6px}
-.held-btn.sec{background:var(--fill2);color:var(--lbl);font-weight:500}
-.held-btn.danger{background:var(--fill2);color:var(--red);font-weight:500}
+.held-btn.sec{background:transparent;border:1px solid var(--sep);color:var(--lbl);font-weight:500}
+.held-btn.danger{background:transparent;border:1px solid var(--sep);color:var(--red);font-weight:500}
 .ft-note{font-size:13px;color:var(--lbl2);line-height:1.4;margin:-6px 0 12px}
 .sync-conf{padding:10px 16px;border-top:.5px solid var(--sep);font-size:13px;color:var(--lbl2);line-height:1.4}
 .sync-conf button{margin:6px 8px 0 0;padding:8px 12px;min-height:44px;border:none;border-radius:var(--r);background:var(--fill2);color:var(--lbl);font-family:inherit;font-size:13px;font-weight:600;cursor:pointer}
@@ -660,7 +675,8 @@ body.signed-out #pg-auth,body.signed-out #pg-privacy{visibility:visible}
   <div class="dlg-box">
     <div class="dlg-title">Delete Account</div>
     <div class="dlg-sub">This permanently deletes your RugbyCoach.AI account (your email and sign-in). It needs an internet connection and cannot be undone. After deleting, you will need a new account to use the app.</div>
-    <label style="display:flex;gap:10px;align-items:flex-start;padding:4px 18px 12px;font-size:13px;color:var(--lbl2);line-height:1.4;text-align:left"><input type="checkbox" id="delEraseLocal" style="margin-top:2px"><span>Also erase my teams, match history and settings from this device. If unticked they stay on this device (export a backup first in Settings).</span></label>
+    <label style="display:flex;gap:10px;align-items:flex-start;padding:4px 18px 12px;font-size:13px;color:var(--lbl2);line-height:1.4;text-align:left"><input type="checkbox" id="delEraseLocal" checked style="margin-top:2px;width:22px;height:22px"><span>Also erase this account's teams, team sheets, match history and settings from this device (recommended). If unticked they stay on this phone and the next account created here can claim them.</span></label>
+    <div style="padding:0 18px 12px"><button class="edit-sheet-btn" style="margin:0;width:100%;border:1px solid var(--sep);border-radius:var(--r)" data-click="exportBackup">Export a backup file first</button></div>
     <div class="dlg-btns">
       <button class="dlg-cancel" data-click="closeDlg" data-args='["dlg-delete-account"]'>Cancel</button>
       <button class="dlg-ok" style="background:var(--red)" data-click="deleteAccount">Delete</button>
@@ -758,19 +774,31 @@ body.signed-out #pg-auth,body.signed-out #pg-privacy{visibility:visible}
       <div class="card">
         <div class="sec-hdr">Team Details</div>
         <div class="field"><label for="teTeamName">Team Name</label><input id="teTeamName" type="text" placeholder="e.g. Reading RFC 1st XV" maxlength="30"></div>
+        <div class="field"><label for="teClub">Club</label><input id="teClub" type="text" placeholder="Start typing your club…" maxlength="40" autocomplete="off"></div>
         <div class="field"><label for="teLeague">League / Competition</label><input id="teLeague" type="text" placeholder="e.g. Counties 1 Southern North" maxlength="40"></div>
+        <label class="set-row" for="teDefault"><span class="set-row-t">Default team<small>Pre-selected, with its latest team sheet, when you start a match</small></span><span class="toggle-wrap"><input type="checkbox" id="teDefault"><span class="toggle-slider"></span></span></label>
+      </div>
+      <div class="card" id="sheetsCard">
+        <div class="sec-hdr">Saved team sheets</div>
+        <div id="sheetList"></div>
+        <div class="field"><label for="teSheetName">Sheet name</label><input id="teSheetName" type="text" maxlength="40" placeholder="e.g. Saturday 1st XV"></div>
+        <div style="display:flex;gap:8px;padding:8px 12px 12px">
+          <button class="edit-sheet-btn" style="flex:1;margin:0" data-click="saveSheetAsNew">Save as new sheet</button>
+          <button class="edit-sheet-btn" style="flex:1;margin:0;border:1px solid var(--sep);border-radius:var(--r)" data-click="triggerSheetUpload" data-args='["edit"]'>Import from file…</button>
+        </div>
+        <div style="padding:0 18px 12px;font-size:12px;color:var(--lbl3);line-height:1.4">Tap a sheet to load it, edit the grid below, then <b>Save</b> to update it. Matches keep their own copy, so changing a sheet never changes a past match.</div>
       </div>
       <div class="card">
         <div style="display:flex;align-items:center;justify-content:space-between;padding:11px 18px 6px">
           <div class="sec-hdr" style="padding:0">Team Sheet</div>
-          <button style="font-size:13px;font-weight:500;color:var(--blue);background:none;border:none;cursor:pointer;font-family:inherit" data-click="autoFillNums">Auto-fill #1–15</button>
+          <button style="font-size:13px;font-weight:500;color:var(--blue);background:none;border:none;cursor:pointer;font-family:inherit;min-height:44px;padding:0 6px" data-click="autoFillNums">Auto-fill #1–15</button>
         </div>
         <div class="squad-grid" id="squadGrid"></div>
       </div>
       <div class="card">
         <div style="display:flex;align-items:center;justify-content:space-between;padding:11px 18px 6px">
           <div class="sec-hdr" style="padding:0">Kickers</div>
-          <button style="font-size:13px;font-weight:500;color:var(--blue);background:none;border:none;cursor:pointer;font-family:inherit" data-click="openAddKickerDialog">Add a kicker</button>
+          <button style="font-size:13px;font-weight:500;color:var(--blue);background:none;border:none;cursor:pointer;font-family:inherit;min-height:44px;padding:0 6px" data-click="openAddKickerDialog">Add a kicker</button>
         </div>
         <div id="kickersList" style="padding:8px 0"></div>
       </div>
@@ -796,6 +824,7 @@ body.signed-out #pg-auth,body.signed-out #pg-privacy{visibility:visible}
           </select>
           <span class="chv">›</span>
         </div>
+        <div class="field" id="setupForSheetRow" style="display:none"><label for="setupForSheet">Team sheet</label><select id="setupForSheet" data-change="onSetupSheetSelect" data-args='["for","$value"]' style="width:100%;padding:4px 0 9px;font-size:17px;color:var(--lbl);background:transparent;border:none;outline:none;-webkit-appearance:none;font-family:inherit;cursor:pointer"></select><span class="chv">›</span></div>
         <div class="field" id="setupForNameRow" style="display:none"><label for="setupForName">Team Name</label><input id="setupForName" type="text" placeholder="e.g. Reading RFC" maxlength="25"></div>
         <div class="toggle-row">
           <div class="toggle-lbl">Kick off</div>
@@ -803,7 +832,7 @@ body.signed-out #pg-auth,body.signed-out #pg-privacy{visibility:visible}
         </div>
         <div style="display:flex;gap:8px;padding:0 12px 12px">
           <button class="edit-sheet-btn" style="flex:1;margin:0" data-click="openTeamSheetForSetup" data-args='["for"]'>Edit team sheet</button>
-          <button class="edit-sheet-btn" style="flex:1;margin:0;background:var(--fill2);border-radius:var(--r);display:none" data-click="triggerSheetUpload" data-args='["for"]'>↑ Upload</button>
+          <button class="edit-sheet-btn" style="flex:1;margin:0;border:1px solid var(--sep);border-radius:var(--r)" data-click="triggerSheetUpload" data-args='["for"]'>Import file…</button>
         </div>
       </div>
       <div class="setup-team-card" id="setupTeamAgCard">
@@ -816,14 +845,16 @@ body.signed-out #pg-auth,body.signed-out #pg-privacy{visibility:visible}
           </select>
           <span class="chv">›</span>
         </div>
+        <div class="field" id="setupAgSheetRow" style="display:none"><label for="setupAgSheet">Team sheet</label><select id="setupAgSheet" data-change="onSetupSheetSelect" data-args='["against","$value"]' style="width:100%;padding:4px 0 9px;font-size:17px;color:var(--lbl);background:transparent;border:none;outline:none;-webkit-appearance:none;font-family:inherit;cursor:pointer"></select><span class="chv">›</span></div>
         <div class="field" id="setupAgNameRow" style="display:none"><label for="setupAgName">Team Name</label><input id="setupAgName" type="text" placeholder="e.g. Henley RFC" maxlength="25"></div>
+        <div class="opp-chips" id="oppSuggest" role="group" aria-label="Previous opponents"></div>
         <div class="toggle-row">
           <div class="toggle-lbl">Kick off</div>
           <label class="toggle-wrap"><input type="checkbox" id="toggleAg" aria-label="Kick-off: second team" data-change="handleKickoffToggle" data-args='["against"]'><div class="toggle-slider"></div></label>
         </div>
         <div style="display:flex;gap:8px;padding:0 12px 12px">
           <button class="edit-sheet-btn" style="flex:1;margin:0" data-click="openTeamSheetForSetup" data-args='["against"]'>Edit team sheet</button>
-          <button class="edit-sheet-btn" style="flex:1;margin:0;background:var(--fill2);border-radius:var(--r);display:none" data-click="triggerSheetUpload" data-args='["against"]'>↑ Upload</button>
+          <button class="edit-sheet-btn" style="flex:1;margin:0;border:1px solid var(--sep);border-radius:var(--r)" data-click="triggerSheetUpload" data-args='["against"]'>Import file…</button>
         </div>
       </div>
       <div class="card">
@@ -999,7 +1030,7 @@ body.signed-out #pg-auth,body.signed-out #pg-privacy{visibility:visible}
       <p>Your sign-in session is stored in your device's secure storage (iOS Keychain / Android Keystore). After signing in once, the app can be used offline for up to 30 days; it re-confirms your account with our server whenever it is online. Signing out removes the session from your device.</p>
 
       <h3>Data stored on your device</h3>
-      <p>Teams, squads, fixtures and match history are stored on your device, separately for each account that signs in on it, so one account cannot open another's data in the app. This data is not encrypted by the app itself; it is protected by your device's passcode and iOS data protection. Signing out does not delete it. It is removed only if you delete the app, or tick &ldquo;erase my teams, match history and settings from this device&rdquo; when deleting your account.</p>
+      <p>Teams, squads, reusable team sheets, fixtures and match history are stored on your device, separately for each account that signs in on it, so one account cannot open another's data in the app. This data is not encrypted by the app itself; it is protected by your device's passcode and iOS data protection. Signing out does not delete it. It is removed if you delete the app, or when you delete your account (the account-deletion screen offers a backup file first and erases this account's data from the device unless you untick the option).</p>
 
       <h3>Cloud backup (free, when available)</h3>
       <p>If you turn on cloud backup, your teams, squads, finished matches and a few settings (match length, count direction, appearance, screen-on and haptics) are copied to your account on our Supabase database so they can be restored on a new phone. Squads and match records can include player names, which are personal information about those players, some of whom may be children. You can choose to back up shirt numbers only, without names, and you should only enter names you are entitled to record. Only your account can read your backup (enforced by row-level security in the database). It is encrypted in transit and at rest by Supabase but is not end-to-end encrypted, so we are technically able to access it. You can delete your cloud data at any time in Settings → Cloud backup, and it is erased when you delete your account. The live match you are tracking is never uploaded while it is in progress.</p>
@@ -1044,6 +1075,9 @@ body.signed-out #pg-auth,body.signed-out #pg-privacy{visibility:visible}
       <h3>Your Teams</h3>
       <p>Tap <strong>Teams</strong> on the home screen to create and manage your squads. Each team can hold a full squad of named players. Numbers 1–15 correspond to the standard rugby positions (1 Loosehead Prop → 15 Fullback), with space for replacements beyond that.</p>
       <p>Within a team, mark one or more players as your designated <strong>kicker</strong>. This means their name will auto-appear in the conversion and penalty goal dialogs during a match, saving you time in the heat of the game.</p>
+
+      <h3>Clubs, default team and team sheets</h3>
+      <p>Give a team a <strong>Club</strong> (suggestions come from your saved teams, past opponents and, when online, the club list; you can always type your own). Switch on <strong>Default team</strong> and that team, with its latest team sheet, is ready every time you start a match. A team can keep several <strong>saved team sheets</strong>: load, copy, edit and save them. Shirt numbers 1–15 are the starting XV and 16–23 the substitutes. <strong>Import from file</strong> reads a PDF, Word or text sheet on your phone and always shows a review screen before anything is added. Finished matches keep their own copy of the players, so later changes never alter past results.</p>
 
       <h3>Setting Up a Match</h3>
       <p><strong>Home / Away</strong> — select which team is playing at home and which is the visitor. This determines which team sheet opens when you log a scorer.</p>
@@ -1282,6 +1316,19 @@ body.signed-out #pg-auth,body.signed-out #pg-privacy{visibility:visible}
     </div>
   </div>
 
+  <div class="ovl" id="ovl-import-review" role="dialog" aria-modal="true" aria-labelledby="irTitle">
+    <div class="sheet" style="max-height:88vh;display:flex;flex-direction:column">
+      <div class="sh-handle"></div>
+      <div class="sh-title" id="irTitle">Check the imported players</div>
+      <div style="padding:0 18px 8px;font-size:13px;color:var(--lbl2);line-height:1.4" id="irNote">Nothing is saved until you confirm. Fix any name or number, and untick anyone who should not be added.</div>
+      <div id="irList" style="overflow-y:auto;flex:1"></div>
+      <div style="display:flex;flex-direction:column;gap:8px;padding:10px 12px 4px">
+        <button class="btn-primary" id="irOk" data-click="confirmImportReview">Add selected players</button>
+      </div>
+      <button class="sh-cancel" data-click="cancelImportReview">Cancel</button>
+    </div>
+  </div>
+
   <div class="ovl" id="ovl-team-options">
     <div class="sheet">
       <div class="sh-handle"></div>
@@ -1290,6 +1337,7 @@ body.signed-out #pg-auth,body.signed-out #pg-privacy{visibility:visible}
       <div style="display:flex;flex-direction:column;gap:8px;padding:0 12px 12px">
         <button class="btn-primary" data-click="startMatchWithTeam">Start match</button>
         <button style="font-family:inherit;font-size:15px;font-weight:500;padding:13px;background:var(--fill);color:var(--lbl);border:none;border-radius:var(--r);cursor:pointer;width:100%" data-click="editTeamFromOptions">Edit</button>
+        <button style="font-family:inherit;font-size:15px;font-weight:500;padding:13px;background:var(--fill);color:var(--lbl);border:none;border-radius:var(--r);cursor:pointer;width:100%" id="teamOptDefault" data-click="setDefaultFromOptions">Make default team</button>
         <button style="font-family:inherit;font-size:15px;font-weight:500;padding:13px;background:rgba(255,59,48,.12);color:var(--red);border:none;border-radius:var(--r);cursor:pointer;width:100%" data-click="deleteTeam">Delete team</button>
       </div>
       <button class="sh-cancel" data-click="closeOvl" data-args='["ovl-team-options"]'>Cancel</button>
@@ -1322,6 +1370,7 @@ body.signed-out #pg-auth,body.signed-out #pg-privacy{visibility:visible}
 <script src="js/storage.js"></script>
 <script src="js/ics.js"></script>
 <script src="js/squad.js"></script>
+<script src="js/teams.js"></script>
 <script src="js/session.js"></script>
 <script src="js/online.js"></script>
 <script src="js/native.js"></script>

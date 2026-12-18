@@ -230,10 +230,18 @@ test('delete account: server failure keeps the user signed in and data intact; s
   const { b, net } = await start({ boot: { seed: seedData() } });
   let status = 500; b.w.fetch = async () => ({ ok: status === 200, status });
   await b.w.deleteAccount(); await flush(); assert.match(b.$('toast').textContent, /could not delete/i); assert.ok(!gate(b)); assert.ok(b.w.localStorage.getItem(AUTH_KEY)); assert.equal(b.ev('store.getTeams().length'), 1);
-  status = 200; await b.w.deleteAccount(); await flush();
+  status = 200; b.w.confirmDeleteAccount(); b.$('delEraseLocal').checked = false; await b.w.deleteAccount(); await flush();   // the user chose to KEEP the data on the phone
   assert.ok(gate(b)); assert.equal(view(b), 'signup'); assert.equal(b.w.localStorage.getItem(AUTH_KEY), null); assert.equal(account(b), null); assert.equal(b.ev('S.scope'), null);
   assert.match(b.$('toast').textContent, /kept on this phone/);
   assert.equal(JSON.parse(b.w.localStorage.getItem('rk3_teams')).length, 1, 'released to the device pool, so a new account can claim it'); assert.equal(b.w.localStorage.getItem('rk3_claim'), null);
+});
+test('delete account: the dialog offers an export first and ERASES this account\'s local data by default; the device pool is not left claimable', async () => {
+  const { b } = await start({ boot: { seed: seedData() } });
+  b.w.confirmDeleteAccount(); assert.equal(b.$('delEraseLocal').checked, true, 'erase is the default');
+  assert.ok(b.$('dlg-delete-account').querySelector('[data-click="exportBackup"]'), 'export a backup file first');
+  b.w.fetch = async () => ({ ok: true, status: 200 }); await b.w.deleteAccount(); await flush();
+  assert.equal(scoped(b, 'teams'), null); assert.equal(scoped(b, 'hist'), null); assert.equal(b.w.localStorage.getItem('rk3_teams'), null, 'nothing left for the next account to claim');
+  assert.ok(gate(b));
 });
 test('delete account + "erase this phone" removes that account\'s teams, history and cached copies but not unrelated storage or another account\'s data', async () => {
   const other = { rk3u_other_teams: JSON.stringify([{ id: 'o1', name: 'Other', league: '', squad: [], kickers: [] }]) };

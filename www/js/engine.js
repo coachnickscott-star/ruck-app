@@ -430,6 +430,7 @@
       evs: JSON.parse(JSON.stringify(s.evs)),
       mySquad: JSON.parse(JSON.stringify(s.mySquad || [])), oppSquad: JSON.parse(JSON.stringify(s.oppSquad || [])),
       myKickers: JSON.parse(JSON.stringify(s.myKickers || [])), oppKickers: JSON.parse(JSON.stringify(s.oppKickers || [])),
+      mySheet: s.mySheet ? { id: String(s.mySheet.id), name: String(s.mySheet.name) } : undefined,   // which saved sheet was used (the players themselves are the copies above)
       date: new Date(s.createdAt).toLocaleDateString('en-GB')
     };
   }

@@ -69,7 +69,7 @@ test.describe('settings', () => {
     await page.evaluate(() => { store.setTeams([{ id: 'tm1', name: 'Backup FC', squad: [{ num: 1, name: 'Ann' }], kickers: [] }]); S.teams = store.getTeams(); renderHome(); });
     await page.locator('.home-cog').click();
     await page.evaluate(() => { navigator.canShare = undefined; });   // iPhones use the share sheet; force the file-download fallback so the artefact can be inspected
-    const [dl] = await Promise.all([page.waitForEvent('download'), page.locator('[data-click="exportBackup"]').click()]);
+    const [dl] = await Promise.all([page.waitForEvent('download'), page.locator('#pg-settings [data-click="exportBackup"]').click()]);
     const path = await dl.path(); const txt = fs.readFileSync(path, 'utf8'); const j = JSON.parse(txt);
     expect(dl.suggestedFilename()).toMatch(/^rugbycoach-backup-\d{4}-\d{2}-\d{2}\.json$/);
     expect(j.teams.map(t => t.name)).toContain('Backup FC'); expect(txt).not.toMatch(/access_token|refresh_token|password/i);

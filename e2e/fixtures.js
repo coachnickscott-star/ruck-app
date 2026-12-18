@@ -110,7 +110,7 @@ const ui = {
   async play(page) { await page.locator('#mainBtn').click(); await base.expect(page.locator('#mainBtn')).toHaveAttribute('aria-label', 'Pause clock'); },
   async pause(page) { await page.locator('#mainBtn').click(); await base.expect(page.locator('#mainBtn')).toHaveAttribute('aria-label', 'Resume clock'); },
   async pickTeam(page, side) { await page.locator(side === 'for' ? '#tpFor' : '#tpAg').click(); },
-  async pickPlayer(page, grid, n) { await page.locator(`#${grid} button[aria-label="Number ${n}"]`).click(); },
+  async pickPlayer(page, grid, n) { await page.locator(`#${grid} button`).filter({ has: page.locator(`.sc-n:text-is("${n}")`) }).first().click(); },   // works with or without player names (aria-label "Number 4 Ann")
   /** Try (+5) by player n; conv = 'made' | 'missed' | 'none' | 'later'. */
   async tryScore(page, side, n, conv = 'none', kicker = 10) {
     await page.locator('#b_try').click(); await ui.pickTeam(page, side); await ui.pickPlayer(page, 'scorerGrid', n);
