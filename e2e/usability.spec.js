@@ -19,8 +19,16 @@ async function smallTargets(page, scope = 'body') {
 }
 async function axe(page, label) {
   await page.waitForTimeout(350);           // let sheet/dialog transitions finish so colours are final
-  const r = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).disableRules(['region', 'landmark-one-main', 'page-has-heading-one']).analyze();
-  expect.soft(r.violations.map(v => v.id + ': ' + v.nodes.slice(0, 3).map(n => n.target.join(' ')).join(' | ')), label).toEqual([]);
+  // A sheet that is still fading (slow CPU) gives false contrast failures. Re-scan up to 3 times: a real violation persists, a transition does not.
+  let v = [];
+  for (let i = 0; i < 3; i++) {
+    await page.waitForFunction(() => document.getAnimations().length === 0, null, { timeout: 5000 }).catch(() => {});
+    await page.waitForTimeout(150 * (i + 1));
+    const r = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).disableRules(['region', 'landmark-one-main', 'page-has-heading-one']).analyze();
+    v = r.violations.map(x => x.id + ': ' + x.nodes.slice(0, 3).map(n => n.target.join(' ')).join(' | '));
+    if (!v.length) break;
+  }
+  expect.soft(v, label).toEqual([]);
 }
 const overflowX = page => page.evaluate(() => Math.max(0, document.documentElement.scrollWidth - innerWidth));
 

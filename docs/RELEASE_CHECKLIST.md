@@ -1,5 +1,8 @@
 # Release checklist (native build & App Store)
 
+> **1.0.1 release-candidate note (feature freeze):** for tonight use `docs/RC_1.0.1_STATUS.md` ("Your actions tonight") and `docs/XCODE_ARCHIVE_UPLOAD_CHECKLIST_1.0.1.md`. Where this older checklist disagrees (merge to `main` first; version "1.1.0"; the "1.3.0" in-app label; cloud backup "if enabled"), the newer documents win: archive from `feature/reliability-optimisation`, version **1.0.1 / build 4**, cloud backup **OFF**, no merge to `main`.
+
+
 Nothing here has been done: no native build was possible on the machine that produced this branch (Command Line Tools only; no Xcode, no Android SDK), and no App Store submission has been made.
 
 ## 0. Before building
@@ -46,7 +49,7 @@ npx cap open ios
 - [ ] Consider a keep-alive/health plan so a free-tier project is not auto-paused again (this caused the original registration failure). The app no longer depends on it for core use.
 
 ## 5. App Review: account registration (read before submitting 1.0.1)
-**Status after the 17 Dec 2026 decision:** the main 5.1.1(v) risk is **resolved by design** — the core function (timing, scoring, cards, sharing) works with **no login**, and the account now has genuine account-based features (saved teams/squads/history per account, restore, optional cloud backup). The bullets below remain relevant (account deletion, demo account, privacy label). The old concern text follows for the record.
+**Status after the 18 Dec 2026 decision (Issue #3): the 5.1.1(v) risk is back and accepted.** Sign-in is mandatory, so a reviewer may ask for guest access. Our position: the account is central (saved teams/squads/fixtures and history per account, restore, JSON backup, and free cloud backup once enabled). Mitigations: review notes that say so, a working confirmed demo account, and *Sign-in required* ticked in App Store Connect. Do **not** silently reintroduce guest mode; if Apple insists it is an owner decision. The bullets below remain relevant. The older concern text follows for the record.
 * **Guideline 5.1.1(v)** (account-based apps): Apple asks that apps which do not include significant account-based features let people use them without logging in. Today the account protects only **club search, password recovery and the future premium tier**; teams, matches and history are stored locally. **This is the main rejection risk.** Mitigations, in order of strength: (a) explain in the *App Review notes* what the account is for (cloud club directory, identity for the Pro tier, device-independent sign-in) and that offline use is supported after sign-in; (b) ship a visible account-based benefit in 1.0.1 or state the roadmap; (c) fall back to an optional account (the owner has decided against this).
 * **Account deletion (5.1.1(v)):** in-app deletion exists (Settings). It depends on the `delete-user` Edge Function actually deleting the auth user. **Verify against the real project with a throw-away account** (checklist B) before submitting.
 * **Demo account:** provide working credentials in App Review notes (a confirmed e-mail account; reviewers cannot receive your e-mails). Keep it alive; do not let the Supabase project pause.
