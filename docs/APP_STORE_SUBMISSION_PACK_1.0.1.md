@@ -40,9 +40,11 @@ Use only after the migration, build flag, live testing and policy publication ha
 | Contact Info → Email Address | Yes | Yes | No | App Functionality |
 | Identifiers → User ID | Yes | Yes | No | App Functionality |
 | User Content → Other User Content | Yes (optional cloud backup: teams, sheets, completed matches, optional player names) | Yes | No | App Functionality |
-| Search History | Recommend Yes if queries are retained in Supabase technical logs | Confirm linkage before submission; requests carry no account session, but IP/request logs may enable correlation | No | App Functionality |
+| Search History | Yes — retained query text verified in production gateway logs | Recommend Linked conservatively unless de-identification and no re-linkage are confirmed | No | App Functionality |
+| Contact Info → Name | Review/declare if player names are included in opt-in backup (first/last names rather than account display name) | Linked to the submitting account | No | App Functionality |
+| Diagnostics → Other Diagnostic Data | Review gateway request metadata retained for security and service troubleshooting | Confirm linkage; use conservative linked classification if not de-identified | No | App Functionality |
 
-- Tracking: No. No ATT prompt, ad SDK or third-party analytics in this release. Review actual provider logs for retained IP addresses, identifiers and diagnostics before finalising the answers; do not certify that nothing else is collected until confirmed.
+- Tracking: No. No ATT prompt, ad SDK or third-party analytics in this release. Production club-directory gateway logs directly showed retained search terms in request URLs and device user-agent data. The search client does not send the authentication-project session. This does not establish that provider logs are de-identified or cannot be linked; Apple treats data as linked unless appropriate de-identification and no re-linkage apply. Review IP addresses, identifiers and technical diagnostics before finalising the answers; do not certify that nothing else is collected until confirmed.
 - Apple defines collection as off-device readable data retained beyond the request. Optional backup is disclosed notwithstanding its opt-in design.
 - Export compliance: `ITSAppUsesNonExemptEncryption = NO` remains the owner's declaration to verify.
 - No claims about Pro or subscriptions in this release.
