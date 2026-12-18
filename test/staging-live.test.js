@@ -1,16 +1,18 @@
 // LIVE LOCAL STAGING: the REAL app + the REAL supabase-js talking over HTTP to a REAL Postgres (the real migration) behind a REAL PostgREST,
 // as two (or three) independent app installations with separate storage. Skipped unless the local staging stack is running:
 //   scripts/local-staging/start.sh   then   npm test   (or: node --test test/staging-live.test.js)      stop with scripts/local-staging/stop.sh
-// Not the real Supabase Auth (GoTrue): sign-in is a small stand-in (see scripts/local-staging/shim.js). Never contacts a hosted project.
+// On the Docker stack (`supabase start`) this is the REAL GoTrue, gateway and PostgREST; on the native fallback sign-in is a stand-in (scripts/local-staging/shim.js). Never contacts a hosted project.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const { boot, flush, confirmYes, MIN } = require('./helpers.js');
 
-const ENVF = process.env.RC_STAGING_ENV || '/tmp/rc-staging/env.json';
+// Prefers the REAL local Supabase stack (Docker: `supabase start` + `node scripts/local-staging/supabase-local-env.js`), else the lighter native stand-in stack.
+const ENVF = process.env.RC_STAGING_ENV || ['/tmp/rc-supabase-local/env.json', '/tmp/rc-staging/env.json'].find(f => fs.existsSync(f)) || '/tmp/rc-staging/env.json';
 const live = fs.existsSync(ENVF);
 const env = live ? JSON.parse(fs.readFileSync(ENVF, 'utf8')) : null;
-const BASE = env && 'http://127.0.0.1:' + env.port;
+const BASE = env && (env.base || 'http://127.0.0.1:' + env.port);
+const DB = env && (env.db || { host: '127.0.0.1', port: 54329, user: 'postgres', password: '', name: 'postgres' });
 const opt = { skip: live ? false : 'local staging stack is not running (scripts/local-staging/start.sh)' };
 const until = async (fn, ms = 8000) => { const t0 = Date.now(); for (;;) { try { const v = await fn(); if (v) return v; } catch (e) { /* retry */ } if (Date.now() - t0 > ms) throw new Error('timed out waiting: ' + fn); await new Promise(r => setTimeout(r, 40)); } };
 
@@ -18,12 +20,12 @@ const { spawnSync } = require('node:child_process');
 const path = require('node:path');
 const PSQL = '/opt/homebrew/opt/postgresql@17/bin/psql';
 const ROOT = path.join(__dirname, '..');
-const sql = (file, extra = []) => { const r = spawnSync(PSQL, ['-h', '127.0.0.1', '-p', '54329', '-U', 'postgres', '-q', '-t', '-A', '-F', '|', '-v', 'ON_ERROR_STOP=1', '-f', path.join(ROOT, file), ...extra], { encoding: 'utf8' }); if (r.status !== 0) throw new Error(file + ': ' + r.stderr); return r.stdout.trim().split('\n').filter(Boolean).map(l => l.split('|')); };
+const sql = (file, extra = []) => { const r = spawnSync(PSQL, ['-h', DB.host, '-p', String(DB.port), '-U', DB.user, '-d', DB.name, '-q', '-t', '-A', '-F', '|', '-v', 'ON_ERROR_STOP=1', '-f', path.join(ROOT, file), ...extra], { encoding: 'utf8', env: Object.assign({}, process.env, { PGPASSWORD: DB.password || '' }) }); if (r.status !== 0) throw new Error(file + ': ' + r.stderr); return r.stdout.trim().split('\n').filter(Boolean).map(l => l.split('|')); };
 const allOk = (file) => { const rows = sql(file); return { rows, ok: rows.length > 0 && rows.every(r => r[1] === 't') }; };
 const net = { down: false };
 const realFetch = (u, i) => (net.down ? Promise.reject(new TypeError('Load failed')) : fetch(u, i));
 const cfg = () => ({ authUrl: BASE, authKey: env.publishableKey, teamUrl: BASE, teamKey: env.publishableKey, syncAvailable: true });
-const A = 'a@staging.test', Bm = 'b@staging.test', PW = { [A]: 'staging-pass-A1', [Bm]: 'staging-pass-B1' };
+const A = 'a@staging.test', Bm = 'b@staging.test', PW = { [A]: 'staging-pass-A1', [Bm]: 'staging-pass-B1' };   // same on both stacks
 
 async function token(email) { const r = await fetch(BASE + '/auth/v1/token?grant_type=password', { method: 'POST', headers: { apikey: env.publishableKey, 'content-type': 'application/json' }, body: JSON.stringify({ email, password: PW[email] }) }); return (await r.json()).access_token; }
 async function cloudRows(email) { const r = await fetch(BASE + '/rest/v1/sync_records?select=kind,id,deleted,data&order=kind,id', { headers: { apikey: env.publishableKey, Authorization: 'Bearer ' + await token(email) } }); return r.json(); }

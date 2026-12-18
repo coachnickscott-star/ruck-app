@@ -182,8 +182,22 @@ Three small changes, no redesign: (1) "Tap ▶ to begin" removed; the blue play 
 ## Full-time screen buttons (19 Dec 2026)
 "New Match" is now **Home**. The four buttons (Share result, View Stats, View Timeline, Home) sit in a flex column with a uniform 8 px gap (measured in WebKit) and are ≥ 44 pt. Home first confirms the finished match is saved (it is already saved at full time; if storage was full it retries, and if that still fails it stays on the screen with a message and keeps the match). Another match starts from the Home card. 309 / 309 unit and 195 / 195 WebKit tests pass.
 
-## Cloud backup release validation (19 Dec 2026) — local staging
-Environment: local throw-away stack (real PostgreSQL 17 + real PostgREST 16 with Supabase's role names, default privileges and `auth.uid()`; gateway/sign-in stand-in). No hosted project was contacted; Docker and the Supabase CLI are **not** installed on this Mac (option C in `CLOUD_BACKUP_STAGING_RUNBOOK.md`).
+## Cloud backup release validation, round 2 (18 Dec 2026) — full local Supabase stack in Docker, genuine Auth
+Environment: `supabase start` (CLI 3.7.0, Docker 29.10): real GoTrue v2.199.0, Kong gateway, PostgREST, Postgres, Mailpit; migration applied by the CLI and again by `supabase db reset`; e-mail confirmation required, OTP length 6, the two production e-mail templates. No hosted project was contacted. This **supersedes** round 1 below for Auth/gateway evidence.
+| Check | Result |
+|---|---|
+| Migration from scratch (`supabase db reset`) | applied cleanly; post-flight 11/11 structural rows true (the 12th, "tables are empty", is false only after the smoke run has written rows) |
+| `scripts/staging-smoke.js` through the real gateway and real GoTrue sessions | **14 / 14 PASS** |
+| `test/staging-live.test.js` (11): backup/restore, isolation, offline, conflicts, deletion, names off, restart, direct-write refusal, rehearsal, kill switch, full rollback — on genuine Auth | **11 / 11 pass** |
+| `test/auth-real.test.js` (4, new): registration by six-digit code, wrong / replaced code, unconfirmed sign-in, reset by code, no enumeration — real e-mails | **4 / 4 pass** |
+| Repeatability: the 15 live tests, three consecutive runs | 15 / 15 each time |
+| Full regression | **325 / 325** unit + integration (0 skipped) · **195 / 195** WebKit |
+**Product bugs found this round: none.** (Two test-expectation mistakes of mine were corrected: the unconfirmed sign-in goes to the code screen by design, and the resend handler is `resendConfirm`.)
+**Setup finding:** the CLI's default local confirmation e-mail has no code (link only). The app needs `{{ .Token }}` in the template — the same requirement as production; the local config now carries the production templates, which also makes `SUPABASE_DASHBOARD_AUTH_SETUP.md` §4 testable.
+**Still not proven:** production's own dashboard configuration and SMTP delivery, the `delete-user` Edge Function (source not in repo), the club directory table, real iPhone / TestFlight.
+
+## Round 1 (19 Dec 2026) — local staging without Docker (superseded)
+Environment: local throw-away stack (real PostgreSQL 17 + real PostgREST 16 with Supabase's role names, default privileges and `auth.uid()`; gateway/sign-in stand-in). Option C in `CLOUD_BACKUP_STAGING_RUNBOOK.md`.
 | Check | Result |
 |---|---|
 | Real migration applied, pre-flight / post-flight SQL | pre-flight 6/6 true on a clean schema; post-flight 12/12 true; re-apply keeps data |

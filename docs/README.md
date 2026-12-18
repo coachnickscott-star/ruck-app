@@ -1,6 +1,6 @@
 # Documentation index (status 19 Dec 2026 — feature freeze)
 
-**Current state:** free version 1.0.1 functionally approved by the owner; mandatory sign-in with six-digit verification; clubs/teams/team sheets; cloud backup **built, validated on a local stack, switched off in production**. Nothing merged to `main`, no production migration applied, nothing submitted to Apple.
+**Current state:** free version 1.0.1 functionally approved by the owner; mandatory sign-in with six-digit verification; clubs/teams/team sheets; cloud backup **built, validated on the full local Supabase stack (Docker, genuine Auth), switched off in production**. Nothing merged to `main`, no production migration applied, nothing submitted to Apple.
 
 ## Decisions waiting for the owner (in order)
 1. Approve `CLOUD_BACKUP_PRODUCTION_PLAN.md` (§8) — only then is the production migration run.
@@ -23,4 +23,4 @@
 | **Historical (kept for the record)** | `RC_1.0.1_STATUS.md`, `CLOUD_SYNC_PROPOSAL.md` |
 
 ## Running the checks
-`npm test` (unit + integration; live-stack tests skip unless `npm run staging:start` is running) · `npx playwright test` (WebKit, three iPhone sizes) · `npm run staging:start` / `staging:stop` (local cloud-backup staging) · `node scripts/staging-smoke.js` (see the runbook).
+`npm test` (unit + integration; live-stack tests skip unless `supabase start` + `node scripts/local-staging/supabase-local-env.js` (or `npm run staging:start`) is running) · `npx playwright test` (WebKit, three iPhone sizes) · `npm run staging:start` / `staging:stop` (local cloud-backup staging) · `node scripts/staging-smoke.js` (see the runbook).

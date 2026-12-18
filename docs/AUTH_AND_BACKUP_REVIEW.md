@@ -43,7 +43,7 @@ Read in full. Properties confirmed **by tests against real Postgres** (`test/rls
 | Offline storage, queue, sync, conflict recovery, restore on a new device | `test/sync.test.js`, `test/cloud-app.test.js`, **`test/staging-live.test.js`** (real app + supabase-js + real Postgres/PostgREST, 2–3 installs) | ✔ local staging (19 Dec); ☐ hosted Supabase
 | Registration / confirmation / reset (app side) | `test/auth.test.js` (fake auth client) | ✔ app logic; ☐ real e-mail delivery (needs SMTP) |
 | Account deletion | `test/auth.test.js`, `test/cloud-app.test.js` (cloud erased first; failure keeps the account) | ✔ app side; ☐ Edge Function unseen |
-| Migration applied to **staging** | `scripts/staging-smoke.js` 14/14 + live tests on the **local stack** (19 Dec); `CLOUD_BACKUP_STAGING_RUNBOOK.md` | ✔ local; ☐ hosted throw-away project (recommended) |
+| Migration applied to **staging** | `scripts/staging-smoke.js` 14/14 + 15 live tests (incl. genuine-Auth `test/auth-real.test.js`) on the **full local Supabase stack in Docker** (18 Dec); `CLOUD_BACKUP_STAGING_RUNBOOK.md` | ✔ local (real GoTrue/gateway/PostgREST); ☐ hosted throw-away project (optional) |
 | Migration applied to **production** | `CLOUD_BACKUP_PRODUCTION_PLAN.md` (prepared, awaiting approval) | ☐ **not authorised; not done** |
 
 ## 4. `delete-user` — what it must do (for whoever can see the function)

@@ -10,6 +10,7 @@
     "build": "node generate-icons.js && npx cap sync",
     "sync": "npx cap sync",
     "test:e2e": "playwright test",
+    "supabase:local:users": "node scripts/local-staging/supabase-local-env.js",
     "staging:start": "scripts/local-staging/start.sh",
     "staging:stop": "scripts/local-staging/stop.sh"
   },

@@ -80,3 +80,6 @@ Still open from Issue #3 (not in this change): club/team autofill UX and reusabl
 
 ## Update 19 Dec 2026 — feature freeze; cloud backup validated locally
 Feature development is frozen (owner approved the free version's functionality and design). Done: local staging stack + 14/14 smoke + live two-install validation + rehearsed rollback; production plan written (`CLOUD_BACKUP_PRODUCTION_PLAN.md`). Item 27 (staging) is **done locally**; a hosted throw-away project is still recommended. Still the owner's: items 25 (SMTP — done 19 Dec by owner), 26 (`delete-user`), 28 (privacy/App Review decisions), 29 (iPhone/TestFlight), 30 (**production migration approval**).
+
+## Update 18 Dec 2026 — validation repeated on the full local Supabase stack (Docker, genuine Auth)
+`supabase start` (real GoTrue, gateway, PostgREST, Mailpit); migration re-applied from scratch; 14/14 smoke; 11 live two-install tests + 4 new genuine-Auth tests (six-digit registration, reset, no enumeration) pass, 3 repeat runs; 325/325 unit+integration, 195/195 browser. No product bugs found. Remaining blockers are owner-side only: `docs/CLOUD_BACKUP_PRODUCTION_PLAN.md` approval, production dashboard check, `delete-user` function, privacy wording, real-iPhone pass.

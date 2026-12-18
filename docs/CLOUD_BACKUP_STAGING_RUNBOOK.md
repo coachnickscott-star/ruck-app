@@ -5,9 +5,22 @@ Goal: prove the migration and the free cloud backup/restore on a **non-productio
 ## Options (all £0)
 | Option | Needs | Status |
 |---|---|---|
-| **C. Local, no Docker (done 19 Dec 2026)** | Homebrew `postgresql@17` + `postgrest`, Node 22 | **Used.** Real Postgres + real PostgREST + a small sign-in/gateway stand-in. `scripts/local-staging/start.sh` / `stop.sh`. Run `node --test test/staging-live.test.js` and `scripts/staging-smoke.js` against it (below). |
-| **A. Local Supabase** (`supabase start`) | Docker Desktop + Supabase CLI | Not installed on this Mac (Docker needs a privileged installer; not installed without your say-so). Closest to production. |
+| **A. Local Supabase (done 18 Dec 2026, preferred)** | Docker Desktop + Supabase CLI | **Used for the final validation.** Real GoTrue + gateway + PostgREST + Postgres + Mailpit. Quick start below. |
+| **C. Local, no Docker (round 1)** | Homebrew `postgresql@17` + `postgrest`, Node 22 | **Used.** Real Postgres + real PostgREST + a small sign-in/gateway stand-in. `scripts/local-staging/start.sh` / `stop.sh`. Run `node --test test/staging-live.test.js` and `scripts/staging-smoke.js` against it (below). |
 | **B. Throw-away hosted project** | A free Supabase project | The free plan allows two active projects and you use two — pause/delete one first. Recommended once before production to prove the hosted gateway/auth. |
+
+### Option A quick start (real Supabase locally)
+```
+supabase start                                   # first run downloads the images (~10 min); applies supabase/migrations/* automatically
+node scripts/local-staging/supabase-local-env.js # registers users a@/b@staging.test through REAL sign-up + the e-mailed code; writes /tmp/rc-supabase-local/env.json
+K=$(node -p "require('/tmp/rc-supabase-local/env.json').publishableKey")
+STAGING_URL=http://127.0.0.1:54321 STAGING_ANON_KEY=$K USER_A_EMAIL=a@staging.test USER_A_PASSWORD=staging-pass-A1 \
+  USER_B_EMAIL=b@staging.test USER_B_PASSWORD=staging-pass-B1 node scripts/staging-smoke.js     # 14 × PASS
+npm test                                         # picks the real stack up automatically (test/staging-live.test.js, test/auth-real.test.js); skipped when it is not running
+supabase db reset                                # back to a clean database (then run supabase-local-env.js again)
+supabase stop --no-backup                        # stop and delete the local data
+```
+Mail inbox for any e-mail the app triggers: http://127.0.0.1:54324 (Mailpit). Studio: http://127.0.0.1:54323. `supabase/config.jsonc` sets e-mail confirmation on, OTP length 6 and the production templates (`supabase/templates/`). The project is **not linked** to any hosted project; never run `supabase link` / `db push` here without approval.
 
 ### Option C quick start
 ```
@@ -19,7 +32,7 @@ STAGING_URL=http://127.0.0.1:54321 STAGING_ANON_KEY=$K USER_A_EMAIL=a@staging.te
 node --test test/staging-live.test.js         # real app + real supabase-js, two/three installs (also runs inside `npm test` when the stack is up; skipped otherwise)
 scripts/local-staging/stop.sh                 # deletes everything
 ```
-Limits of option C: not the real Supabase Auth or hosted gateway (see `CLOUD_BACKUP_PRODUCTION_PLAN.md` §7).
+Limits of option C: not the real Supabase Auth or gateway — use option A (see `CLOUD_BACKUP_PRODUCTION_PLAN.md` §7).
 
 ## Steps
 1. Create the staging environment (A or B). Do **not** reuse production data or users.

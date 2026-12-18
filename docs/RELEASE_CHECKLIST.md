@@ -82,5 +82,7 @@ Consistent and enforced by `test/version.test.js`: npm 1.0.1, iOS MARKETING_VERS
 - [x] Local staging stack built and the real migration applied (no hosted project touched); 14 / 14 smoke checks; live two-install tests (backup/restore, isolation, offline, conflicts, deletion, names off); rollback rehearsed — `TEST_REPORT.md`, `CLOUD_BACKUP_PRODUCTION_PLAN.md` §2.
 - [ ] **Owner approval of `CLOUD_BACKUP_PRODUCTION_PLAN.md`** (§8) — nothing is applied to production until then.
 - [ ] `delete-user` verified; privacy wording + App Privacy (*User Content*) for the backup-enabled build.
-- [ ] Recommended: 14 smoke checks once on a hosted throw-away project (option B) — proves the hosted gateway/auth the local stack cannot.
+- [x] 14 smoke checks + live tests + genuine-Auth tests on the full local Supabase stack in Docker (18 Dec 2026).
+- [ ] Optional: 14 smoke checks once on a hosted throw-away project (option B) — adds only the hosted platform and your SMTP.
+- [ ] **Production dashboard matches the tested local Auth settings** (e-mail confirmation on, OTP length 6, both templates with `{{ .Token }}`, redirect `ai.rugbycoach.app://auth-callback`) — `SUPABASE_DASHBOARD_AUTH_SETUP.md`.
 - [ ] Production: pre-flight → apply → post-flight → manual test (plan §4), then a separate build with `syncAvailable: true` (separate approval; TestFlight first).
