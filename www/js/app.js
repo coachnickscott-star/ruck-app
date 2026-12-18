@@ -1275,7 +1275,10 @@ function restoreSetupFromMatch(m) {
   pick('setupForSel', 'setupForNameRow', 'setupForName', 'for', m.myTeam); pick('setupAgSel', 'setupAgNameRow', 'setupAgName', 'against', m.opp);
   $('toggleFor').checked = m.kickoffTeam === 'for'; $('toggleAg').checked = m.kickoffTeam === 'against';
 }
-function returnHome() { stopUiTimer(); releaseWakeLock(); scheduleCardAlertsCancel(); store.clearActiveMatch(); M = null; renderHome(); closePage('pg-match'); }
+/** Home from the full-time screen: the finished match is confirmed saved FIRST (to history, or held if no account); if saving fails we stay put and nothing is cleared. */
+function returnHome() {
+  if (M && M.phase === 'fulltime' && !M.viewOnly && !M.savedToHistory && !M.pendingSaved && !saveMatchOnce()) { toast('Could not save the match yet. It is still kept safely: free some space or try again.', 6000); return; }
+  stopUiTimer(); releaseWakeLock(); scheduleCardAlertsCancel(); store.clearActiveMatch(); M = null; renderHome(); closePage('pg-match'); }
 
 // ── manual clock correction / crash recovery ──
 function openClockDialog(prefillMs) {

@@ -28,3 +28,15 @@ test.describe('live match polish', () => {
     await page.locator('#undoBtn').click(); await expect(page.locator('#undoBtn .undo-tx')).toHaveText('Undo last event');
   });
 });
+
+test('full-time buttons: Share result, View Stats, View Timeline, Home — equal 8px gaps, ≥44pt, Home saves and leads back to a new match', async ({ page, signedIn }) => {
+  await openHome(page); await ui.startMatch(page, { home: 'Windsor', away: 'Visitors' }); await ui.play(page); await ui.tryScore(page, 'for', 4, 'none');
+  await ui.halfTime(page); await ui.secondHalf(page); await ui.fullTime(page);
+  const btns = page.locator('#ftBanner .ft-btns button'); await expect(btns).toHaveText(['Share result', 'View Stats', 'View Timeline', 'Home']);
+  const boxes = []; for (let i = 0; i < 4; i++) boxes.push(await btns.nth(i).boundingBox());
+  for (let i = 1; i < 4; i++) expect(Math.round(boxes[i].y - (boxes[i - 1].y + boxes[i - 1].height))).toBe(8);
+  boxes.forEach(b => expect(b.height).toBeGreaterThanOrEqual(44));
+  await btns.nth(3).click(); await expect(page.locator('#pg-match')).not.toHaveClass(/open/); await expect(page.locator('#recentList')).toContainText('Windsor vs Visitors');
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem(Object.keys(localStorage).find(k => /^rk3u_.*_hist$/.test(k)))).length)).toBe(1);
+  await page.locator('.home-card .home-cta').first().click(); await expect(page.locator('#pg-setup')).toHaveClass(/open/);
+});

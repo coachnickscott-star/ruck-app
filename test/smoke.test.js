@@ -182,3 +182,18 @@ test('LIVE MATCH POLISH: undo uses a monochrome SVG icon (no emoji) and keeps th
   assert.match(u.querySelector('.undo-tx').textContent, /^Undo: Try/); assert.equal(u.textContent.trim(), u.querySelector('.undo-tx').textContent.trim(), 'accessible name is the text alone'); assert.ok(!u.disabled);
   b.click('undoBtn'); assert.equal(u.querySelector('.undo-tx').textContent, 'Undo last event'); assert.ok(u.disabled);
 });
+
+test('FULL-TIME BUTTONS: Share result · View Stats · View Timeline · Home (no "New Match"); Home confirms the match is saved first, and another match can be started from Home', async () => {
+  const b = await boot({ noSupabase: true }); await startQuick(b); b.click('mainBtn'); b.adv(MIN); b.w.finishMatch();
+  const btns = Array.from(b.$('ftBanner').querySelectorAll('.ft-btns button')).map(x => x.textContent.trim()); assert.deepEqual(btns, ['Share result', 'View Stats', 'View Timeline', 'Home']);
+  assert.ok(!/New Match/.test(b.$('ftBanner').textContent));
+  assert.equal(b.ev('store.getHistory().length'), 1, 'saved at full time'); b.w.returnHome(); assert.equal(b.ev('store.getHistory().length'), 1, 'still exactly one copy'); assert.ok(!b.$('pg-match').classList.contains('open')); assert.equal(b.ev('M'), null);
+  b.w.openSetup(); assert.ok(b.$('pg-setup').classList.contains('open'), 'Start another match from Home'); assert.match(b.$('homeActionCard').textContent, /Start match/);
+});
+test('Home never drops an unsaved finished match: if saving fails the screen stays and the match is kept; once saving works, Home saves it first', async () => {
+  const b = await boot({ noSupabase: true }); await startQuick(b); b.click('mainBtn'); b.adv(MIN);
+  const proto = b.w.Storage.prototype, orig = proto.setItem; proto.setItem = function () { throw new b.w.DOMException('full', 'QuotaExceededError'); };
+  b.w.finishMatch(); assert.equal(b.ev('store.getHistory().length'), 0, 'full storage: not saved yet');
+  b.w.returnHome(); assert.ok(b.$('pg-match').classList.contains('open'), 'stays on the full-time screen'); assert.notEqual(b.ev('M'), null); assert.match(b.$('toast').textContent, /Could not save the match yet/);
+  proto.setItem = orig; b.w.returnHome(); assert.equal(b.ev('store.getHistory().length'), 1, 'saved by Home'); assert.ok(!b.$('pg-match').classList.contains('open')); assert.equal(b.ev('M'), null);
+});

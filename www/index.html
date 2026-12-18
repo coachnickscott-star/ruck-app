@@ -308,7 +308,8 @@ html,body{height:100%;touch-action:manipulation;font-family:-apple-system,'Inter
 .ft-banner.show{display:block}
 .ft-title{font-size:18px;font-weight:700;color:var(--lbl);margin-bottom:3px}
 .ft-sub{font-size:12px;color:var(--lbl3);margin-bottom:14px}
-.ft-share-btn{width:100%;padding:13px;background:var(--blue);color:var(--on-accent);font-size:15px;font-weight:600;border:none;border-radius:var(--r);cursor:pointer;font-family:inherit;margin-bottom:8px}
+.ft-share-btn{width:100%;padding:13px;background:var(--blue);color:var(--on-accent);font-size:15px;font-weight:600;border:none;border-radius:var(--r);cursor:pointer;font-family:inherit}
+.ft-btns{display:flex;flex-direction:column;gap:8px}
 .ft-new-btn{width:100%;min-height:44px;padding:11px;background:var(--fill2);color:var(--lbl);font-size:14px;font-weight:500;border:none;border-radius:var(--r);cursor:pointer;font-family:inherit}
 
 /* ────────────────────────────────────────────────────────────────────────────── */
@@ -1005,11 +1006,11 @@ body.signed-out #pg-auth,body.signed-out #pg-privacy{visibility:visible}
     <div class="ft-banner" id="ftBanner">
       <div class="ft-title">Full Time</div>
       <div class="ft-sub" id="ftScore">—</div>
-      <div>
+      <div class="ft-btns">
         <button class="ft-share-btn" data-click="openShare" data-args='[null]'>Share result</button>
         <button class="ft-new-btn" data-click="viewHalfTimeStats">View Stats</button>
         <button class="ft-new-btn" data-click="viewHalfTimeTimeline">View Timeline</button>
-        <button class="ft-new-btn" data-click="returnHome" style="margin-top:4px">New Match</button>
+        <button class="ft-new-btn" data-click="returnHome">Home</button>
       </div>
     </div>
   </div>
