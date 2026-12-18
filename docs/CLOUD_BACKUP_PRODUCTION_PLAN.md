@@ -1,6 +1,8 @@
-# Cloud backup — production migration and rollback plan (FOR OWNER APPROVAL — NOT EXECUTED)
+# Cloud backup — production migration and rollback plan
 
-Status: **prepared 19 Dec 2026. Nothing in this document has been run against a production project.** Approving it means approving the steps in §3–§5 below; nothing happens until you say so.
+**Execution record — 18 Dec 2026: APPLIED AND VERIFIED.** Owner approved the production migration and proposed App Privacy declarations in chat. The authentication project alone was changed through its SQL Editor. Fresh preflight: 6/6 true plus index-name clash check. The tested migration was run unchanged inside an explicit transaction (`BEGIN` / `COMMIT`); Supabase returned success. Postflight: 12/12 true plus the second cascading foreign key and index checks (14/14 total). Existing Auth account count unchanged; public table count increased by exactly two; both new tables empty. Exact account counts retained in private deployment results rather than this repository. No existing table, function or account was modified by the migration. A syntax error in the first read-only combined postflight query (reserved alias) was corrected and the query fully passed. No hosted rollback was exercised. Latest provider backup timestamp was not independently recorded; the free plan does not supply an on-demand snapshot. SQL Editor execution does not establish CLI migration-history registration: reconcile the hosted migration ledger before any future CLI database push, rather than blindly re-running this migration.
+
+**Stop here:** `syncAvailable` remains false in app source, no migration on the club-directory project, no merge, no privacy-policy publication, no App Store Connect changes or submission. Next: §4.5 isolated throw-away account/debug-build test and TestFlight acceptance, with separate approval for enabling the backup build. ICO registration remains the owner's task. Historical procedure and staging evidence follow.
 
 ## 1. What is being approved
 | | |
@@ -20,13 +22,13 @@ Status: **prepared 19 Dec 2026. Nothing in this document has been run against a 
 * **Same 11 live backup/restore tests on genuine Auth** (password sign-in through real GoTrue, real gateway, real PostgREST): all pass; the whole live set (15 tests) was run three times in a row without a failure.
 * Full regression: **325 / 325** unit + integration (0 skipped, so every live test ran), **195 / 195** browser (WebKit, three iPhone sizes, axe + 44pt).
 
-## 3. Approval checklist (all must be ticked before step 4)
-- [ ] You approve §1 and the rollback levels in §5.
+## 3. Approval checklist (deployment record and remaining items)
+- [x] Owner approved §1 and rollback plan; migration applied and postflight passed.
 - [x] **`delete-user` Edge Function verified** by the owner on production, 18 Dec 2026. Still to re-check after the migration: the deleted account's backup rows are gone (acceptance item 25).
-- [ ] Privacy wording for cloud backup approved and the contact address chosen (`PRIVACY_REVIEW.md`); App Privacy label will add *User Content* for the build that enables backup.
-- [ ] Decision: player names default **OFF** (current) — confirmed.
+- [x] Privacy wording, controller and contact confirmed; proposed App Privacy declarations approved by owner. Publication and submission remain separate.
+- [x] Player names default **OFF**.
 - [ ] Optional (now lower value): the same 14 smoke checks on a **hosted** throw-away project (`CLOUD_BACKUP_STAGING_RUNBOOK.md`, option B). The full local Supabase stack already ran genuine Auth, gateway and PostgREST; what a hosted run would add is only the hosted platform and your SMTP. If you skip it, §4's post-flight and the manual test in §4.5 are the production safety net.
-- [ ] Production dashboard checked against the local Auth settings (see §7, last bullet).
+- [x] Production dashboard settings checked against local Auth settings; owner confirmed real-email registration and recovery.
 - [ ] A calm moment: not during a match day; you can watch the next 15 minutes.
 
 ## 4. Steps (about 15 minutes, Supabase dashboard → *SQL Editor* of project `nzjdyqugpapamxrfjara`)
@@ -55,4 +57,4 @@ Monthly (`MONITORING.md`): Database size (Dashboard → Reports; alert at 250 MB
 * Account deletion: the `delete-user` function was **verified on production by the owner on 18 Dec 2026** (the deleted account is gone from Authentication → Users). That the cascade also removes cloud-backup rows is proven locally and is re-checked in production at §4.5 (checklist item 25) once the tables exist.
 
 ## 8. Approval
-Owner: ______________________  Date: ____________  ☐ Approve §3–§5 as written  ☐ Approve with changes: ____________________
+Owner: Nicholas Scott (approval in chat), 18 Dec 2026. Production deployment approved and executed; separate build/release approval outstanding.
