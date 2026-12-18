@@ -103,3 +103,10 @@ App Store Connect privacy answers: Email Address (linked, App Functionality); no
 4. **Single contact address** (`privacy.html` still shows the personal Gmail address; the in-app page showed `hello@rugbycoach.ai`; I did not change this — decision needed).
 5. Publish the policy **at the same time** as enabling backup. The draft describes backup as "optional, when available".
 6. Not end-to-end encrypted: disclosed; consider whether that is acceptable for junior-player data.
+
+
+## Release policy update — 18 December 2026
+
+Owner confirmed Nicholas Scott, trading as RugbyCoach.AI (sole trader), and that hello@rugbycoach.ai receives mail. The public `privacy.html` and in-app notice in `www/index.html` now have matching policy text for the intended backup-enabled 1.0.1 update. This supersedes the draft wording above. No policy or build has been published. Names remain off by default, backup remains optional, and the notice distinguishes a coach's choice to back up names from the player's own consent. It describes the actual scope (not fixture calendars or in-progress matches), providers, retention, data subject rights and local/cloud deletion separately.
+
+Before publication: confirm both hosted Supabase project regions and any actual international transfers/safeguards; confirm provider retention and support handling; document controller/processor responsibilities and the appropriate terms and safeguards where clubs upload junior-player data; determine ICO fee status; verify production cloud erasure after the migration; reconcile App Store privacy declarations (including actual search log retention and linkage). The notice does not assert a particular unverified hosting region. Supabase's published Free-plan API/database log retention is one day (https://supabase.com/pricing); automatic daily database backups are not included on Free (https://supabase.com/docs/guides/platform/backups). This wording is not a legal compliance certification. The release approval and migration approvals are still separate.
