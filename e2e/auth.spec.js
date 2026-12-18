@@ -39,6 +39,44 @@ test.describe('accounts', () => {
     expect(await page.evaluate(() => Object.keys(localStorage).filter(k => /^sb-.*auth-token$/.test(k)))).toEqual([]);
   });
 
+  test('six-digit verification: register → code screen (autofill attributes) → wrong code explained → paste the right code → home, no tap needed', async ({ page, net }) => {
+    await page.goto('/index.html');
+    await page.locator('#suEmail').fill('new.coach@example.com'); await page.locator('#suPass').fill('longenough1'); await page.locator('#suPass2').fill('longenough1');
+    await page.locator('#av-signup .auth-cta').click();
+    await expect(page.locator('#av-confirm')).toBeVisible(); await expect(page.locator('#cfEmail')).toHaveText('new.coach@example.com');
+    const code = page.locator('#cfCode'); await expect(code).toHaveAttribute('autocomplete', 'one-time-code'); await expect(code).toHaveAttribute('inputmode', 'numeric'); await expect(code).toBeFocused();
+    await code.fill('111111'); await expect(page.locator('#cfMsg')).toContainText(/not right, has expired, or was already used/); await expect(gate(page)).toHaveClass(/open/);
+    await code.fill('482 916');                                            // pasted with a space, as an e-mail app or iOS autofill may deliver it
+    await expect(gate(page)).not.toHaveClass(/open/); await expect(page.locator('.my-teams-card')).toBeVisible();
+    expect(net.calls.some(c => c.path.endsWith('/verify'))).toBe(true);
+    expect(await page.evaluate(() => Object.keys(localStorage).filter(k => /^sb-.*auth-token$/.test(k)).length)).toBe(1);
+  });
+
+  test('resend: cooldown, then a new code replaces the old one; the old one no longer works', async ({ page, net }) => {
+    await page.goto('/index.html');
+    await page.locator('#suEmail').fill('new.coach@example.com'); await page.locator('#suPass').fill('longenough1'); await page.locator('#suPass2').fill('longenough1'); await page.locator('#av-signup .auth-cta').click();
+    await expect(page.locator('#cfResend')).toBeDisabled(); await expect(page.locator('#cfResend')).toContainText(/\(\d+s\)/);
+    await page.evaluate(() => { clearInterval(A.resendTimer); document.getElementById('cfResend').disabled = false; });
+    await page.locator('#cfResend').click(); await expect(page.locator('#cfMsg')).toContainText(/new code is on its way/);
+    await page.locator('#cfCode').fill('482916'); await expect(page.locator('#cfMsg')).toContainText(/not right, has expired, or was already used/);   // the first code is dead
+    await page.locator('#cfCode').fill('730194'); await expect(gate(page)).not.toHaveClass(/open/);
+  });
+
+  test('code from another device: on a phone that never registered, "I have a verification code" + e-mail + code signs in', async ({ page, net }) => {
+    net.users['multi@example.com'] = { password: 'longenough1', confirmed: false }; net.otp['multi@example.com'] = '482916';
+    await page.goto('/index.html'); await page.locator('#av-signup [data-click="authView"]').click(); await page.locator('#av-signin [data-click="enterCodeFromSignin"]').click();
+    await expect(page.locator('#av-confirm')).toBeVisible(); await page.locator('#cfEmailIn').fill('multi@example.com'); await page.locator('#cfCode').fill('482916');
+    await expect(gate(page)).not.toHaveClass(/open/);
+  });
+
+  test('password reset: request → code screen straight away → code + new password', async ({ page, net }) => {
+    await page.goto('/index.html'); await page.locator('#av-signup [data-click="authView"]').click(); await page.locator('#av-signin [data-click="authView"][data-args=\'["forgot"]\']').click();
+    await page.locator('#fgEmail').fill('coach@example.com'); await page.locator('#av-forgot .auth-cta').click();
+    await expect(page.locator('#av-code')).toBeVisible(); await expect(page.locator('#cdMsg')).toContainText(/6-digit code is on its way/); await expect(page.locator('#cdCode')).toHaveAttribute('autocomplete', 'one-time-code');
+    await page.locator('#cdCode').fill('615 243'); await page.locator('#cdPass').fill('newpassword9'); await page.locator('#av-code .auth-cta').click();
+    await expect(gate(page)).not.toHaveClass(/open/);
+  });
+
   test('returning coach who is offline still gets in (the server is never needed to launch) and can play', async ({ page, net, signedIn }) => {
     net.down = true;
     await page.goto('/index.html');

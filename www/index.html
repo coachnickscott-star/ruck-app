@@ -148,6 +148,8 @@ html,body{height:100%;touch-action:manipulation;font-family:-apple-system,'Inter
 .auth-msg.ok{color:#1e8e3e}.auth-msg.info{color:var(--lbl3)}
 .auth-cta{width:100%;padding:15px;background:var(--blue);color:var(--on-accent);font-size:17px;font-weight:600;border:none;border-radius:100px;cursor:pointer;font-family:inherit}
 .auth-cta:disabled{opacity:.55;cursor:default}
+.auth-code{text-align:center;font-size:26px;letter-spacing:6px;font-weight:600;font-variant-numeric:tabular-nums}
+.auth-code::placeholder{letter-spacing:6px}
 .auth-sec{width:100%;padding:13px;background:var(--fill2);color:var(--lbl);font-size:15px;font-weight:600;border:none;border-radius:100px;cursor:pointer;font-family:inherit}
 .auth-link{background:none;border:none;color:var(--blue);font-size:14px;font-weight:500;cursor:pointer;font-family:inherit;padding:6px;min-height:44px}
 .auth-fine a{display:inline-block;padding:14px 4px;margin:-14px 0}
@@ -698,6 +700,7 @@ body.signed-out #pg-auth,body.signed-out #pg-privacy{visibility:visible}
         <button class="auth-cta" id="siBtn" type="submit">Sign in</button>
         <button class="auth-link" type="button" id="siRetry" style="display:none" data-click="authSubmit" data-args='["signin"]'>Try again</button>
         <button class="auth-link" type="button" data-click="authView" data-args='["forgot"]'>Forgot password?</button>
+        <button class="auth-link" type="button" data-click="enterCodeFromSignin">I have a verification code</button>
         <button class="auth-link" type="button" data-click="authView" data-args='["signup"]'>New here? Create an account</button>
       </form>
 
@@ -714,21 +717,25 @@ body.signed-out #pg-auth,body.signed-out #pg-privacy{visibility:visible}
         <button class="auth-link" type="button" data-click="authView" data-args='["signin"]'>Already have an account? Sign in</button>
       </form>
 
-      <div class="auth-view" id="av-confirm">
-        <div class="auth-h">Check your email</div>
-        <div class="auth-p">We sent a confirmation link to <b id="cfEmail"></b>. Open it on this phone, then come back here.</div>
+      <form class="auth-view" id="av-confirm" data-submit="authSubmit" data-args='["verify"]' novalidate>
+        <div class="auth-h">Enter your verification code</div>
+        <div class="auth-p" id="cfIntro">We sent a 6-digit code to <b id="cfEmail"></b>. Enter it below. You can read the email on any device.</div>
+        <div class="auth-field" id="cfEmailRow" style="display:none"><label for="cfEmailIn">Email you registered with</label><input class="auth-input" id="cfEmailIn" type="email" autocomplete="username" inputmode="email" autocapitalize="none" autocorrect="off" placeholder="you@example.com"></div>
+        <div class="auth-field"><label for="cfCode">6-digit code</label><input class="auth-input auth-code" id="cfCode" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="one-time-code" enterkeyhint="go" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="14" placeholder="123456" aria-describedby="cfMsg"></div>
         <div class="auth-msg" id="cfMsg" role="alert" aria-live="polite"></div>
-        <button class="auth-cta" type="button" id="cfSignin" data-click="confirmedContinue">I have confirmed — sign in</button>
-        <button class="auth-sec" type="button" id="cfResend" data-click="resendConfirm">Resend email</button>
+        <button class="auth-cta" id="cfVerify" type="submit">Verify and continue</button>
+        <button class="auth-sec" type="button" id="cfResend" data-click="resendConfirm">Send a new code</button>
+        <div class="auth-fine" id="cfLinkNote">Prefer the link? Tapping it in the email, on this phone, also works. A new code makes the old one stop working.</div>
+        <button class="auth-link" type="button" id="cfSignin" data-click="confirmedContinue">I have already confirmed — sign in</button>
         <button class="auth-link" type="button" data-click="authView" data-args='["signup"]'>Use a different email</button>
-      </div>
+      </form>
 
       <form class="auth-view" id="av-forgot" data-submit="authSubmit" data-args='["forgot"]' novalidate>
         <div class="auth-h">Reset your password</div>
-        <div class="auth-p">Enter your account email and we will send you a link to choose a new password.</div>
+        <div class="auth-p">Enter your account email and we will send you a 6-digit code (and a link) to choose a new password.</div>
         <div class="auth-field"><label for="fgEmail">Email</label><input class="auth-input" id="fgEmail" type="email" autocomplete="username" inputmode="email" autocapitalize="none" autocorrect="off" placeholder="you@example.com"></div>
         <div class="auth-msg" id="fgMsg" role="alert" aria-live="polite"></div>
-        <button class="auth-cta" id="fgBtn" type="submit">Send reset link</button>
+        <button class="auth-cta" id="fgBtn" type="submit">Send reset code</button>
         <button class="auth-link" type="button" id="fgRetry" style="display:none" data-click="authSubmit" data-args='["forgot"]'>Try again</button>
         <button class="auth-link" type="button" data-click="authView" data-args='["code"]'>I have a code from the email</button>
         <button class="auth-link" type="button" data-click="authView" data-args='["signin"]'>← Back to sign in</button>
@@ -736,12 +743,13 @@ body.signed-out #pg-auth,body.signed-out #pg-privacy{visibility:visible}
 
       <form class="auth-view" id="av-code" data-submit="authSubmit" data-args='["code"]' novalidate>
         <div class="auth-h">Enter your reset code</div>
-        <div class="auth-p">Type the code from the reset email, then choose a new password.</div>
+        <div class="auth-p">Type the 6-digit code from the reset email, then choose a new password. You can read the email on any device.</div>
         <div class="auth-field"><label for="cdEmail">Email</label><input class="auth-input" id="cdEmail" type="email" autocomplete="username" inputmode="email" autocapitalize="none" autocorrect="off"></div>
-        <div class="auth-field"><label for="cdCode">Code</label><input class="auth-input" id="cdCode" type="text" inputmode="numeric" autocomplete="one-time-code" placeholder="123456"></div>
+        <div class="auth-field"><label for="cdCode">Code</label><input class="auth-input auth-code" id="cdCode" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="one-time-code" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="14" placeholder="123456"></div>
         <div class="auth-field"><label for="cdPass">New password (8+ characters)</label><input class="auth-input" id="cdPass" type="password" autocomplete="new-password"></div>
         <div class="auth-msg" id="cdMsg" role="alert" aria-live="polite"></div>
         <button class="auth-cta" id="cdBtn" type="submit">Set new password</button>
+        <button class="auth-sec" type="button" id="cdResend" data-click="resendResetCode">Send a new code</button>
         <button class="auth-link" type="button" data-click="authView" data-args='["forgot"]'>← Back</button>
       </form>
 

@@ -33,33 +33,34 @@ Authentication → **Sign In / Providers → Email** (provider settings):
 Authentication → **Emails → Templates**. Edit these two and press Save for each.
 The app uses PKCE. **Keep `{{ .ConfirmationURL }}`** (Supabase verifies, then sends the phone to `ai.rugbycoach.app://auth-callback?code=…`, which the app exchanges using the secret it stored when you registered). Add the code as a fallback for e-mail apps that block custom-scheme links and for scanners that pre-open links.
 
-**Confirm sign up** — Subject: `Confirm your RugbyCoach.AI account`
+**Confirm sign up** — Subject: `Your RugbyCoach.AI verification code`  *(changed 19 Dec 2026: the code is now the main way to confirm)*
 ```html
-<h2>Confirm your account</h2>
-<p>Thanks for registering with RugbyCoach.AI. Open this e-mail on the phone where you installed the app, then tap:</p>
-<p><a href="{{ .ConfirmationURL }}">Confirm my e-mail</a></p>
-<p>If the button does not open the app, copy the link into Safari. After confirming, return to the app and sign in.</p>
+<h2>Your verification code</h2>
+<p>Enter this 6-digit code in RugbyCoach.AI to finish creating your account. You can read this e-mail on any device.</p>
+<p style="font-size:34px;letter-spacing:6px;margin:16px 0"><b>{{ .Token }}</b></p>
+<p style="color:#666;font-size:13px">The code works once and expires after one hour. Asking for a new code cancels this one.</p>
+<p style="color:#666;font-size:13px">Prefer a link? On the phone where you installed the app you can also tap <a href="{{ .ConfirmationURL }}">Confirm my e-mail</a>. If it says the app couldn't be opened, just use the code above.</p>
 <p style="color:#666;font-size:13px">If you did not create this account you can ignore this e-mail.</p>
 ```
+**The app waits for this code, so the template MUST contain `{{ .Token }}`. Until you save this template, new coaches see a code screen but receive no code (they can still use the link).** Keep `{{ .ConfirmationURL }}` as the alternative. Also check **Authentication → Providers → Email → Email OTP Length = 6** (the app auto-submits at six digits) and **OTP expiration = 3600**.
 **Reset password** — Subject: `Reset your RugbyCoach.AI password`
 ```html
 <h2>Reset your password</h2>
-<p>Open this e-mail on the phone where you use RugbyCoach.AI, then tap:</p>
-<p><a href="{{ .ConfirmationURL }}">Choose a new password</a></p>
-<p>If the link does not open the app, go to <b>Forgot password → "I have a code from the email"</b> in the app and enter this code:</p>
-<p style="font-size:28px;letter-spacing:4px"><b>{{ .Token }}</b></p>
+<p>In RugbyCoach.AI you are on the "Enter your reset code" screen. Type this 6-digit code there (you can read this e-mail on any device):</p>
+<p style="font-size:34px;letter-spacing:6px;margin:16px 0"><b>{{ .Token }}</b></p>
+<p>Or, on the phone where the app is installed, tap <a href="{{ .ConfirmationURL }}">Choose a new password</a> (if it says the app couldn't be opened, use the code).</p>
 <p style="color:#666;font-size:13px">The link and code expire after one hour. If you did not ask for this, ignore this e-mail; your password has not changed.</p>
 ```
-Note: the code entry in the app accepts any length, so changing the OTP length later will not break it. The *confirmation* e-mail has no in-app code entry: if a scanner has already opened that link the account is in fact confirmed, so the user just signs in.
+Note: the *sign-up* code auto-submits at six digits, so keep the OTP length at 6 (the reset code screen accepts any length). If a mail scanner has already opened the confirmation link the account is in fact confirmed: the code screen's "I have already confirmed — sign in" handles that.
 
 ## 5. Test plan (about 15 minutes; use a throw-away address)
 | # | Do | Expect |
 |---|---|---|
-| 1 | In the app (simulator or phone) Create account with the test address | "Check your e-mail" screen; a Confirm e-mail arrives within a minute from your sender (not spam) |
-| 2 | Tap the link on the **same phone** | App opens (iOS asks "Open in RugbyCoach.AI?" the first time) and signs in; Settings shows the address |
-| 3 | Sign out; Forgot password → address | Generic "If an account exists…" message; Reset e-mail arrives |
-| 4 | Tap its link on the phone | App opens on "Choose a new password"; set one; you are signed in |
-| 5 | Repeat 3 but enter the 6-digit code instead of tapping | Code is accepted, then the new-password screen |
+| 1 | In the app (simulator or phone) Create account with the test address | "Enter your verification code" screen with the cursor in the code box; an e-mail with a 6-digit code arrives within a minute from your sender (not spam) |
+| 2 | Type (or paste) the code — try reading the e-mail on a **different device** | After the sixth digit the app signs in and opens the home screen by itself; Settings shows the address. Also test: a wrong code → clear message; Send a new code → old code stops working; (optional) the link on the same phone |
+| 3 | Sign out; Forgot password → address | Goes straight to "Enter your reset code" with the generic "If an account exists…" message; a reset e-mail with a code arrives |
+| 4 | Enter the code and a new password | You are signed in (or: tap the link instead → "Choose a new password") |
+| 5 | Repeat 3 and use the link instead of the code | Link opens the app on the new-password screen (known to fail from some Gmail views — that is why the code is primary) |
 | 6 | Open the same reset link a second time | Friendly "link has expired" message |
 | 7 | Request resets repeatedly | After the limit, a clear rate-limit message; no crash |
 | 8 | Settings → Delete account, then try to sign in again | Fails (proves `delete-user` works). Then delete the test user in the dashboard if it is still listed |

@@ -12,7 +12,7 @@ function makeSession(email = 'coach@example.com') {
 
 /** Mutable description of the fake backend; tests can flip `net.down`, add users, inspect `net.calls`. */
 function newNet() {
-  return { down: false, users: { 'coach@example.com': { password: 'password1', confirmed: true } }, calls: [], unmocked: [], clubs: ['Saracens', 'Sale Sharks', 'Sale FC'], confirmSignups: true };
+  return { down: false, users: { 'coach@example.com': { password: 'password1', confirmed: true } }, calls: [], unmocked: [], clubs: ['Saracens', 'Sale Sharks', 'Sale FC'], confirmSignups: true, otp: {} };
 }
 async function installNetwork(context, net) {
   await context.route(url => !/^https?:\/\/(127\.0\.0\.1|localhost)(:|\/)/.test(url.href), async route => {
@@ -32,12 +32,18 @@ async function installNetwork(context, net) {
       if (u.pathname.endsWith('/token')) return json(200, makeSession());
       if (u.pathname.endsWith('/signup')) {
         const email = (body.email || '').toLowerCase(); if (net.users[email]) return json(200, { id: 'x', email, identities: [] });
-        net.users[email] = { password: body.password, confirmed: !net.confirmSignups };
+        net.users[email] = { password: body.password, confirmed: !net.confirmSignups }; if (net.confirmSignups) net.otp[email] = '482916';
         return net.confirmSignups ? json(200, { id: 'u-new', email, identities: [{}], confirmation_sent_at: new Date().toISOString() }) : json(200, makeSession(email));
+      }
+      if (u.pathname.endsWith('/verify')) {   // six-digit code: works once; wrong / used / expired all look the same (like Supabase)
+        const email = (body.email || '').toLowerCase();
+        if (!net.otp[email] || net.otp[email] !== body.token) return json(403, { code: 'otp_expired', error_code: 'otp_expired', msg: 'Token has expired or is invalid', message: 'Token has expired or is invalid' });
+        delete net.otp[email]; if (net.users[email]) net.users[email].confirmed = true; return json(200, makeSession(email));
       }
       if (u.pathname.endsWith('/user')) return json(200, makeSession().user);
       if (u.pathname.endsWith('/logout')) return route.fulfill({ status: 204, headers: { 'access-control-allow-origin': '*' } });
-      if (u.pathname.endsWith('/recover') || u.pathname.endsWith('/resend')) return json(200, {});
+      if (u.pathname.endsWith('/resend')) { const e = (body.email || '').toLowerCase(); if (net.users[e]) net.otp[e] = '730194'; return json(200, {}); }
+      if (u.pathname.endsWith('/recover')) { const e = (body.email || '').toLowerCase(); if (net.users[e]) net.otp[e] = '615243'; return json(200, {}); }
       return json(200, {});
     }
     if (u.host === TEAM_HOST) {

@@ -57,7 +57,7 @@ test('sign-up with email confirmation: check-your-email screen, correct redirect
   assert.equal(b.ev('S.user'), null); assert.equal(net.calls.find(c => c[0] === 'signUp')[1], 'ai.rugbycoach.app://auth-callback');
   assert.equal(b.$('cfResend').disabled, true, 'resend is rate-limited client-side');
   b.ev('clearInterval(A.resendTimer)'); b.$('cfResend').disabled = false; await b.w.resendConfirm(); await flush(); assert.ok(net.calls.some(c => c[0] === 'resend' && c[1] === 'new@example.com'));
-  assert.match(msg(b, 'cfMsg'), /Sent again/);
+  assert.match(msg(b, 'cfMsg'), /new code is on its way/);
   net.codes.abc = { email: 'new@example.com' };
   await b.w.handleDeepLink('ai.rugbycoach.app://auth-callback?code=abc'); await flush();
   assert.ok(!gate(b)); assert.equal(b.ev('S.user'), 'new@example.com'); assert.equal(b.ev('A.level'), 'remote'); assert.ok(account(b).verifiedAt);
@@ -65,7 +65,7 @@ test('sign-up with email confirmation: check-your-email screen, correct redirect
 test('"I have confirmed" returns to sign-in with the email pre-filled; unconfirmed sign-in gives a clear message', async () => {
   const { b, net } = await start({ boot: { signedIn: false } });
   net.users['u@e.co'] = { password: 'password1', confirmed: false };
-  await signIn(b, 'u@e.co', 'password1'); assert.match(msg(b, 'siMsg'), /confirm your email/); assert.ok(gate(b));
+  await signIn(b, 'u@e.co', 'password1'); assert.equal(view(b), 'confirm', 'an unconfirmed account is taken to the code screen'); assert.match(msg(b, 'cfMsg'), /not confirmed yet.*6-digit code/); assert.ok(gate(b));
   b.ev("A.pendingEmail='u@e.co'"); b.$('siEmail').value = ''; b.w.confirmedContinue(); assert.equal(b.$('siEmail').value, 'u@e.co');
 });
 test('expired or reused confirmation link shows a friendly error and returns to sign-in', async () => {
@@ -177,8 +177,8 @@ test('forgot password: validation, generic success message (no account enumerati
   const { b, net } = await start({ boot: { signedIn: false } });
   b.w.authView('forgot'); b.$('fgEmail').value = 'bad'; await b.w.authSubmit('forgot'); assert.match(msg(b, 'fgMsg'), /valid email/); assert.deepEqual(net.calls, []);
   b.$('fgEmail').value = 'nobody@example.com'; await b.w.authSubmit('forgot'); await flush();
-  assert.match(msg(b, 'fgMsg'), /If an account exists/); assert.equal(net.calls.find(c => c[0] === 'reset')[2], 'ai.rugbycoach.app://auth-callback');
-  net.down = true; await b.w.authSubmit('forgot'); await flush(); assert.match(msg(b, 'fgMsg'), /could not reach/i); assert.equal(b.$('fgRetry').style.display, '');
+  assert.equal(view(b), 'code', 'goes straight to the code screen'); assert.match(msg(b, 'cdMsg'), /If an account exists/); assert.equal(net.calls.find(c => c[0] === 'reset')[2], 'ai.rugbycoach.app://auth-callback');
+  b.w.authView('forgot'); b.$('fgEmail').value = 'nobody@example.com'; net.down = true; await b.w.authSubmit('forgot'); await flush(); assert.match(msg(b, 'fgMsg'), /could not reach/i); assert.equal(b.$('fgRetry').style.display, '');
 });
 test('reset via e-mail link: deep link → new-password screen → password updated → signed in; survives an app restart before saving', async () => {
   const { b, net } = await start({ boot: { signedIn: false } });

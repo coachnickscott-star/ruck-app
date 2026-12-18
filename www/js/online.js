@@ -37,6 +37,8 @@
     return Promise.race([Promise.resolve(promise), timeout]).then(function (v) { clearTimeout(t); return v; }, function (e) { clearTimeout(t); throw e; });
   }
   /** Keep only characters that are safe inside a PostgREST ilike filter. */
+  /** Codes are pasted or auto-filled with spaces, dashes or other characters; only the digits count. */
+  function cleanCode(c) { return String(c == null ? '' : c).replace(/\D+/g, ''); }
   function cleanQuery(q) { return String(q || '').replace(/[^A-Za-z0-9 '’.\-]/g, '').trim().slice(0, 40); }
 
 
@@ -48,12 +50,13 @@
     timeout: 'The account service is taking too long to respond. Please try again.',
     unavailable: 'The RugbyCoach.AI account service is temporarily unavailable. Your data on this device is safe. Please try again in a few minutes.',
     'invalid-credentials': 'Incorrect email or password.',
-    unconfirmed: 'Please confirm your email address using the link we sent you, then sign in.',
+    unconfirmed: 'Please confirm your email address with the 6-digit code (or the link) we sent you, then sign in.',
     exists: 'That email already has an account. Try signing in instead.',
     'rate-limit': 'Too many attempts. Please wait a few minutes and try again.',
     weak: 'Please choose a stronger password (at least 8 characters).',
     'same-password': 'Please choose a password you have not used before.',
     expired: 'That link or code has expired or was already used. Please request a new one.',
+    'bad-code': 'Please enter the 6-digit code from the email.',
     'session-invalid': 'Your session has expired. Please sign in again.',
     unconfigured: 'Sign-in is not available in this build. Please update or reinstall the app.',
     'sync-unavailable': 'Cloud backup is not available yet. Your data is safe on this device.',
@@ -182,6 +185,19 @@
           return { ok: true };
         });
       },
+      /**
+       * PRIMARY registration confirmation: the 6-digit code from the sign-up e-mail. Unlike the e-mail link (PKCE: only the device that
+       * registered can finish it, and some mail apps cannot open custom-scheme links) the code works from any device that has the
+       * address and the code. Establishes the session on success.
+       */
+      verifySignupCode: function (email, code) {
+        return run(async function () {
+          var r = await auth.auth.verifyOtp({ email: email, token: cleanCode(code), type: 'signup' }), bad = check(r); if (bad) return bad;
+          var u = r.data && r.data.user, sess = r.data && r.data.session;
+          if (!sess) return fail({ message: 'Token has expired or is invalid', code: 'otp_expired' }, errOpts);
+          return { ok: true, email: u ? u.email : email, userId: u ? u.id || null : null, session: sess };
+        });
+      },
       /** Always reports success for unknown addresses (no account enumeration). */
       requestPasswordReset: function (email) {
         return run(async function () {
@@ -192,7 +208,7 @@
       /** Alternative to the e-mail link: the 6-digit code, when the e-mail template includes it. */
       verifyRecoveryCode: function (email, code) {
         return run(async function () {
-          var r = await auth.auth.verifyOtp({ email: email, token: String(code || '').replace(/\s+/g, ''), type: 'recovery' }), bad = check(r); if (bad) return bad;
+          var r = await auth.auth.verifyOtp({ email: email, token: cleanCode(code), type: 'recovery' }), bad = check(r); if (bad) return bad;
           return { ok: true, email: r.data && r.data.user ? r.data.user.email : email, userId: r.data && r.data.user ? r.data.user.id || null : null, session: r.data && r.data.session };
         });
       },
@@ -285,5 +301,5 @@
       }
     };
   }
-  return { CONFIG: CONFIG, MESSAGES: MESSAGES, create: create, classify: classify, withTimeout: withTimeout, cleanQuery: cleanQuery };
+  return { CONFIG: CONFIG, MESSAGES: MESSAGES, cleanCode: cleanCode, create: create, classify: classify, withTimeout: withTimeout, cleanQuery: cleanQuery };
 });

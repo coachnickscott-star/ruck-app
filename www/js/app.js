@@ -227,7 +227,14 @@ function authView(name, o) {
   if (name === 'signup' && email && !$('suEmail').value) $('suEmail').value = email;
   if (name === 'forgot') { $('fgEmail').value = $('siEmail').value || email; }
   if (name === 'code') { $('cdEmail').value = $('fgEmail').value || $('siEmail').value || email; }
-  if (name === 'confirm') { gset('cfEmail', 'textContent', A.pendingEmail); startResendCooldown(30); }
+  if (name === 'confirm') {
+    // Entered after registering (email known) or from sign-in "I have a verification code" (e.g. the code was read on another device).
+    const known = !!A.pendingEmail && !o.enterEmail;
+    gset('cfEmail', 'textContent', A.pendingEmail); show('cfEmailRow', !known); show('cfIntro', known); $('cfEmailIn').value = known ? '' : (o.email || A.pendingEmail || '');
+    $('cfCode').value = ''; show('cfSignin', known); if (known) startResendCooldown(30); else { clearInterval(A.resendTimer); const b = $('cfResend'); b.disabled = false; b.textContent = 'Send a new code'; }
+    setTimeout(() => { const f = $(known ? 'cfCode' : 'cfEmailIn'); if (f && A.view === 'confirm') f.focus(); }, 120);
+  }
+  if (name === 'code') { $('cdCode').value = ''; setTimeout(() => { if (A.view === 'code') { const f = $(($('cdEmail').value ? 'cdCode' : 'cdEmail')); if (f) f.focus(); } }, 120); }
   if (name === 'verify') {
     const reasons = { 'grace-expired': 'It has been more than 30 days since your account was last confirmed online.', 'never-verified': 'We need to confirm your account once with our server.', 'clock-moved-back': 'Your device clock changed, so we need to confirm your account online.' };
     gset('vfTitle', 'textContent', 'Confirm your account');
@@ -240,7 +247,7 @@ function togglePw(id, btn) { const i = $(id); const showIt = i.type === 'passwor
 function setBusy(btnId, busy, label) { const b = $(btnId); if (!b) return; if (busy) { b.dataset.label = b.textContent; b.textContent = label || 'Please wait…'; b.disabled = true; } else { b.textContent = b.dataset.label || b.textContent; b.disabled = false; } A.busy = busy; }
 function startResendCooldown(sec) {
   clearInterval(A.resendTimer); const b = $('cfResend'); if (!b) return; let left = sec;
-  const tick = () => { if (left > 0) { b.disabled = true; b.textContent = 'Resend email (' + left + 's)'; left--; } else { clearInterval(A.resendTimer); b.disabled = false; b.textContent = 'Resend email'; } };
+  const tick = () => { if (left > 0) { b.disabled = true; b.textContent = 'Send a new code (' + left + 's)'; left--; } else { clearInterval(A.resendTimer); b.disabled = false; b.textContent = 'Send a new code'; } };
   tick(); A.resendTimer = setInterval(tick, 1000);
 }
 
@@ -255,7 +262,7 @@ async function authSubmit(kind) {
     setMsg('siMsg', ''); setBusy('siBtn', true, 'Signing in…');
     try {
       const r = await online.signIn(email, pw);
-      if (!r.ok) { setMsg('siMsg', r.error); show('siRetry', !!r.retryable); if (r.kind === 'unconfirmed') { A.pendingEmail = email; setMsg('siMsg', r.error + ' Tap "Forgot password?" if you need a new link.'); } return; }
+      if (!r.ok) { setMsg('siMsg', r.error); show('siRetry', !!r.retryable); if (r.kind === 'unconfirmed') { A.pendingEmail = email; authView('confirm'); setMsg('cfMsg', 'Your email is not confirmed yet. Enter the 6-digit code we sent you, or tap "Send a new code".', 'info'); } return; }
       completeSignIn(r.email, undefined, r.userId); $('siPass').value = '';
     } finally { setBusy('siBtn', false); }
   } else if (kind === 'signup') {
@@ -272,6 +279,21 @@ async function authSubmit(kind) {
       if (r.needsConfirmation) { A.pendingEmail = r.email; authView('confirm'); return; }
       completeSignIn(r.email, undefined, r.userId);
     } finally { setBusy('suBtn', false); }
+  } else if (kind === 'verify') {
+    const email = ($('cfEmailRow').style.display !== 'none' ? $('cfEmailIn').value : A.pendingEmail).trim(), code = RC.online.cleanCode($('cfCode').value);
+    if (!EMAIL_RE.test(email)) return setMsg('cfMsg', 'Please enter the email address you registered with.');
+    if (code.length < 6) return setMsg('cfMsg', RC.online.MESSAGES['bad-code']);
+    if (needOnlineLib('cfMsg')) return;
+    setMsg('cfMsg', ''); setBusy('cfVerify', true, 'Checking…');
+    try {
+      const r = await online.verifySignupCode(email, code);
+      if (!r.ok) {
+        const tail = r.kind === 'expired' ? ' Check the digits, or tap "Send a new code". If you have already confirmed, sign in instead.' : '';
+        setMsg('cfMsg', (r.kind === 'expired' ? 'That code is not right, has expired, or was already used.' : r.error) + tail); const f = $('cfCode'); f.focus(); f.select && f.select(); return;
+      }
+      $('cfCode').value = ''; clearInterval(A.resendTimer);
+      completeSignIn(r.email, 'Email confirmed — you are signed in', r.userId);   // establishes the session and continues to the home screen
+    } finally { setBusy('cfVerify', false); }
   } else if (kind === 'forgot') {
     const email = $('fgEmail').value.trim(); show('fgRetry', false);
     if (!EMAIL_RE.test(email)) return setMsg('fgMsg', 'Please enter a valid email address.');
@@ -280,8 +302,10 @@ async function authSubmit(kind) {
     try {
       const r = await online.requestPasswordReset(email);
       if (!r.ok) { setMsg('fgMsg', r.error); show('fgRetry', !!r.retryable); return; }
-      A.pendingEmail = email;
-      setMsg('fgMsg', 'If an account exists for ' + email + ', a reset link is on its way. Open it on this phone. Nothing arrived? Check spam, or try again in a minute.', 'ok');
+      A.pendingEmail = email; $('fgEmail').value = email;
+      // Same neutral wording whether or not the account exists (no account enumeration). The code screen is the main path; the link still works.
+      authView('code', { email }); $('cdEmail').value = email;
+      setMsg('cdMsg', 'If an account exists for ' + email + ', a 6-digit code is on its way (check spam too). Enter it below, or tap the link in the email.', 'ok');
     } finally { setBusy('fgBtn', false); }
   } else if (kind === 'code') {
     const email = $('cdEmail').value.trim(), code = $('cdCode').value.trim(), pw = $('cdPass').value;
@@ -322,11 +346,34 @@ async function completeSignIn(email, toastMsg, uid) {
   toast(toastMsg || 'Signed in'); runAfterSignIn();
 }
 async function resendConfirm() {
-  if (A.busy || !A.pendingEmail) return;
+  if ($('cfEmailRow').style.display !== 'none' && $('cfEmailIn').value.trim()) A.pendingEmail = $('cfEmailIn').value.trim();
+  if (A.busy) return;
+  if (!A.pendingEmail) { setMsg('cfMsg', 'Enter the email address you registered with first.'); return; }
   if (needOnlineLib('cfMsg')) return;
   setMsg('cfMsg', '', 'info'); const r = await online.resendConfirmation(A.pendingEmail);
   if (!r.ok) { setMsg('cfMsg', r.error); return; }
-  setMsg('cfMsg', 'Sent again. It can take a minute — check your spam folder too.', 'ok'); startResendCooldown(30);
+  setMsg('cfMsg', 'A new code is on its way. It can take a minute — check spam too. The previous code no longer works.', 'ok'); startResendCooldown(30); $('cfCode').value = ''; $('cfCode').focus();
+}
+/** "I have a verification code" on the sign-in screen: e.g. the code was received on another device, or the app was closed after registering. */
+function enterCodeFromSignin() { A.pendingEmail = ''; authView('confirm', { enterEmail: true, email: $('siEmail').value.trim() }); }
+async function resendResetCode() {
+  const email = $('cdEmail').value.trim(); if (A.busy) return;
+  if (!EMAIL_RE.test(email)) return setMsg('cdMsg', 'Please enter your account email first.');
+  if (needOnlineLib('cdMsg')) return;
+  const r = await online.requestPasswordReset(email); if (!r.ok) return setMsg('cdMsg', r.error);
+  setMsg('cdMsg', 'If an account exists for ' + email + ', a new code is on its way. The previous code no longer works.', 'ok'); $('cdCode').value = '';
+  const b = $('cdResend'); let left = 30; b.disabled = true; clearInterval(A.cdTimer);
+  const tick = () => { if (left > 0) { b.textContent = 'Send a new code (' + left-- + 's)'; } else { clearInterval(A.cdTimer); b.disabled = false; b.textContent = 'Send a new code'; } }; tick(); A.cdTimer = setInterval(tick, 1000);
+}
+/** Keeps only digits (paste, autofill, "123 456"), and submits the sign-up code automatically once six digits are in. */
+function initCodeInputs() {
+  [['cfCode', true], ['cdCode', false]].forEach(([id, auto]) => {
+    const el = $(id); if (!el) return;
+    el.addEventListener('input', () => {
+      const d = RC.online.cleanCode(el.value).slice(0, 10); if (el.value !== d) el.value = d;
+      if (auto && d.length === 6) setTimeout(() => { if (RC.online.cleanCode(el.value).length === 6 && !A.busy && A.view === 'confirm') authSubmit('verify'); }, 60);
+    });
+  });
 }
 function confirmedContinue() {
   authView('signin', { email: A.pendingEmail }); setMsg('siMsg', 'Enter your password to finish signing in.', 'info');
@@ -1598,7 +1645,7 @@ function bindSettings() {
 /* Explicit registry of the functions markup may invoke via data-click / data-change / data-submit (no inline handlers,
  * so a strict Content-Security-Policy without 'unsafe-inline' scripts is possible). Names not listed here can never be called from markup. */
 const MARKUP_ACTIONS = {
-  cancelImportReview, claimChoice, confirmImportReview, discardPending, onSetupSheetSelect, saveSheetAsNew, setDefaultFromOptions, onToggleSyncNames, savePendingNow, sharePending, syncConsent, syncDismissConflict, syncNowClick, syncRestoreConflict, syncToggle, syncWipe,
+  cancelImportReview, claimChoice, enterCodeFromSignin, resendResetCode, confirmImportReview, discardPending, onSetupSheetSelect, saveSheetAsNew, setDefaultFromOptions, onToggleSyncNames, savePendingNow, sharePending, syncConsent, syncDismissConflict, syncNowClick, syncRestoreConflict, syncToggle, syncWipe,
   alertsExplainerChoice,
   applyClockDialog,
   authSubmit,
@@ -1713,7 +1760,7 @@ function init() {
   try { load(); } catch (e) { console.error('load failed', e); }
   renderHome(); bindSettings();
   try { RC.a11y.init(document); } catch (e) { console.error('a11y init failed', e); }
-  initClubAutocomplete('setupForName'); initClubAutocomplete('setupAgName'); initClubAutocomplete('teClub'); initClubAutocomplete('teTeamName');
+  initCodeInputs(); initClubAutocomplete('setupForName'); initClubAutocomplete('setupAgName'); initClubAutocomplete('teClub'); initClubAutocomplete('teTeamName');
   try { restoreActiveMatch(); } catch (e) { console.error('restore failed', e); }
   initAuth().catch(e => { console.error('auth init failed', e); if (!S.scope) applyScope(null); });
 }

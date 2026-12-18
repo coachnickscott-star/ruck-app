@@ -172,3 +172,6 @@ PGlite is single-connection (no true concurrent transactions; ordering safety re
 | XSS in club/team/sheet/opponent names | `teams-app` "XSS" |
 | Accessibility / 44 pt targets of the new screens | e2e "accessibility and 44pt targets…" (also fixed pre-existing 33 px team-editor inputs and 16 px text buttons) |
 Not verified: real club PDFs/Word files, a live club directory (the public key returned 0 rows), native build, real iPhone.
+
+## Six-digit verification (19 Dec 2026)
+**305 / 305 jsdom/unit tests and 183 / 183 real-browser tests pass.** New `test/verify-code.test.js` (16) + e2e (4 × 3 viewports + accessibility of the code screens). Covers: code screen attributes and focus; auto-submit at six digits (exactly one `verifyOtp`, type `signup`); paste/autofill with spaces, dashes and text; wrong, expired, used and replaced codes; resend cooldown, old-code invalidation, rate limit, offline; **code entered on a different device**; app closed after registering; deep link as the alternative; unconfirmed sign-in; legacy data / held match still offered after a code sign-in; password reset code flow, unknown address, resend, link alternative. Not verified: iOS autofill suggestion from Gmail (needs a real device), real e-mail delivery of the new template (needs the dashboard change).

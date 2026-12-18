@@ -124,3 +124,12 @@ Back up first (`UPGRADE_SAFETY_PROCEDURE.md`). Use throw-away accounts.
 9. [ ] Upgrade over the App Store build: your existing teams appear unchanged, the only team is the default, its squad loads as "Saved squad".
 10. [ ] Delete account: *Export a backup file first* works (file in Files/Share); by default everything of that account is erased from the phone; register again → the app starts empty.
 11. [ ] VoiceOver: sheet list buttons read "Load sheet X / Duplicate sheet X / Delete sheet X"; the import review rows announce shirt number and name.
+
+## L. Six-digit verification (iPhone; needs the Confirm sign-up e-mail template updated — `SUPABASE_DASHBOARD_AUTH_SETUP.md` §4)
+1. [ ] Register with a real inbox: the code screen appears with the keyboard up and the cursor in the code box; the e-mail contains a 6-digit code.
+2. [ ] On the phone, the iOS keyboard offers the code above the keys (**From Messages/Mail/Gmail**); tap it → the app signs in by itself and opens home. (Autofill from Gmail depends on iOS recognising the e-mail; if it does not, type or paste the digits.)
+3. [ ] Wrong code → message; Send a new code (after the countdown) → the old code is rejected, the new one works.
+4. [ ] Read the e-mail on a different device (laptop/other phone), type the code on the phone: works.
+5. [ ] Close the app after registering, reopen: Sign in → "I have a verification code" → e-mail + code works.
+6. [ ] The e-mail link still works on the same phone (and if Gmail says "couldn't be opened", the code is the way in).
+7. [ ] Forgot password: goes to the reset-code screen; code + new password signs you in; unknown address shows the same message.

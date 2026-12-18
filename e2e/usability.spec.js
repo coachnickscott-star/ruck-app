@@ -65,12 +65,16 @@ for (const scheme of ['light', 'dark']) {
       await axe(page, 'settings with cloud backup'); expect.soft(await smallTargets(page, '#pg-settings'), 'settings (backup) targets').toEqual([]);
       expect(net.calls.filter(c => /sync_/.test(c.path))).toEqual([]);   // declined: no backup request was made
     });
-    test('registration gate and sign-in screens meet accessibility and 44pt targets', async ({ page, context }) => {
+    test('registration gate, sign-in, verification-code and reset-code screens meet accessibility and 44pt targets', async ({ page, context }) => {
       await page.evaluate(() => { localStorage.clear(); }); const p2 = await context.newPage(); await p2.goto('/index.html');
       await expect(p2.locator('#pg-auth')).toHaveClass(/open/); await expect(p2.locator('.auth-view.on')).toBeVisible();
       await axe(p2, 'registration gate'); expect.soft(await smallTargets(p2, '#pg-auth'), 'gate targets').toEqual([]);
       await p2.locator('#av-signup [data-click="authView"]').click(); await expect(p2.locator('#av-signin')).toBeVisible();
       await axe(p2, 'sign-in gate'); expect.soft(await smallTargets(p2, '#pg-auth'), 'sign-in targets').toEqual([]);
+      await p2.evaluate(() => { A.pendingEmail = 'a@example.com'; authView('confirm'); }); await expect(p2.locator('#av-confirm')).toBeVisible();
+      await axe(p2, 'verification code screen'); expect.soft(await smallTargets(p2, '#pg-auth'), 'code screen targets').toEqual([]);
+      await p2.evaluate(() => { authView('code', { email: 'a@example.com' }); }); await expect(p2.locator('#av-code')).toBeVisible();
+      await axe(p2, 'reset code screen'); expect.soft(await smallTargets(p2, '#pg-auth'), 'reset code targets').toEqual([]);
     });
   });
 }

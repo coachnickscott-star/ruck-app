@@ -69,10 +69,12 @@ function makeNet(over = {}) {
     paused: false,          // true → project paused: 540 from the server
     rejectSession: null,    // e.g. 'user_not_found' | 'refresh_token_not_found' → server rejects the stored session
     confirmEmail: true, signOutFails: false, users: { 'coach@example.com': { password: 'password1', confirmed: true } },
-    codes: {}, calls: [], listeners: [], otp: {}
+    codes: {}, calls: [], listeners: [], otp: {}, inbox: [], codeSeq: 0
   }, over);
 }
 function fakeLib(net) {
+  // A "sent e-mail": a fresh 6-digit code that replaces any earlier one for that address (like Supabase), recorded in net.inbox for tests to read on "another device".
+  const issueCode = (email, kind) => { const code = String(100000 + ((++net.codeSeq * 7919 + 482916) % 900000)); net.otp[email] = code; net.inbox.push({ to: email, kind, code }); return code; };
   return w => ({
     createClient(url, key, opts) {
       const st = opts && opts.auth && opts.auth.storage || { getItem: async () => null, setItem: async () => {}, removeItem: async () => {} };
@@ -103,15 +105,17 @@ function fakeLib(net) {
           async signUp({ email, password, options }) { net.calls.push(['signUp', options && options.emailRedirectTo]); gate();
             if (net.users[email]) return { data: { user: { email, identities: [] }, session: null }, error: null };
             net.users[email] = { password, confirmed: !net.confirmEmail, id: 'u_' + email.toLowerCase().replace(/[^a-z0-9]/g, '') };
-            if (net.confirmEmail) return { data: { user: { email, identities: [{}] }, session: null }, error: null };
+            if (net.confirmEmail) { issueCode(email, 'signup'); return { data: { user: { email, identities: [{}] }, session: null }, error: null }; }
             const s = await save(mkSession(email)); return { data: { user: s.user, session: s }, error: null }; },
-          async resend(a) { net.calls.push(['resend', a.email]); gate(); return { data: {}, error: null }; },
-          async resetPasswordForEmail(email, o) { net.calls.push(['reset', email, o && o.redirectTo]); gate(); return { data: {}, error: null }; },
+          async resend(a) { net.calls.push(['resend', a.email]); gate(); if (net.rateLimited) return { data: {}, error: { status: 429, code: 'over_email_send_rate_limit', message: 'email rate limit exceeded' } }; if (net.users[a.email] && !net.users[a.email].confirmed) issueCode(a.email, 'signup'); return { data: {}, error: null }; },
+          async resetPasswordForEmail(email, o) { net.calls.push(['reset', email, o && o.redirectTo]); gate(); if (net.users[email]) issueCode(email, 'recovery'); return { data: {}, error: null }; },
           async exchangeCodeForSession(code) { net.calls.push(['exchange', code]); gate(); const c = net.codes[code];
             if (!c) return { data: {}, error: { status: 400, code: 'flow_state_not_found', message: 'invalid flow state, no valid flow state found' } };
             const s = await save(mkSession(c.email)); return { data: { session: s, user: s.user, redirectType: c.recovery ? 'PASSWORD_RECOVERY' : null }, error: null }; },
-          async verifyOtp({ email, token }) { net.calls.push(['otp', email, token]); gate(); if (net.otp[email] !== token) return { data: {}, error: { code: 'otp_expired', message: 'Token has expired or is invalid' } };
-            const s = await save(mkSession(email)); return { data: { user: s.user, session: s }, error: null }; },
+          async verifyOtp({ email, token, type }) { net.calls.push(['otp', email, token, type]); gate(); if (!net.otp[email] || net.otp[email] !== token) return { data: {}, error: { status: 403, code: 'otp_expired', message: 'Token has expired or is invalid' } };
+            delete net.otp[email];   // a code works once
+            if (type === 'signup' && net.users[email]) net.users[email].confirmed = true;
+            const s = await save(mkSession(email)); emit('SIGNED_IN', s); return { data: { user: s.user, session: s }, error: null }; },
           async updateUser({ password }) { net.calls.push(['update', password]); gate(); const raw = await st.getItem(KEY); if (!raw) return { data: {}, error: { status: 401, code: 'session_not_found', message: 'Auth session missing!' } };
             const s = JSON.parse(raw); if (net.users[s.user.email].password === password) return { data: {}, error: { code: 'same_password', message: 'New password should be different from the old password.' } };
             net.users[s.user.email].password = password; return { data: { user: s.user }, error: null }; },
