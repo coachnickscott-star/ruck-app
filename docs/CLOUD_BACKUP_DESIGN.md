@@ -31,7 +31,7 @@ Status: **implemented and tested locally; NOT applied to any Supabase project; O
 | Offline / timeout / unreachable | "Waiting for a connection · N changes waiting" | retried on foreground / `online` / manual |
 | Backend not deployed or project paused | "Backup is not available right now" | back-off 5 min, no loop |
 | Token needs refresh | "Open the app online to refresh your sign-in" | triggers a background verify |
-| Quota (5,000 rows or 50 MB per user; 256 KB per record) | the server's message | user informed; nothing lost |
+| Quota (5,000 rows or 5 MB per user; 256 KB per record) | the server's message | user informed; nothing lost |
 | Another device deleted the cloud data | "…deleted from another device. Turn backup on again" | explicit user action |
 | Local write failure (disk full) | "This device is out of storage…" | no partial state |
 
@@ -50,4 +50,4 @@ RLS: select-own only. `anon` has no access (tested). `authenticated` cannot writ
 **Rollback:** `drop function public.sync_push, public.sync_pull, public.sync_delete_all; drop table public.sync_records, public.sync_state;` (devices keep all local data; the app shows "not available right now").
 
 ## 8. Cost
-No new service. Free-plan limits: 500 MB database (≈0.5 MB per coach per season; capped at 50 MB per user by the function), 5 GB egress (deltas only). Recurring costs remain: none for infrastructure at launch; possibly the ICO data-protection fee (see `PRIVACY_REVIEW.md`); Supabase Pro only if project pausing becomes unacceptable once cloud data is the only copy.
+No new service. Free-plan limits: 500 MB database (≈0.5 MB per coach per season; capped at 5 MB per user by the function), 5 GB egress (deltas only). Recurring costs remain: none for infrastructure at launch; possibly the ICO data-protection fee (see `PRIVACY_REVIEW.md`); Supabase Pro only if project pausing becomes unacceptable once cloud data is the only copy.

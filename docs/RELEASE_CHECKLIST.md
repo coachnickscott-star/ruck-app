@@ -68,6 +68,12 @@ Consistent and enforced by `test/version.test.js`: npm 1.0.1, iOS MARKETING_VERS
 - [ ] If backup ships ON: privacy policy + in-app text published *at the same time*; App Privacy label updated (User Content); ICO registration decided; Supabase region claim verified.
 - [ ] Two-device TestFlight test of backup/restore/conflict/delete (`MANUAL_TEST_CHECKLIST.md` §J).
 - [ ] Account-first + upgrade checks on a real iPhone (§J): fresh-install gate, offline match for a signed-in coach, register with a real confirmation e-mail, sign-out/in, force-quit recovery, upgrade over the App Store build (signed-in user *and* a former no-account user).
-- [ ] **Staging proof of cloud backup** (`CLOUD_BACKUP_STAGING_RUNBOOK.md`): 13 × PASS from `scripts/staging-smoke.js`. Production migration needs separate written approval.
+- [ ] **Staging proof of cloud backup** (`CLOUD_BACKUP_STAGING_RUNBOOK.md`): 14 × PASS from `scripts/staging-smoke.js`. Production migration needs separate written approval.
 - [ ] **Registration blockers** (`SUPABASE_DASHBOARD_AUTH_SETUP.md`): custom SMTP, redirect URL, templates, real signup/confirm/reset on a phone, `delete-user` verified (`AUTH_AND_BACKUP_REVIEW.md` §4).
 - [ ] Registration e-mail delivery works for non-team addresses (custom SMTP) — still the top registration blocker (`SUPABASE_DASHBOARD_AUTH_SETUP.md`).
+
+## 8. Sprint 2 additions (19 Dec 2026): clubs, default team, team sheets
+- [ ] `docs/MANUAL_TEST_CHECKLIST.md` §K on a real iPhone (especially real team-sheet imports and the upgrade check).
+- [ ] **Club directory (Nick):** the club search project returned 0 rows / no exposed tables to its public key — check `team_search_index` contents and RLS (`TEAM_MANAGEMENT.md`). Not a release blocker (manual entry and local suggestions work) but autocomplete from the directory will be empty until fixed.
+- [ ] Review the privacy wording about account deletion erasing local data by default (`AUTH_AND_BACKUP_REVIEW.md` §5).
+- [ ] Cloud backup stays OFF in production: staging smoke now expects **14 PASS** (epoch required, 5 MB cap) — `CLOUD_BACKUP_STAGING_RUNBOOK.md`.

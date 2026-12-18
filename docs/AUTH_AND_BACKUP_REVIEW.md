@@ -20,14 +20,14 @@ Read in full. Properties confirmed **by tests against real Postgres** (`test/rls
 * Isolation: B cannot read, pull, guess ids or forge `user_id`/`rev`/`seq` for A's data.
 * Concurrency: a stale revision is a *conflict*, never an overwrite; per-user counter issued under a row lock, so pulling devices cannot skip rows.
 * Deletes are permanent tombstones: a stale device cannot resurrect or overwrite a deleted record. "Delete my cloud data" bumps the epoch; other devices stop and ask instead of silently re-uploading.
-* Validation: kind/id/op whitelist, 256 KB per record, 100 records per call, 5,000 rows and 50 MB per user.
+* Validation: kind/id/op whitelist, 256 KB per record, 100 records per call, 5,000 rows and 5 MB per user.
 * Deleting the auth user cascades to every row and the sync state.
 * App side: local-first (local save never waits on the network); queued while offline; no network at all during a live match; edits made while a sync is in flight are not lost; conflicts archived and restorable from Settings; player names **off by default**; JSON export stays free.
 
 **Review observations (no change made — migration is unapplied, so these can be adopted before it is):**
-1. `sync_push(p_epoch := NULL)` skips the epoch check. The app always pulls first, so this only matters to a hand-written client; hardening would be to require a non-null epoch once a user's `sync_state` exists. *Recommend, low priority.*
+1. **(resolved 19 Dec — `p_epoch` is now required; `test/rls.test.js` "EPOCH IS REQUIRED")** `sync_push(p_epoch := NULL)` skipped the epoch check. The app always pulls first, so this only matters to a hand-written client; hardening would be to require a non-null epoch once a user's `sync_state` exists. *Recommend, low priority.*
 2. Row quota counts tombstones (they are kept forever by design). A very heavy user could eventually hit 5,000 rows. Unlikely for a coach (one row per team/match).
-3. **Capacity:** 50 MB per user × many users would exceed Supabase's free 500 MB database. Real usage is a few hundred KB per coach. *Recommend lowering the cap to ~5 MB and watching `pg_database_size` in the monthly check* (`MONITORING.md`). Not a cost risk by itself (free plan stops, it does not bill) but it would stop *everyone's* writes.
+3. **Capacity (resolved 19 Dec):** the cap is now **5 MB per user** in the migration. (Was 50 MB, which times many users would exceed Supabase's free 500 MB database.) Real usage is a few hundred KB per coach. *Recommend lowering the cap to ~5 MB and watching `pg_database_size` in the monthly check* (`MONITORING.md`). Not a cost risk by itself (free plan stops, it does not bill) but it would stop *everyone's* writes.
 4. The functions are `SECURITY DEFINER` with a pinned `search_path`, and `EXECUTE` is revoked from `public`/`anon`. Supabase's default privileges can re-grant on new functions, so the staging smoke test checks "publishable key only → refused" against the real platform.
 5. PGlite uses a **stub** of Supabase's `auth` schema (`test/sql/auth_stub.sql`: `auth.uid()` reads `request.jwt.claim.sub`). Real Supabase behaviour (PostgREST role switching, JWT validation) is therefore **not** proven until the staging run.
 
@@ -48,3 +48,6 @@ Read in full. Properties confirmed **by tests against real Postgres** (`test/rls
 
 ## 4. `delete-user` — what it must do (for whoever can see the function)
 The app POSTs `Authorization: Bearer <user JWT>` + `apikey` to `/functions/v1/delete-user` with an empty body. A correct function must: (a) verify the JWT and take the user id **from the token, never from the body**; (b) delete only that user (`auth.admin.deleteUser`) using the service-role key kept as a function secret, never in the app; (c) return 2xx only on success; (d) allow CORS only if needed. Deleting the auth user cascades to `sync_records`/`sync_state`. Please confirm (a)–(c) in the dashboard and test with a throw-away account (checklist step 8 in `SUPABASE_DASHBOARD_AUTH_SETUP.md`).
+
+## 5. Account deletion and local data (decision 19 Dec 2026)
+Question: should confirmed deletion also erase the account's local data? **Yes, by default.** Keeping it put the data in the *device pool*, which any later account on that phone can claim — a privacy leak for squads that may include children's names, and not what "delete my account" means to a user. Implemented: the delete dialog (a) offers **Export a backup file first** (the same JSON as Settings → Your data, no credentials), (b) has the erase option **ticked by default**, (c) cloud data is erased first (unchanged), (d) other accounts' data and unrelated storage are never touched (test `delete account + "erase this phone"`). Unticking keeps the data in the pool for coaches who deliberately want to adopt it. The public club-name cache is not personal data and stays. Tests: `test/auth.test.js`, `test/cloud-app.test.js`.

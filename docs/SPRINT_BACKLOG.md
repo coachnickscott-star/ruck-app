@@ -72,8 +72,8 @@ Decided: sign-in is **mandatory**, no guest/Quick Match; every feature free incl
 Nick's next steps, in order:
 25. ☐ **Custom SMTP + redirect URL + templates + min password 8** (`SUPABASE_DASHBOARD_AUTH_SETUP.md`), then a real signup → confirm → reset on a phone. *Nothing else matters until this works.*
 26. ☐ **Verify `delete-user`** (`AUTH_AND_BACKUP_REVIEW.md` §4) with a throw-away account.
-27. ☐ **Create a staging Supabase** (local `supabase start`, or a throw-away project), apply the migration there, run `node scripts/staging-smoke.js` (13 PASS) — `CLOUD_BACKUP_STAGING_RUNBOOK.md`.
-28. ☐ Decide: per-user backup cap (50 MB → ~5 MB suggested), App Store review account + notes for mandatory login (5.1.1(v)), privacy wording and contact address, default for player names (OFF).
+27. ☐ **Create a staging Supabase** (local `supabase start`, or a throw-away project), apply the migration there, run `node scripts/staging-smoke.js` (14 PASS) — `CLOUD_BACKUP_STAGING_RUNBOOK.md`.
+28. ☐ Decide: (per-user cap now 5 MB — done 19 Dec), App Store review account + notes for mandatory login (5.1.1(v)), privacy wording and contact address, default for player names (OFF).
 29. ☐ Real-iPhone pass of §J; TestFlight; upgrade over the App Store build.
 30. ☐ **Production migration and flipping `syncAvailable`: NOT authorised.** Needs your explicit approval after 25–29.
 Still open from Issue #3 (not in this change): club/team autofill UX and reusable team sheets (P0 list), Pro set pieces (P1).

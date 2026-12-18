@@ -13,7 +13,7 @@
 2. **Offline ≠ unauthenticated ≠ expired.** Only a *definitive* server rejection ends a session. Timeouts, airplane mode, paused projects and 5xx never sign anyone out.
 3. **A first-time user must be online once** (to register and confirm the e-mail). That is inherent to mandatory registration; the gate says so in plain words.
 4. **Secrets live in secure storage.** Tokens are in the Keychain / Keystore on a device, never `localStorage`.
-5. **Local data is never deleted by an authentication event** (sign-out, expiry, rejection, account deletion unless the user ticks "erase from this phone"). It is only **hidden** from anyone who is not the owning account.
+5. **Local data is never deleted by an authentication event** (sign-out, expiry, rejection). Account deletion erases that account's local data by default (the user is offered a backup file first and may untick the option). It is only **hidden** from anyone who is not the owning account.
 6. **A live match is never interrupted** (the gate and any account switch wait until the match closes) **and is saved to the account it was played under.**
 7. **A match is never lost between "play" and "saved".** If no account exists when a match ends (session lost mid-match) or a pre-release build left one, it is held in one *pending save* slot until an account saves it or the user explicitly discards it.
 
@@ -38,7 +38,7 @@ launch ──► read cached session (no network)
             └─ server rejects (definitive) ──────► tokens wiped → GATE with "session expired"; saved data kept & hidden
 sign in / register / confirm link ─► SIGNED IN → claim old data? → handle unsaved match → offer cloud backup
 sign out ─► GATE (sign-in)           data stays on the phone and returns on sign-in
-delete account ─► GATE (register)    cloud data erased first; local data kept (returned to the claimable pool) or erased by choice
+delete account ─► GATE (register)    export offered; cloud data erased first; this account's local data erased (default) or, if the user unticks, kept in the claimable pool
 ```
 
 ## Upgrading from the App Store build / earlier builds
@@ -81,7 +81,7 @@ Switching accounts swaps the scope: B sees none of A's teams, history or fixture
 * **Register:** e-mail + password (≥8). Confirmation e-mail → "Check your e-mail" (resend with 30 s cooldown) → link opens the app (`ai.rugbycoach.app://auth-callback`, PKCE) or the user taps "I have confirmed — sign in".
 * **Forgot password:** generic "if an account exists…" message (no account enumeration); link → new-password screen, or the 6-digit code from the e-mail. An interrupted reset is resumed on relaunch (`rk3_recovery_pending`).
 * **Sign-out:** `signOut({scope:'local'})`, then the auth keys are always wiped. The library's *echo* `SIGNED_OUT` event is ignored for 2 s so it cannot end the **next** account's session.
-* **Delete account:** needs network. If cloud backup is available the cloud data is erased **first** (`sync_delete_all`); a real failure keeps the account. Then the `delete-user` Edge Function. Choice: keep the phone's data (returned to the claimable pool) or erase that account's data only.
+* **Delete account:** needs network. If cloud backup is available the cloud data is erased **first** (`sync_delete_all`); a real failure keeps the account. Then the `delete-user` Edge Function. **Decision (19 Dec 2026): erase is the default.** The dialog offers *Export a backup file first*, and a ticked box "erase this account's teams, team sheets, match history and settings from this device". Why: a kept copy goes into the claimable pool, so the next person to register on that phone could claim someone else's squads (possibly children's names). Unticking keeps the old behaviour for coaches who want their data back on a new account. Other accounts on the phone are never touched.
 
 ## Deep link
 `ai.rugbycoach.app://auth-callback` (iOS `CFBundleURLTypes`, Android intent-filter; bundle id unchanged). Only this scheme+host is accepted; PKCE makes the code useless without this device's verifier. Each URL is processed once.

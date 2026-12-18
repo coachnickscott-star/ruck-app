@@ -63,3 +63,6 @@ Premium needs *structured, multi-step possessions*, so the next model should:
 | Event-model spec (above) reviewed and approved | To write, then approve |
 | Entitlement design: how Pro is unlocked offline for an authenticated user | Decision needed (depends on payments approach) |
 | Pricing & scope | Owner decision |
+
+## Sprint 2 status (19 Dec 2026) — free team preparation
+Done: club field with local + online autocomplete and manual entry, multiple teams per club, default team, saved team sheets (load / duplicate / edit / save, starting XV + substitutes + kickers), latest sheet offered automatically, previous opponents, import with a review screen, historical match sheets independent of later changes, all inside account scope and the cloud-backup design (`TEAM_MANAGEMENT.md`). Still open from Issue #3: validating the import against real club sheets, club-directory data, Pro set pieces.

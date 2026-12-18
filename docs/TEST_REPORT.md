@@ -155,3 +155,20 @@ PGlite is single-connection (no true concurrent transactions; ordering safety re
 * New suite `test/staging-smoke.test.js` (3). `scripts/staging-smoke.js` is proven against real Postgres through a fake HTTP layer; it has **not** been run against any Supabase project.
 * `test/auth.test.js` rewritten for the mandatory gate (36); `test/quick.test.js` became `test/access.test.js` (13); `e2e/quick.spec.js` removed; `e2e/auth.spec.js` rewritten.
 * **Not verified:** native build of this commit, real e-mail delivery, `delete-user`, a live Supabase staging run, real-iPhone behaviour (see `MANUAL_TEST_CHECKLIST.md` §J and `AUTH_AND_BACKUP_REVIEW.md`).
+
+## Sprint 2 results (19 Dec 2026): clubs, teams, team sheets
+**289 / 289 jsdom/unit tests and 171 / 171 real-browser (WebKit, 3 iPhone sizes) tests pass.** New: `teams.test.js` (14), `teams-app.test.js` (14), `cloud-app` (+1), `rls` (+2), `auth` (+1 deletion default), `staging-smoke` (14 checks), `e2e/teams.spec.js` (4 × 3).
+| Requirement | Evidence |
+|---|---|
+| Repeated match preparation with a default team and latest sheet | `teams-app` "REPEATED MATCH PREPARATION", "most recently used sheet…", e2e "a returning coach…" |
+| Historical sheets independent of later changes | `teams` "a finished match keeps its OWN copy…", `teams-app` "HISTORICAL SHEETS ARE INDEPENDENT" |
+| Sheets: load / duplicate / edit / save / delete; limit 20 | `teams` ×3, `teams-app` "sheets can be loaded, duplicated and deleted…" |
+| Previous opponents; club suggestions offline; online results cached | `teams` "club suggestions work OFFLINE", `teams-app` "PREVIOUS OPPONENTS", "OFFLINE…", "online results are cached…", e2e "club suggestions…while offline" |
+| Account isolation | `teams-app` "ACCOUNT ISOLATION" (clubs, teams, sheets, default, opponents, suggestions, export) |
+| Legacy compatibility | `teams` "LEGACY COMPATIBILITY", `teams-app` "LEGACY DATA" (published-app teams, legacy keys byte-identical) |
+| Import review and parser audit | `teams` parser + review tests, `teams-app` "IMPORT REVIEW" ×2, e2e "import from a file shows a review screen first" |
+| Cloud backup of the new fields; names OFF strips sheets; 5 MB; epoch required | `cloud-app` "CLUB, DEFAULT TEAM AND TEAM SHEETS…", `teams` "cloud backup with player names OFF…", `rls` "EPOCH IS REQUIRED", "5 MB PER USER", `staging-smoke` |
+| Deletion erases local data by default, export first | `auth` "delete account: the dialog offers an export first and ERASES…" |
+| XSS in club/team/sheet/opponent names | `teams-app` "XSS" |
+| Accessibility / 44 pt targets of the new screens | e2e "accessibility and 44pt targets…" (also fixed pre-existing 33 px team-editor inputs and 16 px text buttons) |
+Not verified: real club PDFs/Word files, a live club directory (the public key returned 0 rows), native build, real iPhone.

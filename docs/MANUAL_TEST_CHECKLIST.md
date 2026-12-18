@@ -111,3 +111,16 @@ Back up first (`UPGRADE_SAFETY_PROCEDURE.md`). Use throw-away accounts.
 18. [ ] Names off (shirt numbers only): the second phone shows numbers without names.
 19. [ ] *Delete my cloud data* on phone 1: phone 2 says the backup was deleted from another device and does **not** re-upload until you turn it on.
 20. [ ] Delete account: the cloud data is erased first; the app returns to the registration gate; data kept on the phone is offered to the next account.
+
+## K. Clubs, default team and team sheets (iPhone; Sprint 2)
+1. [ ] Create a team: type a club (suggestions appear from your own teams; with signal also from the club list — if the club list stays empty that is the known index issue in `TEAM_MANAGEMENT.md`), tick Default team, fill 1–15 and 16–23, name the sheet, Save.
+2. [ ] Home shows "Start match with <team>" with the sheet name; one tap opens setup with the team and sheet already chosen; type only the opponent and Start.
+3. [ ] Play a match; next time the same sheet is offered. Make a second sheet (*Save as new sheet*); the one used last is offered first; change it per match from the Team sheet picker.
+4. [ ] Previous opponents appear as chips in setup; tap one; a saved team opponent brings its own sheet.
+5. [ ] Airplane mode + force-quit: teams, clubs, sheets, default and suggestions still work; no error messages.
+6. [ ] Edit a sheet after a match: open that match in History — its players are unchanged. Delete the sheet: history unchanged.
+7. [ ] Import your REAL team sheets (PDF, Word, text; e.g. your club's usual format): review screen lists the players; fix/untick; Add; Save. Note any sheet that does not parse and send it to me (the file layout, not player names, is what matters).
+8. [ ] Two accounts on one phone: the second sees none of the first's clubs, teams, sheets, default or opponents.
+9. [ ] Upgrade over the App Store build: your existing teams appear unchanged, the only team is the default, its squad loads as "Saved squad".
+10. [ ] Delete account: *Export a backup file first* works (file in Files/Share); by default everything of that account is erased from the phone; register again → the app starts empty.
+11. [ ] VoiceOver: sheet list buttons read "Load sheet X / Duplicate sheet X / Delete sheet X"; the import review rows announce shirt number and name.
