@@ -75,10 +75,12 @@ test('CLOUD RESTORATION ON A NEW DEVICE: sign in, turn backup on, and teams, squ
   assert.deepEqual(n.errors, []);
 });
 
-test('A GUEST MATCH SAVED TO A NEW ACCOUNT IS BACKED UP TOO (register → saved → backup offered → in the cloud)', async () => {
+test('A MATCH PLAYED BY A NEWLY REGISTERED ACCOUNT IS BACKED UP TOO (register at the gate → play → saved → backup offered → in the cloud)', async () => {
   const w = await world({ confirmEmail: false }); const b = await boot({ lib: fakeLib(w.net), sync: true, signedIn: false }); await flush();
-  await startQuick(b, { home: 'Reds', away: 'Blues' }); b.click('mainBtn'); b.adv(10 * MIN); b.click('halfBtn'); confirmYes(b); b.adv(MIN); b.w.resumeFromHT(); b.adv(MIN); b.click('halfBtn'); confirmYes(b);
-  b.w.quickSave('signup'); b.$('suEmail').value = 'second@example.com'.replace('second', 'brand.new'); EMAILS['brand.new@example.com'] = B; b.$('suPass').value = 'password1'; b.$('suPass2').value = 'password1'; await b.w.authSubmit('signup'); await flush(12);
+  assert.ok(b.$('pg-auth').classList.contains('open'), 'registration comes first');
+  b.$('suEmail').value = 'brand.new@example.com'; EMAILS['brand.new@example.com'] = B; b.$('suPass').value = 'password1'; b.$('suPass2').value = 'password1'; await b.w.authSubmit('signup'); await flush(12);
+  assert.ok(b.ev('S.scope'), 'signed in under the new account');
+  await startQuick(b, { home: 'Reds', away: 'Blues' }); b.click('mainBtn'); b.adv(10 * MIN); b.click('halfBtn'); confirmYes(b); b.adv(MIN); b.w.resumeFromHT(); b.adv(MIN); b.click('halfBtn'); confirmYes(b); await flush();
   assert.equal(b.ev('store.getHistory().length'), 1); await turnOn(b);
   assert.ok((await rows(w.db, B)).some(r => r.kind === 'match' && !r.deleted)); assert.equal((await rows(w.db, A)).length, 0, 'the other account got nothing');
 });
@@ -130,7 +132,7 @@ test('backend not deployed yet (migration not applied): clear status, no crash, 
 test('SIGN-OUT stops backup; a second account on the same phone starts with its own (empty) backup state and never uploads the first account\'s data', async () => {
   const w = await world(); const a = await device(w); addTeam(a, 't1', 'Reds'); await turnOn(a); const before = (await rows(w.db)).length;
   await a.w.signOut(); await flush(); assert.equal(a.ev('SYNC'), null);
-  a.w.openAuth('signin'); a.$('siEmail').value = 'second@example.com'; a.$('siPass').value = 'password1'; await a.w.authSubmit('signin'); await flush(12);
+  a.$('siEmail').value = 'second@example.com'; a.$('siPass').value = 'password1'; await a.w.authSubmit('signin'); await flush(12);
   assert.equal(a.ev('S.scope'), 'u2'); assert.ok(a.$('dlg-sync-consent').classList.contains('show'), 'B is asked separately'); await a.w.syncConsent(true); await flush(12);
   assert.equal((await rows(w.db, A)).length, before, 'A\'s cloud data is unchanged'); assert.ok(!(await rows(w.db, B)).some(r => r.id === 't1'), 'A\'s team was never uploaded as B\'s'); assert.equal(a.ev('store.getTeams().length'), 0);
 });

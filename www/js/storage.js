@@ -8,7 +8,7 @@
  *  - No silent truncation of match history.
  *  - ACCOUNT SCOPING. Teams, squads, match history and fixtures are only readable/writable while an account scope is set
  *    (setScope(userId)); they live under per-account keys rk3u_<userId>_*, so a second account on the same device cannot see
- *    them and signing out never deletes them. With NO scope (an unregistered "Quick Match" user) nothing permanent can be
+ *    them and signing out never deletes them. With NO scope (signed out) nothing permanent can be
  *    read or written: the only things kept are the live match (rk3_match) and ONE finished match waiting to be saved
  *    (rk3_pending_save), which is removed as soon as it is saved to an account or explicitly discarded.
  *    Data written by earlier versions (unscoped rk3_* / rk_* keys) is the "device pool": it is never deleted; it is COPIED into an

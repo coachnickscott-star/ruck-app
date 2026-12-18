@@ -20,7 +20,7 @@ const store = RC.storage.createStore(_st.ls);
 // STATE
 // ════════════════════════════════════════════════════════
 const S = {
-  scope: null,                        // account id the permanent data belongs to; null = Quick Match (nothing permanent)
+  scope: null,                        // account id the permanent data belongs to; null = signed out (the sign-in gate is shown, nothing permanent is readable)
   user: null,                         // email of the signed-in account; null = signed out (the sign-in gate is shown)
   settings: { dir: 'up', half: '40' },
   teams: [],
@@ -34,7 +34,7 @@ let M = null;   // the active match (RC.engine state). null when no match is ope
 
 function load() {
   const rep = store.init();
-  { const a0 = store.getAccount(); if (a0 && a0.uid) { store.setScope(a0.uid); S.scope = a0.uid; } else if (!a0) document.body.classList.add('is-quick'); }   // synchronous hint; initAuth confirms it
+  { const a0 = store.getAccount(); if (a0 && a0.uid) { store.setScope(a0.uid); S.scope = a0.uid; } else document.body.classList.add('signed-out'); }   // synchronous hint; initAuth confirms it
   S.teams = store.getTeams();
   S.settings = store.getSettings(); applyTheme(); applyNativeSettings();
   if (!_st.persistent) setTimeout(() => toast('Storage is unavailable: matches will not be saved if you close the app.', 6000), 500);
@@ -153,8 +153,9 @@ function applyGateFromPolicy(cached, o) {
     showAuth('verify', { reason: verdict.reason });
     verifyNow(); return;
   }
-  // No account: Quick Match. The app opens on its home screen; registration is offered, never forced.
-  S.user = null; A.level = 'none'; applyScope(null); hideAuth();
+  // No account: registration or sign-in is REQUIRED before anything else. Saved data stays on the phone (hidden, never deleted) and returns after sign-in.
+  S.user = null; A.level = 'none'; applyScope(null);
+  showAuth(store.getLastEmail() ? 'signin' : 'signup', { dismissible: false, force: true });
 }
 
 async function verifyNow() {
@@ -196,7 +197,7 @@ async function endSession(msg) {
   store.setAccount(null); S.user = null; A.level = 'none'; setFlag(RECOVERY_FLAG, false);
   // Saved data is kept on the phone and returns when this account signs in again. During a live match the switch waits, so that match is still saved to THIS account.
   if (matchLive()) A.scopeResetPending = true; else applyScope(null);
-  showAuth('signin', { email, msg: (msg || RC.online.MESSAGES['session-invalid']) + ' Your saved teams and matches are kept on this phone.', info: true, dismissible: true });
+  showAuth('signin', { email, msg: (msg || RC.online.MESSAGES['session-invalid']) + ' Your saved teams and matches are kept on this phone.', info: true });
 }
 
 // ── gate presentation ──
@@ -204,8 +205,7 @@ function showAuth(view, o) {
   o = o || {};
   if (matchLive() && !o.force && view !== 'boot') { A.gatePending = { view, o }; renderBanner(); return; }  // never interrupt a live match (an explicit tap on a full-time button passes force)
   A.gatePending = null;
-  A.dismissible = o.dismissible != null ? !!o.dismissible : (!S.user && ['signin', 'signup', 'forgot', 'code', 'confirm'].indexOf(view) >= 0);
-  $('pg-auth').classList.add('open'); authView(view, o); show('authClose', A.dismissible);
+  $('pg-auth').classList.add('open'); authView(view, o);   // the gate can never be dismissed: the app needs an account
 }
 function hideAuth() { A.gatePending = null; $('pg-auth').classList.remove('open'); A.view = 'none'; renderBanner(); }
 function flushPendingGate() {
@@ -361,7 +361,7 @@ function renderBanner() {
   b.textContent = msg; b.style.display = msg ? '' : 'none';
 }
 function renderAccount() {
-  show('accSignedIn', !!S.user); show('accSignedOut', !S.user);
+  show('accSignedIn', !!S.user);
   gset('setEmail', 'textContent', S.user || '—');
   const acc = store.getAccount() || {};
   gset('setAuthState', 'textContent', !S.user ? 'Signed out' : A.level === 'remote' ? 'Signed in · online' : 'Offline access · last confirmed ' + ageText(acc.verifiedAt));
@@ -381,7 +381,8 @@ async function deleteAccount() {
   if (erase) store.eraseUser(uid); else store.releaseToPool(uid);   // kept data becomes claimable by the next account you create or sign in to
   applyScope(null); closePage('pg-settings'); A.signingOut = false;
   $('siEmail').value = ''; $('suEmail').value = '';
-  toast(erase ? 'Account deleted and its data erased from this phone.' : 'Account deleted. Your teams and match history are kept on this phone; sign in or create an account to use them again.', 6000);
+  showAuth('signup', { force: true });
+  toast(erase ? 'Account deleted and its data erased from this phone.' : 'Account deleted. Your teams and match history are kept on this phone; create an account to use them again.', 6000);
 }
 async function signOut() {
   A.signingOut = true;
@@ -390,7 +391,7 @@ async function signOut() {
   const email = S.user; if (email) store.setLastEmail(email);
   store.setAccount(null); S.user = null; A.level = 'none'; setFlag(RECOVERY_FLAG, false);
   $('siPass').value = ''; closePage('pg-settings'); applyScope(null);
-  toast('Signed out. Your teams and match history are kept on this phone and come back when you sign in.', 4500);
+  showAuth('signin', { email, force: true, info: true, msg: 'Signed out. Your teams and match history are kept on this phone and come back when you sign in.' });
 }
 /** On return to the foreground: re-evaluate the offline window and re-confirm if it has been a while. */
 async function recheckAuth() {
@@ -403,37 +404,26 @@ async function recheckAuth() {
 function initOnline() { /* retained name for tests/tools: authentication now starts in initAuth() */ return initAuth(); }
 
 // ════════════════════════════════════════════════════════
-// ACCESS LEVELS: Quick Match (no account) · Touchline (free account) · cloud backup
+// ACCOUNT SCOPE · unsaved-match safety net · cloud backup
 // ════════════════════════════════════════════════════════
-/* Quick Match: with no account nothing permanent can be read or written (storage.js enforces it). Only the live match and ONE finished,
- * unsaved match (the "pending save") are kept, and only until they are saved to an account or explicitly discarded. */
-function isQuick() { return !S.scope; }
+/* Every normal use needs an account (the sign-in gate). Saved data is per account on the device (storage.js enforces the scope: with no
+ * scope nothing permanent can be read or written). The ONLY thing held without an account is a finished match whose account vanished
+ * (session lost mid-match) or one left by a pre-release build: it waits in the "pending save" slot until it is saved to an account the
+ * user signs in to, or explicitly discarded. It is never deleted automatically. */
 function applyScope(uid) {
   store.setScope(uid || null); S.scope = store.getScope();   // the store's cleaned id is the single source of truth
-  document.body.classList.toggle('is-quick', !S.scope);
+  document.body.classList.toggle('signed-out', !S.scope);
   S.teams = store.getTeams(); S.settings = store.getSettings(); applyTheme(); applyNativeSettings();
   initSync(); renderHome(); renderAccount();
   if (!M) { try { restoreActiveMatch(); } catch (e) { console.error('restore failed', e); } }
 }
 function pendingSummary(p) { const r = p.rec; return r.myTeam + ' ' + r.scFor + ' – ' + r.scAg + ' ' + r.opp; }
-function renderQuickCard() {
-  const c = $('quickCard'); if (!c) return;
-  if (!isQuick()) { c.innerHTML = ''; return; }
-  const p = store.getPending(), pool = store.poolSummary();
-  let h = '';
-  if (p) h += `<div class="quick-card"><div class="quick-card-t">Unsaved match</div><div class="quick-card-s">${esc(pendingSummary(p))}: finished but not saved. It stays on this phone until you save or discard it.</div><button class="quick-btn" data-click="quickSave" data-args='["signup"]'>Create a free account and save</button><button class="quick-btn sec" data-click="quickSave" data-args='["signin"]'>Sign in and save</button><button class="quick-btn sec" data-click="sharePending">Share the result</button><button class="quick-btn danger" data-click="discardQuick">Continue without saving</button></div>`;
-  if (!pool.empty && !pool.claimedBy) h += '<div class="quick-card"><div class="quick-card-t">Saved data found on this phone</div><div class="quick-card-s">Teams and matches saved by an earlier version are safe here. Sign in or create an account to use them again.</div></div>';
-  h += `<div class="quick-card"><div class="quick-card-t">Want to keep your teams and results?</div><div class="quick-card-s">A free account saves your teams, squads, fixtures and match history, and can back them up.</div><button class="quick-btn sec" data-click="openAuth" data-args='["signup"]'>Create a free account</button><button class="quick-btn sec" data-click="openAuth" data-args='["signin"]'>Sign in</button></div>`;
-  c.innerHTML = h;
+function renderPendingCard() {
+  const c = $('pendingCard'); if (!c) return;
+  const p = S.scope ? store.getPending() : null;
+  c.innerHTML = p ? `<div class="held-card"><div class="held-t">Unsaved match</div><div class="held-s">${esc(pendingSummary(p))}: finished but not saved to an account. It stays on this phone until you save or discard it.</div><button class="held-btn" data-click="savePendingNow">Save to my account</button><button class="held-btn sec" data-click="sharePending">Share the result</button><button class="held-btn danger" data-click="discardPending">Discard this match</button></div>` : '';
 }
-function openAuth(view) { showAuth(view, { dismissible: true, force: true }); }
-function authClose() { if (A.dismissible) hideAuth(); }
-/** "Create an account / Sign in and save this match": the match is already held in the pending slot; remember the intent so it is saved automatically. */
-function quickSave(view) {
-  if (M && M.phase === 'fulltime' && !M.viewOnly && !M.pendingSaved && !M.savedToHistory) saveMatchOnce();
-  if (store.getPending()) store.setPendingIntent('save');
-  showAuth(view, { dismissible: true, force: true });
-}
+function savePendingNow() { savePendingToAccount(); }
 function savePendingToAccount() {
   const p = store.getPending(); if (!p) return true;
   if (!S.scope) return false;
@@ -442,8 +432,8 @@ function savePendingToAccount() {
   if (M && M.id === p.rec.id) { M.pendingSaved = false; M.savedToHistory = true; store.clearActiveMatch(); syncMatchUI(); }
   renderHome(); toast('Match saved to your account', 3500); requestSync('match-saved'); return true;
 }
-function discardQuick() {
-  askConfirm('Continue without saving?', 'This match will not be saved and cannot be recovered. You can share the result first.', 'Discard match', () => {
+function discardPending() {
+  askConfirm('Discard this match?', 'This match will not be saved and cannot be recovered. You can share the result first.', 'Discard match', () => {
     store.clearPending(); store.clearActiveMatch();
     if (M) { stopUiTimer(); releaseWakeLock(); scheduleCardAlertsCancel(); M = null; closePage('pg-match'); }
     renderHome(); toast('Match discarded', 2500);
@@ -486,7 +476,7 @@ function editorOpen() { return ['pg-team-edit', 'pg-setup', 'pg-sheet-inline'].s
 function syncBusy() { return (!!M && M.phase !== 'fulltime') || editorOpen(); }   // never while a match is in progress (kick-off to full time) or a team is being edited
 function initSync() {
   SYNC = null; clearTimeout(_syncT);
-  if (isQuick() || !syncAvailable() || !online || !online.available()) { renderSyncSection(); return; }
+  if (!S.scope || !syncAvailable() || !online || !online.available()) { renderSyncSection(); return; }
   SYNC = RC.sync.create({ store, transport: online.syncTransport, isBusy: syncBusy, isOnline: () => !isOffline(), onStatus: renderSyncStatus, onLocalChange: onSyncLocalChange });
   SYNC.refreshStatus(); renderSyncSection();
   if (SYNC.state().enabled) requestSync('start');
@@ -511,7 +501,7 @@ function onSyncLocalChange(c) {
 function agoText(ts) { const m = Math.floor((Date.now() - ts) / 60000); return m < 1 ? 'just now' : m < 60 ? m + ' min ago' : m < 1440 ? Math.floor(m / 60) + ' h ago' : Math.floor(m / 1440) + ' days ago'; }
 function renderSyncSection() {
   const sec = $('syncSection'); if (!sec) return;
-  const on = !isQuick() && syncAvailable() && !!SYNC; sec.style.display = on ? '' : 'none'; if (!on) return;
+  const on = !!S.scope && syncAvailable() && !!SYNC; sec.style.display = on ? '' : 'none'; if (!on) return;
   const s = SYNC.state();
   gset('syncToggleLbl', 'textContent', s.paused ? 'Turn backup on again' : s.enabled ? 'Turn off backup' : 'Turn on backup');
   show('syncNowRow', s.enabled && !s.paused); show('syncNamesRow', s.enabled); show('syncWipeRow', true);
@@ -602,10 +592,10 @@ function renderHomeActionCard() {
     const t = S.teams[0];
     c.innerHTML = `<div class="home-card" data-act="teamOpts" data-id="${esc(U.safeId(t.id))}"><div class="home-card-eyebrow">Quick Start</div><div class="home-card-title">Start match with ${esc(t.name)}</div><div class="home-card-sub">Tap to set up a new match with your team.</div><button class="home-cta">Start match →</button></div>`;
   } else {
-    c.innerHTML = `<div class="home-card" data-click="openSetup"><div class="home-card-eyebrow">${isQuick() ? 'Quick Match' : 'Match Tracker'}</div><div class="home-card-title">Track a match</div><div class="home-card-sub">${isQuick() ? 'Time it, score it and share the result. No account needed.' : 'Follow the score, log who scored, and share the result in real time.'}</div><button class="home-cta">Start match →</button></div>`;
+    c.innerHTML = `<div class="home-card" data-click="openSetup"><div class="home-card-eyebrow">Match Tracker</div><div class="home-card-title">Track a match</div><div class="home-card-sub">Follow the score, log who scored, and share the result in real time.</div><button class="home-cta">Start match →</button></div>`;
   }
 }
-function renderHome() { renderQuickCard(); renderHomeActionCard(); renderTeamListHome(); renderRecentMatches(); renderUpcomingMatches(); }
+function renderHome() { renderPendingCard(); renderHomeActionCard(); renderTeamListHome(); renderRecentMatches(); renderUpcomingMatches(); }
 
 function showTeamOptions(id) { S._selectedTeamId = id; const t = S.teams.find(x => x.id === id); if (!t) return; gset('teamOptTeamName', 'textContent', t.name); openOvl('ovl-team-options'); }
 function showRecentMatchOptions(id) { S._selectedMatchId = id; const m = store.getHistory().find(x => x.id === id); if (!m) return; gset('matchOptTitle', 'textContent', `${m.myTeam} vs ${m.opp}`); openOvl('ovl-match-options'); }
@@ -708,7 +698,6 @@ function saveTeam() {
 // MATCH SETUP
 // ════════════════════════════════════════════════════════
 function openSetup() {
-  { const p = isQuick() ? store.getPending() : null; if (p) { askConfirm('Unsaved match', pendingSummary(p) + ' is finished but not saved. Starting a new match will discard it. To keep it, create an account or sign in first.', 'Discard and start new', () => { store.clearPending(); renderHome(); openSetup(); }, true); return; } }
   if (!S._setupForTeamName) $('setupForSel').value = '';
   $('setupAgName').value = ''; show('setupAgNameRow', false); $('setupAgSel').value = ''; $('setupForName').value = '';
   const std = ['40', '35', '30', '25', '20', '7', '10'], hv = String(S.settings.half || '40');
@@ -721,11 +710,6 @@ function openSetup() {
 function renderSetupTeams() {
   const opts = '<option value="">Choose a saved team…</option>' + S.teams.map(t => `<option value="${esc(U.safeId(t.id))}">${esc(t.name)}</option>`).join('') + '<option value="_other">Type a team name or search England clubs…</option>';
   $('setupForSel').innerHTML = opts; $('setupAgSel').innerHTML = opts;
-  ['setupForSel', 'setupAgSel'].forEach(id => { const f = $(id).closest('.field'); if (f) f.style.display = isQuick() ? 'none' : ''; });
-  if (isQuick()) {   // Quick Match: no saved teams, just type the two names
-    $('setupForSel').value = '_other'; $('setupAgSel').value = '_other'; show('setupForNameRow', true); show('setupAgNameRow', true);
-    S._setupForTeamName = ''; S._setupAgTeamName = ''; S.mySquad = []; S.oppSquad = []; S._setupForTeamKickers = []; S._setupOppTeamKickers = [];
-  }
 }
 function onSetupTeamSelect(side, id) {
   const isFor = side === 'for', row = $(isFor ? 'setupForNameRow' : 'setupAgNameRow');
@@ -1058,7 +1042,7 @@ function handleHalf() {
 function resumeFromHT() { if (!M) return; E.startSecondHalf(M, Date.now()); persistMatch(); renderTl(); syncMatchUI(); NATIVE.haptic.light(); }
 function saveMatchOnce() {
   if (!M || M.savedToHistory || M.pendingSaved) return true;
-  if (!S.scope) {   // Quick Match: never permanent history. Keep ONE finished match, temporarily, until it is saved to an account or discarded.
+  if (!S.scope) {   // No account (session lost mid-match, or a pre-release build): never permanent history. Hold ONE finished match until it is saved to an account or discarded.
     const pr = store.setPending(E.toHistoryRecord(M, Date.now()));
     if (pr.ok) { M.pendingSaved = true; store.clearActiveMatch(); return true; }
     storageProblem(pr); return false;
@@ -1071,7 +1055,7 @@ function finishMatch() {
   if (!M) return; E.endMatch(M, Date.now());
   const saved = saveMatchOnce(); if (!saved) persistMatch();  // keep the finished match recoverable if saving failed
   renderTl(); syncMatchUI(); renderHome();
-  if (saved) toast(isQuick() ? 'Full time — choose how to keep this match' : 'Match saved to history');
+  if (saved) toast(S.scope ? 'Match saved to history' : 'Full time — sign in to save this match', S.scope ? 2600 : 5000);
   NATIVE.haptic.medium();
 }
 function scrollToTimeline() { const tl = document.querySelector('.tl-card'); if (tl) tl.scrollIntoView({ behavior: 'smooth' }); }
@@ -1137,7 +1121,9 @@ function recoverChoice(choice) {
 
 function restoreActiveMatch() {
   const saved = store.getActiveMatch(); if (!saved) return;
+  if (!S.scope) return;                                  // signed out: the gate is showing; the live match waits on the device, untouched
   if (saved.owner && saved.owner !== S.scope) return;   // another account's live match: leave it untouched on the device
+  if (!saved.owner) saved.owner = S.scope;               // a live match from a pre-release build with no owner is adopted by the account that signs in
   M = saved; _clockTxt = null; _cardSig = '';
   if (M.phase === 'fulltime') { if (!M.savedToHistory) { saveMatchOnce(); renderHome(); } M = null; return; }
   const info = E.recover(M, Date.now());
@@ -1460,7 +1446,7 @@ function bindSettings() {
 /* Explicit registry of the functions markup may invoke via data-click / data-change / data-submit (no inline handlers,
  * so a strict Content-Security-Policy without 'unsafe-inline' scripts is possible). Names not listed here can never be called from markup. */
 const MARKUP_ACTIONS = {
-  authClose, claimChoice, discardQuick, onToggleSyncNames, openAuth, quickSave, sharePending, syncConsent, syncDismissConflict, syncNowClick, syncRestoreConflict, syncToggle, syncWipe,
+  claimChoice, discardPending, onToggleSyncNames, savePendingNow, sharePending, syncConsent, syncDismissConflict, syncNowClick, syncRestoreConflict, syncToggle, syncWipe,
   alertsExplainerChoice,
   applyClockDialog,
   authSubmit,

@@ -18,11 +18,11 @@ jobs:
       - run: npm ci --ignore-scripts
       - run: npm run check
       - run: npm test
-      - name: Guard — no secrets, ad SDKs or "guest" wording in the web bundle (the unregistered mode is called Quick Match)
+      - name: Guard — no secrets, ad SDKs or "guest" or Quick Match wording in the web bundle (sign-in is mandatory)
         run: |
           ! grep -RInE "sk-ant-|service_role|ANTHROPIC_API_KEY" www --include=*.js --include=*.html --exclude-dir=vendor
           ! grep -RInEi "admob|interstitial" www --include=*.js --include=*.html --exclude-dir=vendor
-          ! grep -RInEi "guest|continue without an account" www --include=*.js --include=*.html --exclude-dir=vendor
+          ! grep -RInEi "guest|quick match|quickSave|continue without an account" www --include=*.js --include=*.html --exclude-dir=vendor
       - name: Guard — no inline event-handler attributes (CSP-ready markup)
         run: "! grep -RInE \"\\son(click|change|submit|input|keydown|load|error)=\" www/index.html www/js --exclude-dir=vendor"
   e2e:

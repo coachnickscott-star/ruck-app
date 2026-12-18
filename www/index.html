@@ -127,7 +127,7 @@ html,body{height:100%;touch-action:manipulation;font-family:-apple-system,'Inter
 .btn-primary:active{opacity:.82}
 
 /* ────────────────────────────────────────────────────────────────────────────── */
-/* ACCOUNT PAGE (opened on request; Quick Match needs no account) */
+/* ACCOUNT GATE: registration or sign-in is required to use the app (it cannot be dismissed) */
 /* ────────────────────────────────────────────────────────────────────────────── */
 #pg-auth{background:var(--card);z-index:200;padding-top:var(--safe-top,env(safe-area-inset-top,0px))}
 #pg-privacy.open{z-index:210}
@@ -508,17 +508,16 @@ select.ed-in{-webkit-appearance:none;appearance:none;padding-right:36px;backgrou
 .club-sug-item{padding:13px 18px;border-bottom:.5px solid var(--sep);font-size:16px;color:var(--lbl);cursor:pointer;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:rgba(0,0,0,.06)}
 .club-sug-item:last-child{border-bottom:none}
 .club-sug-item:active,.club-sug-item.pressed{background:var(--fill)}
-/* Access levels: Quick Match (unregistered) vs account. body.is-quick is set by app.js */
-body.is-quick .acct-only{display:none !important}
-body:not(.is-quick) .quick-only{display:none !important}
-.auth-close{align-self:flex-start;margin:-8px 0 8px -6px}
+/* Signed out: only the sign-in gate is reachable (keeps the screens behind it out of focus order and VoiceOver) */
+body.signed-out #app,body.signed-out .page{visibility:hidden}
+body.signed-out #pg-auth,body.signed-out #pg-privacy{visibility:visible}
 .auth-save-note{background:var(--fill);border-radius:var(--r);padding:10px 12px;font-size:13px;line-height:1.4;color:var(--lbl);margin-bottom:12px}
-.quick-card{margin:10px 12px 0;background:var(--card);box-shadow:var(--sh);border-radius:var(--r);padding:14px 16px}
-.quick-card-t{font-size:15px;font-weight:700;color:var(--lbl);margin-bottom:3px}
-.quick-card-s{font-size:13px;color:var(--lbl3);line-height:1.4;margin-bottom:10px}
-.quick-btn{width:100%;padding:12px;border:none;border-radius:var(--r);background:var(--blue);color:var(--on-accent);font-size:15px;font-weight:600;font-family:inherit;cursor:pointer;min-height:44px;margin-top:6px}
-.quick-btn.sec{background:var(--fill2);color:var(--lbl);font-weight:500}
-.quick-btn.danger{background:var(--fill2);color:var(--red);font-weight:500}
+.held-card{margin:10px 12px 0;background:var(--card);box-shadow:var(--sh);border-radius:var(--r);padding:14px 16px}
+.held-t{font-size:15px;font-weight:700;color:var(--lbl);margin-bottom:3px}
+.held-s{font-size:13px;color:var(--lbl3);line-height:1.4;margin-bottom:10px}
+.held-btn{width:100%;padding:12px;border:none;border-radius:var(--r);background:var(--blue);color:var(--on-accent);font-size:15px;font-weight:600;font-family:inherit;cursor:pointer;min-height:44px;margin-top:6px}
+.held-btn.sec{background:var(--fill2);color:var(--lbl);font-weight:500}
+.held-btn.danger{background:var(--fill2);color:var(--red);font-weight:500}
 .ft-note{font-size:13px;color:var(--lbl2);line-height:1.4;margin:-6px 0 12px}
 .sync-conf{padding:10px 16px;border-top:.5px solid var(--sep);font-size:13px;color:var(--lbl2);line-height:1.4}
 .sync-conf button{margin:6px 8px 0 0;padding:8px 12px;min-height:44px;border:none;border-radius:var(--r);background:var(--fill2);color:var(--lbl);font-family:inherit;font-size:13px;font-weight:600;cursor:pointer}
@@ -539,9 +538,9 @@ body:not(.is-quick) .quick-only{display:none !important}
       <div class="home-body">
         <!-- Primary action card -->
         <div id="homeActionCard"></div>
-        <div id="quickCard" class="quick-only"></div>
+        <div id="pendingCard"></div>
         <!-- My Teams -->
-        <div class="my-teams-card acct-only">
+        <div class="my-teams-card">
           <div class="my-teams-hdr">
             <div class="my-teams-title">Your Teams</div>
             <button class="my-teams-add-btn" data-click="openAddTeam">+ Add team</button>
@@ -549,12 +548,12 @@ body:not(.is-quick) .quick-only{display:none !important}
           <div id="teamListHome"></div>
         </div>
         <!-- Upcoming matches -->
-        <div id="upcomingSection" class="acct-only" style="display:none">
+        <div id="upcomingSection" style="display:none">
           <div class="recent-hdr">Upcoming matches</div>
           <div id="upcomingList"></div>
         </div>
         <!-- Recent matches -->
-        <div id="recentSection" class="acct-only" style="display:none">
+        <div id="recentSection" style="display:none">
           <div class="recent-hdr">Recent matches</div>
           <div id="recentList"></div>
         </div>
@@ -596,7 +595,7 @@ body:not(.is-quick) .quick-only{display:none !important}
           <label class="set-row" id="ycAlertRow" style="display:none" for="setYcAlerts"><span class="set-row-t">Yellow-card alerts when locked<small>A notification when a card is up, even if the phone is locked</small></span><span class="toggle-wrap"><input type="checkbox" id="setYcAlerts" data-change="onToggleYcAlerts" data-args='["$checked"]'><span class="toggle-slider"></span></span></label>
         </div>
       </div>
-      <div class="acct-only">
+      <div>
         <div class="sg-hdr">Fixtures</div>
         <div class="card">
           <div style="padding:4px 16px 14px">
@@ -617,14 +616,9 @@ body:not(.is-quick) .quick-only{display:none !important}
             <div class="row" data-click="signOut" style="cursor:pointer"><div style="color:var(--red);font-weight:500">Sign out</div></div>
             <div class="row" data-click="confirmDeleteAccount" style="cursor:pointer"><div style="color:var(--red);font-weight:500">Delete account</div></div>
           </div>
-          <div id="accSignedOut" style="display:none">
-            <div style="padding:14px 16px 4px;font-size:13px;color:var(--lbl2);line-height:1.45">You are using Quick Match. Create a free account to save your teams, squads, fixtures and match history, and to back them up.</div>
-            <div class="row" data-click="openAuth" data-args='["signup"]' style="cursor:pointer"><div style="color:var(--blue);font-weight:600">Create a free account</div><div class="team-item-chv">›</div></div>
-            <div class="row" data-click="openAuth" data-args='["signin"]' style="cursor:pointer"><div style="color:var(--blue);font-weight:500">Sign in</div><div class="team-item-chv">›</div></div>
-          </div>
         </div>
       </div>
-      <div id="syncSection" class="acct-only" style="display:none">
+      <div id="syncSection" style="display:none">
         <div class="sg-hdr">Cloud backup</div>
         <div class="card">
           <div class="row"><div>Status</div><div id="syncStatus" role="status" style="font-size:13px;color:var(--lbl3);text-align:right;max-width:62%">—</div></div>
@@ -636,7 +630,7 @@ body:not(.is-quick) .quick-only{display:none !important}
           <div style="padding:0 16px 12px;font-size:12px;color:var(--lbl3);line-height:1.4">Your teams, squads and finished matches are copied to your account so they come back on a new phone. The app always works offline and never waits for the internet during a match. JSON export stays available and free.</div>
         </div>
       </div>
-      <div class="acct-only">
+      <div>
         <div class="sg-hdr">Your data</div>
         <div class="card">
           <div class="row" data-click="exportBackup" style="cursor:pointer"><div style="color:var(--blue);font-weight:500">Export backup</div><div class="team-item-chv">›</div></div>
@@ -673,9 +667,8 @@ body:not(.is-quick) .quick-only{display:none !important}
     </div>
   </div>
 </div>
-  <div class="page" id="pg-auth" role="dialog" aria-modal="true" aria-label="Account" data-esc="authClose">
+  <div class="page" id="pg-auth" role="dialog" aria-modal="true" aria-label="Account">
     <div class="auth-wrap">
-      <button class="auth-link auth-close" id="authClose" type="button" data-click="authClose" style="display:none">← Not now</button>
       <div class="auth-save-note" id="authSaveNote" role="status" style="display:none"></div>
       <div class="auth-brand"><b>RugbyCoach.AI</b><span>Built for grassroots rugby coaches</span></div>
 
@@ -808,7 +801,7 @@ body:not(.is-quick) .quick-only{display:none !important}
           <div class="toggle-lbl">Kick off</div>
           <label class="toggle-wrap"><input type="checkbox" id="toggleFor" aria-label="Kick-off: first team" data-change="handleKickoffToggle" data-args='["for"]'><div class="toggle-slider"></div></label>
         </div>
-        <div class="acct-only" style="display:flex;gap:8px;padding:0 12px 12px">
+        <div style="display:flex;gap:8px;padding:0 12px 12px">
           <button class="edit-sheet-btn" style="flex:1;margin:0" data-click="openTeamSheetForSetup" data-args='["for"]'>Edit team sheet</button>
           <button class="edit-sheet-btn" style="flex:1;margin:0;background:var(--fill2);border-radius:var(--r);display:none" data-click="triggerSheetUpload" data-args='["for"]'>↑ Upload</button>
         </div>
@@ -828,7 +821,7 @@ body:not(.is-quick) .quick-only{display:none !important}
           <div class="toggle-lbl">Kick off</div>
           <label class="toggle-wrap"><input type="checkbox" id="toggleAg" aria-label="Kick-off: second team" data-change="handleKickoffToggle" data-args='["against"]'><div class="toggle-slider"></div></label>
         </div>
-        <div class="acct-only" style="display:flex;gap:8px;padding:0 12px 12px">
+        <div style="display:flex;gap:8px;padding:0 12px 12px">
           <button class="edit-sheet-btn" style="flex:1;margin:0" data-click="openTeamSheetForSetup" data-args='["against"]'>Edit team sheet</button>
           <button class="edit-sheet-btn" style="flex:1;margin:0;background:var(--fill2);border-radius:var(--r);display:none" data-click="triggerSheetUpload" data-args='["against"]'>↑ Upload</button>
         </div>
@@ -966,16 +959,7 @@ body:not(.is-quick) .quick-only{display:none !important}
     <div class="ft-banner" id="ftBanner">
       <div class="ft-title">Full Time</div>
       <div class="ft-sub" id="ftScore">—</div>
-      <div class="quick-only" id="ftQuick">
-        <div class="ft-note" id="ftQuickNote">This match is not saved yet. With a free account it is kept in your match history.</div>
-        <button class="ft-share-btn" id="ftCreate" data-click="quickSave" data-args='["signup"]'>Create a free account and save this match</button>
-        <button class="ft-new-btn" id="ftSignIn" data-click="quickSave" data-args='["signin"]' style="margin-bottom:8px">Sign in and save this match</button>
-        <button class="ft-new-btn" id="ftShareQ" data-click="openShare" data-args='[null]' style="margin-bottom:8px">Share the result</button>
-        <button class="ft-new-btn" data-click="viewHalfTimeStats" style="margin-bottom:8px">View Stats</button>
-        <button class="ft-new-btn" data-click="viewHalfTimeTimeline">View Timeline</button>
-        <button class="ft-new-btn" id="ftDiscard" data-click="discardQuick" style="margin-top:8px;color:var(--red)">Continue without saving</button>
-      </div>
-      <div class="acct-only">
+      <div>
         <button class="ft-share-btn" data-click="openShare" data-args='[null]'>Share result</button>
         <button class="ft-new-btn" data-click="viewHalfTimeStats">View Stats</button>
         <button class="ft-new-btn" data-click="viewHalfTimeTimeline">View Timeline</button>
@@ -1006,10 +990,7 @@ body:not(.is-quick) .quick-only{display:none !important}
       <p>Last updated: December 2026</p>
 
             <h3>The short version</h3>
-      <p>You can use RugbyCoach.AI to time, score and share a match without an account (Quick Match). A free account lets you save teams, squads, fixtures and match history on your device, and, if you choose, back them up to your account. There is no advertising, no tracking and no analytics.</p>
-
-      <h3>Quick Match (no account)</h3>
-      <p>Without an account we collect nothing about you. The match you are tracking is kept on your device so it survives the app closing, and a finished match is kept until you save it to an account or choose Continue without saving. Nothing else is saved and nothing is sent to us.</p>
+      <p>RugbyCoach.AI needs a free account: you register once with your email address and password, and can then use the app offline for up to 30 days at a time. The account protects your saved teams, squads, fixtures and match history, and lets you back them up and restore them on a new phone. There is no advertising, no tracking and no analytics.</p>
 
       <h3>Account information</h3>
       <p>When you register we collect your email address and a password. Our authentication provider, Supabase, stores the password only as a salted hash. We use your email to sign you in, to send confirmation and password-reset emails, and to reply if you contact us. We do not sell or share it for marketing.</p>
@@ -1020,7 +1001,7 @@ body:not(.is-quick) .quick-only{display:none !important}
       <h3>Data stored on your device</h3>
       <p>Teams, squads, fixtures and match history are stored on your device, separately for each account that signs in on it, so one account cannot open another's data in the app. This data is not encrypted by the app itself; it is protected by your device's passcode and iOS data protection. Signing out does not delete it. It is removed only if you delete the app, or tick &ldquo;erase my teams, match history and settings from this device&rdquo; when deleting your account.</p>
 
-      <h3>Cloud backup (optional, when available)</h3>
+      <h3>Cloud backup (free, when available)</h3>
       <p>If you turn on cloud backup, your teams, squads, finished matches and a few settings (match length, count direction, appearance, screen-on and haptics) are copied to your account on our Supabase database so they can be restored on a new phone. Squads and match records can include player names, which are personal information about those players, some of whom may be children. You can choose to back up shirt numbers only, without names, and you should only enter names you are entitled to record. Only your account can read your backup (enforced by row-level security in the database). It is encrypted in transit and at rest by Supabase but is not end-to-end encrypted, so we are technically able to access it. You can delete your cloud data at any time in Settings → Cloud backup, and it is erased when you delete your account. The live match you are tracking is never uploaded while it is in progress.</p>
 
       <h3>Deleting your account</h3>
@@ -1107,7 +1088,7 @@ body:not(.is-quick) .quick-only{display:none !important}
       <h3>Settings</h3>
       <p><strong>Match Defaults</strong> — Set your preferred count direction and half duration so you don't have to change them each match.</p>
       <p><strong>Fixtures</strong> — Paste your ICS calendar link from England Rugby to pull in your schedule.</p>
-      <p><strong>Account</strong> — View your login email and sign-in status, sign out, or permanently delete your account (optionally erasing data on this device).</p>
+      <p><strong>Account</strong> — Registration or sign-in is needed to use the app. Here you can view your login email and sign-in status, sign out, or permanently delete your account (optionally erasing data on this device).</p>
 
       <h3>Tips</h3>
       <p>• Name your kicker(s) in the team setup — the conversion dialog will pre-fill their name after every try, saving valuable seconds.</p>
