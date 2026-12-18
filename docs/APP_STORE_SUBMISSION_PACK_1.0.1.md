@@ -4,7 +4,7 @@ Copy-paste text for App Store Connect. Nothing here has been submitted. Limits: 
 ## Listing
 **Name:** RugbyCoach.AI  **Subtitle:** Rugby timer, score & cards  
 **Keywords (≤100):** `rugby,timer,scorer,yellow card,coach,touchline,match,score,referee,clock,fixtures,squad`  
-**Promotional text:** Run a rugby match from the touchline: clock, score and yellow cards that follow playing time. Free account, saved teams and optional backup; match tracking works offline after sign-in.
+**Promotional text:** Run your rugby match from the touchline. Track time, scores and yellow cards. Save reusable team sheets and optionally back up your match history.
 
 **Description**
 > RugbyCoach.AI is the simple, reliable way to run a rugby match from the touchline.
