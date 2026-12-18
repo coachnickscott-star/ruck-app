@@ -71,7 +71,7 @@ New findings made while implementing it: (a) `Capacitor.registerPlugin` **does n
 * Open: no app-level `PrivacyInfo.xcprivacy` (the Capacitor frameworks ship their own); confirm with a TestFlight upload that App Store Connect raises no "required reason API" warning.
 
 ## Addendum — access levels and cloud backup (17 Dec 2026)
-* The mandatory sign-in wall was replaced by **Quick Match / Touchline** (`AUTH_ARCHITECTURE.md`). Permanent data is scoped per account on the device; one finished Quick Match is held until saved or discarded.
+* Sign-in is **mandatory** (18 Dec 2026 decision, Issue #3); the interim Quick Match path was removed. Permanent data is scoped per account on the device; a finished match with no account is held until saved or discarded (`AUTH_ARCHITECTURE.md`, `AUTH_AND_BACKUP_REVIEW.md`).
 * New module `www/js/sync.js` and `supabase/migrations/20261217000000_cloud_backup.sql` (not applied; app flag `syncAvailable:false`). Critical review of the original proposal: `CLOUD_BACKUP_DESIGN.md`.
 * Dev dependency added: `@electric-sql/pglite` (MIT, in-process Postgres for tests; not shipped).
 * Risk register: local data is still not encrypted by the app; cloud backup is not end-to-end encrypted; names of junior players need the owner's decision; backup depends on Supabase free-tier availability (pause risk).

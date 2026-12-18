@@ -111,21 +111,22 @@ Real locked-phone notification delivery, WKWebView wake lock, real haptics, Voic
 ### NOT verifiable here — simulator limits or needs a person (no UI-driving tool available)
 Tapping through flows in the simulator; the notification permission prompt and delivery while locked (simulator cannot lock/clock-skip realistically); real haptics; screen-wake behaviour; backgrounding mid-match and kill/relaunch recovery in the native shell (covered by jsdom/WebKit tests but not natively); e-mail links; Android build; CSP inside WKWebView; share sheet / WhatsApp hand-off; Files export. All listed in `MANUAL_TEST_CHECKLIST.md` §I.
 
-## Quick Match, per-account data and cloud backup (17 Dec 2026) — results
-**Automated:** `npm test` **258 / 258** (was 191) · Playwright WebKit **165 / 165** (55 tests × 3 iPhone viewports, was 150) · all run locally (macOS) and in CI. The SQL tests run the **real migration in real Postgres** (PGlite, free, in-process).
+## Account-first, per-account data and cloud backup (18 Dec 2026) — results
+**257 / 257 jsdom tests and 159 / 159 real-browser (WebKit) tests pass** on `feature/reliability-optimisation` (`npm test`, `npx playwright test`). The 17 Dec Quick Match tests were removed or rewritten for the mandatory-account decision (Issue #3).
 
-### Coverage of the requested regression list
-| Requirement | Test(s) |
+| Requirement | Evidence |
 |---|---|
-| Fresh installation without an account | `quick` "fresh installation…", `auth` "first install: …Quick Match", e2e `auth.spec` "fresh install…" |
-| Quick Match offline | `quick` "Quick Match offline: setup → … → share, with no network at all", e2e `quick.spec` (network down) |
-| Guest match recovery after unexpected termination | `quick` "GUEST MATCH RECOVERY" (mid-match and after full time) |
-| Guest cannot save permanent history | `quick` "GUEST CANNOT SAVE PERMANENT DATA", `storage` "no account scope: nothing permanent…" |
-| Registration after completing a guest match | `quick` "REGISTRATION AFTER A GUEST MATCH", "EMAIL CONFIRMATION…" (app killed between), e2e "Sign in and save this match" |
-| Saving that match to the correct account | `quick` "…saved to the new account (and only that account)", "SIGN IN AND SAVE", `storage` "pending save…" |
-| Failed registration without losing the match | `quick` "FAILED REGISTRATION never loses the match" (offline, existing e-mail, weak password, wrong password, Not now) |
-| Existing authenticated users upgrading | `quick` "EXISTING AUTHENTICATED USERS UPGRADING", `auth` "UPGRADE …" ×3 |
-| Switching accounts on a shared device | `quick` "SHARED DEVICE" ×2, "device pool claimed once", `storage` "accounts are isolated…" |
+| Fresh install is gated; the gate cannot be skipped; no guest markup anywhere | `access` "fresh installation…", "the gate offers no way to skip", `auth` "first install…", "screens behind the gate are hidden", e2e `auth.spec` "fresh install…" |
+| Signed out: no permanent read or write possible | `access` "signed out, the account-only data is unreachable", `storage` "no account scope…" |
+| Previously authenticated user records a whole match offline, saved to history | `access` "PREVIOUSLY AUTHENTICATED…", `auth` offline-window tests ×6, e2e "returning coach who is offline" |
+| First-time user offline: clear message, nothing lost | `access` "fresh installation…", `auth` "first install while offline", e2e "first-time user with no network" |
+| Held / unsaved match never destroyed (restart, failed sign-in, "not now"), saved only on explicit Save, discarded only after confirmation | `access` "a finished match held by a pre-release build…", "only discarded after an explicit, confirmed choice", "a session lost at full time…" |
+| Live match from a pre-release build: not opened behind the gate, adopted by the account that signs in | `access` "a live match left by a pre-release build…" |
+| Existing authenticated users upgrading; former no-account users offered their data | `access` "EXISTING AUTHENTICATED USERS UPGRADING", `auth` "UPGRADE …" ×4 |
+| Sign-out / delete account return to the gate and keep data | `auth` sign-out and delete tests, e2e "sign out returns to the sign-in gate…" |
+| Shared device isolation; legacy pool claimed once | `access` "SHARED DEVICE" ×2, "device pool claimed once", `storage` "accounts are isolated…" |
+| Registration validation, confirmation, resend cooldown, deep links, password reset (link and code), expired links | `auth` (36 tests, fake auth client), e2e "register…" |
+| Staging smoke script logic (passes on the real migration; fails on broken isolation or open writes; refuses production) | `staging-smoke` ×3 |
 | Offline saving and later synchronisation | `cloud-app` "OFFLINE saving then later synchronisation", `sync` "OFFLINE saving…" |
 | Cloud restoration on a new device | `cloud-app` "CLOUD RESTORATION ON A NEW DEVICE", `sync` "first backup … NEW device restores all of it" |
 | RLS isolation between two test users | `rls` "ISOLATION", "anonymous…", "NO direct write access", "unauthenticated JWT" |
@@ -139,13 +140,18 @@ SQL: RLS `using (true)`, direct-write grant, revivable tombstones, stale revisio
 ### Real bugs these tests found (all fixed)
 1. A late `SIGNED_OUT` event from the library's own sign-out ended the **next** account's session (shared-device test).
 2. User ids containing `_` were rewritten by the key sanitiser, so the app's scope and the store's scope could disagree.
-3. A session that ended during a live match would have saved the match as an unsaved Quick Match instead of to its account.
+3. A session that ended during a live match would have saved the match as an unsaved match instead of to its account.
 4. A failed offline sync did not report how many changes were waiting.
 5. Backup was blocked while the full-time screen was open, delaying the backup of a match that had just been saved.
 6. The full-time buttons (View Stats/Timeline) were 39 pt tall (< 44 pt); nothing had measured that screen.
 
 ### Native (iPhone 17 simulator, iOS 27.2, Xcode 27.2, unsigned Debug)
-Builds; 5/5 plugins registered; fresh install opens on the **Quick Match** home (no gate, screenshot-verified). **Not verifiable here:** tapping through flows, e-mail links, force-quit recovery natively, backup on two real devices (§J of the manual checklist).
+Builds; 5/5 plugins registered; (17 Dec; superseded) fresh install opened on the Quick Match home. The account-first build has **not** been re-run natively. **Not verifiable here:** tapping through flows, e-mail links, force-quit recovery natively, backup on two real devices (§J of the manual checklist).
 
 ### Honest limits
 PGlite is single-connection (no true concurrent transactions; ordering safety relies on the row lock); PostgREST request limits and JWT plumbing are not exercised; the app-level backup tests use a fake auth client in front of the real SQL. Run the migration on a local Supabase before production.
+
+### 18 Dec additions
+* New suite `test/staging-smoke.test.js` (3). `scripts/staging-smoke.js` is proven against real Postgres through a fake HTTP layer; it has **not** been run against any Supabase project.
+* `test/auth.test.js` rewritten for the mandatory gate (36); `test/quick.test.js` became `test/access.test.js` (13); `e2e/quick.spec.js` removed; `e2e/auth.spec.js` rewritten.
+* **Not verified:** native build of this commit, real e-mail delivery, `delete-user`, a live Supabase staging run, real-iPhone behaviour (see `MANUAL_TEST_CHECKLIST.md` §J and `AUTH_AND_BACKUP_REVIEW.md`).

@@ -3,11 +3,11 @@
 Status: **agreed direction, not implemented.** Pricing and final premium scope are subject to owner approval.
 Nothing in this document is built; the app currently ships only the free tier below.
 
-## Quick Match — no account
-Decision (17 Dec 2026): unregistered users can **track one match at a time**, repeatably and offline: timer, scoring, yellow cards and result sharing. They **cannot permanently save** teams, squads, fixtures or match history. A finished match is held temporarily and offered: *Create a free account and save this match · Sign in and save this match · Share the result · Continue without saving*. It survives registration, e-mail confirmation and login, and is discarded only after a verified save or an explicit choice. Quick Match is never a once-per-device trial.
+## Account first (decision 18 Dec 2026, Issue #3 — supersedes Quick Match)
+Every user registers or signs in before normal use; there is no anonymous or guest path. Previously signed-in coaches can record matches offline (30-day window). Everything that exists today stays free, including cloud backup/restore and JSON export. Legacy and held matches are never destroyed: they are claimed by, or offered to, the account that signs in. Pro (set-piece tracking) is a later, separate release.
 
 ## Touchline — Free (registered account)
-- Free **account** (e-mail + password, Supabase) is required to *save* anything permanently. There is no wall: see Quick Match below.
+- Free **account** (e-mail + password, Supabase) is required to use the app (the sign-in gate cannot be skipped).
 - Offline match tracking for previously authenticated users (30-day offline window; see `AUTH_ARCHITECTURE.md`).
 - Match timer and scoring.
 - Yellow-card management (countdowns that follow playing time, optional local alerts).
@@ -51,7 +51,7 @@ Premium needs *structured, multi-step possessions*, so the next model should:
 - Compute every insight **on the device from recorded events**. No paid AI API calls; no data leaves the device for analysis.
 
 ### Constraints that carry over
-- £0 additional recurring cost; no paid AI APIs; JSON backup stays free; an account is required to save data (Quick Match needs none); existing user data preserved;
+- £0 additional recurring cost; no paid AI APIs; JSON backup stays free; an account is required to use the app; existing user data preserved;
   iOS first with Android compatibility; no advertising.
 - Payments are **out of scope until approved** (App Store in-app purchase is required for iOS digital features; see `MONETISATION_PLAN.md`).
 

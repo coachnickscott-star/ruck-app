@@ -3,7 +3,7 @@
 ## Principles
 * **Everything that works today stays free**: match timing, scoring, cards, timeline, teams/squads, unlimited local history, sharing, basic export/backup.
 * Premium = *new* capability layered on top. No existing user loses anything → no grandfathering logic is needed, which is the safest possible compatibility story.
-* One non-consumable IAP, **no subscription**; a free account is required to *save* data (Quick Match needs none; product decision 17 Dec 2026) but features work offline after sign-in.
+* One non-consumable IAP, **no subscription**; a free account is required to use the app (product decision 18 Dec 2026, Issue #3) and features work offline after sign-in.
 * £0 recurring cost: StoreKit needs no server. (Apple's commission is a cost of sale, not a recurring expense; confirm Small Business Program eligibility — 15 % rate — in App Store Connect.)
 
 ## What exists today vs what must be built

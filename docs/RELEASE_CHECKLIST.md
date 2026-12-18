@@ -23,11 +23,11 @@ npx cap open ios
 - [ ] Archive → Validate → upload to TestFlight. Install the **TestFlight build over the live App Store build** on a real phone and repeat checklist section A.
 
 ## 2. App Store Connect
-- [ ] **App Privacy**: remove "Advertising Data / Device ID / Usage Data → used for third-party advertising / tracking". Remaining: Contact Info → Email (registered users only; Quick Match collects nothing), linked to the user, *not* used for tracking. **If cloud backup is enabled, also declare User Content (teams, squads and match records, which can include player names), linked to the user, for App Functionality.** Confirm after reading `docs/PRIVACY_REVIEW.md`.
+- [ ] **App Privacy**: remove "Advertising Data / Device ID / Usage Data → used for third-party advertising / tracking". Remaining: Contact Info → Email (all users are registered), linked to the user, *not* used for tracking. **If cloud backup is enabled, also declare User Content (teams, squads and match records, which can include player names), linked to the user, for App Functionality.** Confirm after reading `docs/PRIVACY_REVIEW.md`.
 - [ ] Remove the App Tracking Transparency declaration ("Does this app track users?" → No).
-- [ ] Update the App Store description / what's new: **Quick Match needs no account; a free account saves teams, squads, fixtures and history**; works offline (30 days between online check-ins); undo; no ads.
+- [ ] Update the App Store description / what's new: **a free account is required; teams, squads, fixtures and history are saved to it, with free backup and restore**; works offline (30 days between online check-ins); undo; no ads.
 - [ ] Reply to the negative review about registration failure once the fix is live.
-- [ ] **Review notes: explain Quick Match** (the app opens without login and tracks a match; an account only saves data) **and include a working demo account** (e-mail + password, already confirmed) so the reviewer can see Touchline features. Create it by hand in Supabase; do not commit it.
+- [ ] **Review notes: explain that an account is central** (saved teams/sheets, history, backup and restore; guideline 5.1.1(v)) **and include a working demo account** (e-mail + password, already confirmed) so the reviewer can see Touchline features. Create it by hand in Supabase; do not commit it.
 - [ ] Release manually (not automatically) after TestFlight sign-off.
 
 ## 2b. Authentication prerequisites (blockers)
@@ -60,9 +60,11 @@ npx cap open ios
 Consistent and enforced by `test/version.test.js`: npm 1.0.1, iOS MARKETING_VERSION 1.0.1 / build 4, Android 1.0.1 / code 2.
 **Confirm** these exceed the latest uploaded values in App Store Connect and Play Console.
 
-## 7. Cloud backup & Quick Match release blockers (17 Dec 2026)
+## 7. Mandatory account & cloud backup release blockers (18 Dec 2026)
 - [ ] **Decision:** apply `supabase/migrations/20261217000000_cloud_backup.sql` to the *authentication* project (not applied; needs your approval). Until then the app ships with backup OFF (`syncAvailable:false`) and everything else works.
 - [ ] If backup ships ON: privacy policy + in-app text published *at the same time*; App Privacy label updated (User Content); ICO registration decided; Supabase region claim verified.
 - [ ] Two-device TestFlight test of backup/restore/conflict/delete (`MANUAL_TEST_CHECKLIST.md` §J).
-- [ ] Quick Match + upgrade checks on a real iPhone: no-account launch, match recovery after force-quit, register-and-save with a real confirmation e-mail, upgrade over the App Store build (signed-in user *and* a former no-account user) — §J.
+- [ ] Account-first + upgrade checks on a real iPhone (§J): fresh-install gate, offline match for a signed-in coach, register with a real confirmation e-mail, sign-out/in, force-quit recovery, upgrade over the App Store build (signed-in user *and* a former no-account user).
+- [ ] **Staging proof of cloud backup** (`CLOUD_BACKUP_STAGING_RUNBOOK.md`): 13 × PASS from `scripts/staging-smoke.js`. Production migration needs separate written approval.
+- [ ] **Registration blockers** (`SUPABASE_DASHBOARD_AUTH_SETUP.md`): custom SMTP, redirect URL, templates, real signup/confirm/reset on a phone, `delete-user` verified (`AUTH_AND_BACKUP_REVIEW.md` §4).
 - [ ] Registration e-mail delivery works for non-team addresses (custom SMTP) — still the top registration blocker (`SUPABASE_DASHBOARD_AUTH_SETUP.md`).

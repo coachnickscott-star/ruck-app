@@ -1,6 +1,6 @@
 # Privacy review — DRAFT for owner approval
 
-**Updated 17 Dec 2026 for Quick Match + optional cloud backup (supersedes the mandatory-authentication wording below; the policy text on this branch now reflects the three access levels).** Earlier note: updated for mandatory authentication (Dec 2026). `privacy.html` and the in-app Privacy page have now been rewritten on this branch to match the revised model (account required, secure session storage, 30-day offline use, deletion, no ads/analytics, stale “Ruck”/AdMob text removed). **They are drafts: they need the owner's approval before any release, and the open items below must be decided.** The older table is kept for traceability.
+**Updated 18 Dec 2026: sign-in is mandatory again (Issue #3) — there is no no-account mode; cloud backup is free and optional; the policy text on this branch says so (privacy.html and in-app).** Earlier note: updated for mandatory authentication (Dec 2026). `privacy.html` and the in-app Privacy page have now been rewritten on this branch to match the revised model (account required, secure session storage, 30-day offline use, deletion, no ads/analytics, stale “Ruck”/AdMob text removed). **They are drafts: they need the owner's approval before any release, and the open items below must be decided.** The older table is kept for traceability.
 
 ## Revised authentication model vs policy (what changed)
 | Topic | Policy now says | Reality |
@@ -80,13 +80,13 @@ The policy is silent about three on-device features. None sends data anywhere, s
 Also unresolved from above: controller identity, one contact address, region claim (London), retention wording.
 App Store Connect privacy answers: Email Address (linked, App Functionality); no tracking; no third-party advertising; no analytics SDKs.
 
-## Addendum — Quick Match and cloud backup (17 Dec 2026) — DRAFT for owner approval
-`privacy.html` and the in-app Privacy page were rewritten on this branch for the three access levels. **They are drafts: the live policy (GitHub Pages, `main`) is unchanged.**
+## Addendum — account-first and cloud backup (18 Dec 2026) — DRAFT for owner approval
+`privacy.html` and the in-app Privacy page were rewritten on this branch for the account-first model. **They are drafts: the live policy (GitHub Pages, `main`) is unchanged.**
 
 ### What each level processes
 | Level | Personal data | Where | Notes |
 |---|---|---|---|
-| Quick Match | None collected. The live and one finished match sit in device storage until saved or discarded. | Device only | No account, no e-mail, no upload. |
+| Signed out | Nothing is collected before registration. A match left on the phone by a pre-release build, or one whose account vanished mid-match, stays in device storage until an account saves it or the user discards it. | Device only | Nothing is uploaded. |
 | Touchline | E-mail + password hash (Supabase); teams, squads, fixtures, history on the device, **per account** | Supabase (auth) + device | Not encrypted by the app. |
 | Cloud backup (if enabled) | Teams, squads (shirt numbers, **optionally names**), finished matches incl. scorer/kicker/carded **player names**, 5 settings | Supabase `public.sync_records`, RLS-restricted | Opt-in with consent; names optional; delete cloud data in Settings; erased on account deletion. |
 
