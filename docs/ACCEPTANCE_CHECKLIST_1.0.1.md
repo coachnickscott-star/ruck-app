@@ -1,5 +1,5 @@
 # Final iPhone acceptance — 1.0.1 (do on a real iPhone from TestFlight; ~45 min)
-Cloud backup is **OFF** in this build, so `MANUAL_TEST_CHECKLIST.md` §J items 12–20 are *not* part of tonight's gate. Items below are pass/fail; any FAIL = do not submit.
+Target: release 1.0.1 with optional free cloud backup enabled once the production migration and build flag are separately approved. Until that happens, backup remains OFF. For the intended release candidate all six gates below are required. Items below are pass/fail; any FAIL = do not submit.
 Reference detail: §A–J of `MANUAL_TEST_CHECKLIST.md`.
 
 ## Verified on production (owner, manual, 18 Dec 2026)
@@ -41,7 +41,7 @@ Not yet covered by that run (still to tick below): wrong-password / existing-e-m
 18. [ ] No ATT prompt; no adverts; Settings → version shows 1.0.1.
 19. [ ] Privacy policy URL in App Store Connect opens the new policy.
 
-## Gate 6 — ONLY for the build that turns cloud backup ON (`syncAvailable: true`) — not part of the 1.0.1 gate while backup stays off
+## Gate 6 — required for the intended backup-enabled 1.0.1 (`syncAvailable: true`)
 Prerequisite: owner has approved `CLOUD_BACKUP_PRODUCTION_PLAN.md` §8 and the migration has been applied and post-flight checked (§4). Use two throw-away accounts and two phones (or phone + simulator).
 20. [ ] Settings → Cloud backup → turn on: consent dialog shows, “Also back up player names” is **unticked** by default; after “Back up”, status says Backed up.
 21. [ ] Second phone, same account: turn backup on → teams, club, default team, team sheets and match history appear. Player names appear only if names were ticked on the first phone.
@@ -50,4 +50,7 @@ Prerequisite: owner has approved `CLOUD_BACKUP_PRODUCTION_PLAN.md` §8 and the m
 24. [ ] Settings → Delete my cloud data → cloud emptied, local data kept, the second phone stops and asks (does not silently re-upload).
 25. [ ] Delete account (throw-away that has a backup) → in Supabase **Table Editor → sync_records** no rows remain for that user.
 26. [ ] Existing production account (yours): sign in on the upgraded build → all pre-existing teams and matches present before and after enabling backup.
-27. [ ] Privacy policy URL shows the cloud-backup policy and the App Privacy label includes User Content (see `CLOUD_BACKUP_RELEASE_APPROVAL_PACK.md`).
+27. [ ] Privacy policy URL shows the cloud-backup policy and the App Privacy label includes User Content (see `APP_STORE_SUBMISSION_PACK_1.0.1.md`).
+28. [ ] Import a real club PDF/Word team sheet; verify review screen and correct starting XV/substitutes, then load and reuse the saved sheet for a second match (manual checklist §K).
+29. [ ] Confirm the existing blue kickoff halo stops on play; Undo icon and clock status are correct; Full Time buttons have spacing and Home saves the match exactly once.
+30. [ ] Fresh install, backup names off: verify names do not restore from cloud, while shirt numbers and team sheets do. Test turning names on and off again using fictional names only.
