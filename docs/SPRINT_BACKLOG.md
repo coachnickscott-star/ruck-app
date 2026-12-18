@@ -77,3 +77,6 @@ Nick's next steps, in order:
 29. ☐ Real-iPhone pass of §J; TestFlight; upgrade over the App Store build.
 30. ☐ **Production migration and flipping `syncAvailable`: NOT authorised.** Needs your explicit approval after 25–29.
 Still open from Issue #3 (not in this change): club/team autofill UX and reusable team sheets (P0 list), Pro set pieces (P1).
+
+## Update 19 Dec 2026 — feature freeze; cloud backup validated locally
+Feature development is frozen (owner approved the free version's functionality and design). Done: local staging stack + 14/14 smoke + live two-install validation + rehearsed rollback; production plan written (`CLOUD_BACKUP_PRODUCTION_PLAN.md`). Item 27 (staging) is **done locally**; a hosted throw-away project is still recommended. Still the owner's: items 25 (SMTP — done 19 Dec by owner), 26 (`delete-user`), 28 (privacy/App Review decisions), 29 (iPhone/TestFlight), 30 (**production migration approval**).

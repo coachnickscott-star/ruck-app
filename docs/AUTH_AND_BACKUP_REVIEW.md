@@ -40,11 +40,11 @@ Read in full. Properties confirmed **by tests against real Postgres** (`test/rls
 | Unsaved / live match never destroyed | `test/access.test.js` ×4 | ✔ automated |
 | Account isolation (local) | shared-device tests, per-account keys, owner checks | ✔ automated |
 | Account isolation (cloud) | `test/rls.test.js`, `test/sync.test.js`, smoke script | ✔ vs real Postgres + stub auth; ☐ live Supabase staging |
-| Offline storage, queue, sync, conflict recovery, restore on a new device | `test/sync.test.js`, `test/cloud-app.test.js` | ✔ vs real Postgres; ☐ live staging |
+| Offline storage, queue, sync, conflict recovery, restore on a new device | `test/sync.test.js`, `test/cloud-app.test.js`, **`test/staging-live.test.js`** (real app + supabase-js + real Postgres/PostgREST, 2–3 installs) | ✔ local staging (19 Dec); ☐ hosted Supabase
 | Registration / confirmation / reset (app side) | `test/auth.test.js` (fake auth client) | ✔ app logic; ☐ real e-mail delivery (needs SMTP) |
 | Account deletion | `test/auth.test.js`, `test/cloud-app.test.js` (cloud erased first; failure keeps the account) | ✔ app side; ☐ Edge Function unseen |
-| Migration applied to **staging** | `scripts/staging-smoke.js` + `CLOUD_BACKUP_STAGING_RUNBOOK.md` | ☐ **needs a staging project (Nick)** |
-| Migration applied to **production** | — | ☐ **not authorised; not done** |
+| Migration applied to **staging** | `scripts/staging-smoke.js` 14/14 + live tests on the **local stack** (19 Dec); `CLOUD_BACKUP_STAGING_RUNBOOK.md` | ✔ local; ☐ hosted throw-away project (recommended) |
+| Migration applied to **production** | `CLOUD_BACKUP_PRODUCTION_PLAN.md` (prepared, awaiting approval) | ☐ **not authorised; not done** |
 
 ## 4. `delete-user` — what it must do (for whoever can see the function)
 The app POSTs `Authorization: Bearer <user JWT>` + `apikey` to `/functions/v1/delete-user` with an empty body. A correct function must: (a) verify the JWT and take the user id **from the token, never from the body**; (b) delete only that user (`auth.admin.deleteUser`) using the service-role key kept as a function secret, never in the app; (c) return 2xx only on success; (d) allow CORS only if needed. Deleting the auth user cascades to `sync_records`/`sync_state`. Please confirm (a)–(c) in the dashboard and test with a throw-away account (checklist step 8 in `SUPABASE_DASHBOARD_AUTH_SETUP.md`).

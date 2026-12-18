@@ -1,3 +1,5 @@
+> **Historical (17–18 Dec 2026).** Superseded where it mentions Quick Match, test counts and cloud-backup status — current status is in `docs/README.md`, `TEST_REPORT.md` and `CLOUD_BACKUP_PRODUCTION_PLAN.md`.
+
 # Release candidate 1.0.1 — status and blockers
 Prepared on Linux (no Xcode, no iPhone). **Nothing has been merged to main, no production DB migration applied, nothing submitted to Apple.**
 

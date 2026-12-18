@@ -181,3 +181,21 @@ Three small changes, no redesign: (1) "Tap ▶ to begin" removed; the blue play 
 
 ## Full-time screen buttons (19 Dec 2026)
 "New Match" is now **Home**. The four buttons (Share result, View Stats, View Timeline, Home) sit in a flex column with a uniform 8 px gap (measured in WebKit) and are ≥ 44 pt. Home first confirms the finished match is saved (it is already saved at full time; if storage was full it retries, and if that still fails it stays on the screen with a message and keeps the match). Another match starts from the Home card. 309 / 309 unit and 195 / 195 WebKit tests pass.
+
+## Cloud backup release validation (19 Dec 2026) — local staging
+Environment: local throw-away stack (real PostgreSQL 17 + real PostgREST 16 with Supabase's role names, default privileges and `auth.uid()`; gateway/sign-in stand-in). No hosted project was contacted; Docker and the Supabase CLI are **not** installed on this Mac (option C in `CLOUD_BACKUP_STAGING_RUNBOOK.md`).
+| Check | Result |
+|---|---|
+| Real migration applied, pre-flight / post-flight SQL | pre-flight 6/6 true on a clean schema; post-flight 12/12 true; re-apply keeps data |
+| `scripts/staging-smoke.js` | **14 / 14 PASS** (repeatable); breaking RLS or adding a direct-write policy makes it FAIL |
+| Backup and restore: club, default team, team sheets, match history across two installs | pass |
+| Account isolation (same ids, different accounts; each token reads only its rows) | pass |
+| Offline queue → reconnect → other install receives | pass |
+| Conflicts: cloud wins, other version kept and restorable | pass |
+| Data deletion: cloud emptied for that account only; other install stops, no silent re-upload | pass |
+| Player names OFF: no names in the database | pass |
+| Restart keeps session, settings and data | pass |
+| Kill switch (revoke execute) → clear message, nothing lost, resumes on enable | pass (after fix below) |
+| Full rollback → apps degrade gracefully; re-apply → apps pause and ask, one tap restores | pass |
+**Fixed:** with backup switched off server-side the app showed a raw database message ("permission denied for function sync_pull"); now "Cloud backup is not available right now" (`online.js`, `online.test.js`).
+**Totals:** 321 / 321 unit + integration (incl. 11 live-stack tests; they skip cleanly when no stack is running, as in CI), 195 / 195 WebKit. **Not proven:** Supabase's hosted gateway, real GoTrue / e-mail, hosted PostgREST reload behaviour, real iPhone. See `CLOUD_BACKUP_PRODUCTION_PLAN.md` §7.

@@ -77,3 +77,10 @@ Consistent and enforced by `test/version.test.js`: npm 1.0.1, iOS MARKETING_VERS
 - [ ] **Club directory (Nick):** the club search project returned 0 rows / no exposed tables to its public key — check `team_search_index` contents and RLS (`TEAM_MANAGEMENT.md`). Not a release blocker (manual entry and local suggestions work) but autocomplete from the directory will be empty until fixed.
 - [ ] Review the privacy wording about account deletion erasing local data by default (`AUTH_AND_BACKUP_REVIEW.md` §5).
 - [ ] Cloud backup stays OFF in production: staging smoke now expects **14 PASS** (epoch required, 5 MB cap) — `CLOUD_BACKUP_STAGING_RUNBOOK.md`.
+
+## 9. Cloud backup release validation (19 Dec 2026)
+- [x] Local staging stack built and the real migration applied (no hosted project touched); 14 / 14 smoke checks; live two-install tests (backup/restore, isolation, offline, conflicts, deletion, names off); rollback rehearsed — `TEST_REPORT.md`, `CLOUD_BACKUP_PRODUCTION_PLAN.md` §2.
+- [ ] **Owner approval of `CLOUD_BACKUP_PRODUCTION_PLAN.md`** (§8) — nothing is applied to production until then.
+- [ ] `delete-user` verified; privacy wording + App Privacy (*User Content*) for the backup-enabled build.
+- [ ] Recommended: 14 smoke checks once on a hosted throw-away project (option B) — proves the hosted gateway/auth the local stack cannot.
+- [ ] Production: pre-flight → apply → post-flight → manual test (plan §4), then a separate build with `syncAvailable: true` (separate approval; TestFlight first).
