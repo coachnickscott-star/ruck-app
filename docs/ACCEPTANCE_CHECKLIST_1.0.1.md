@@ -2,6 +2,16 @@
 Cloud backup is **OFF** in this build, so `MANUAL_TEST_CHECKLIST.md` §J items 12–20 are *not* part of tonight's gate. Items below are pass/fail; any FAIL = do not submit.
 Reference detail: §A–J of `MANUAL_TEST_CHECKLIST.md`.
 
+## Verified on production (owner, manual, 18 Dec 2026)
+Recorded from the owner's report; I did not perform or observe these.
+| Result | What | Checklist items |
+|---|---|---|
+| ✔ PASS | Registration and **six-digit e-mail verification** against the production project | 8 |
+| ✔ PASS | **SMTP delivery** (production custom SMTP) | 8, 13 |
+| ✔ PASS | **Password recovery** | 13 |
+| ✔ PASS | **In-app account deletion**; the deleted account is absent from Supabase → Authentication → Users (so the `delete-user` function works) | 14 |
+Not yet covered by that run (still to tick below): wrong-password / existing-e-mail / no-signal messages (9), second account on one phone (10), airplane-mode and match items (4–7, 11–12, 15–17), upgrade-over-live-app (1–2), release hygiene (18–19). Also still unverified: that deleting an account removes its **cloud backup rows** in production — this can only be tested after the migration is applied (production plan §4.5); it is proven locally (cascade, post-flight row 11).
+
 ## Gate 1 — data safety (first)
 1. [ ] JSON backup exported from the live App Store build; Finder backup taken.
 2. [ ] Install the TestFlight build **over** the live app. Signed-in user: straight to home, all teams/matches/settings present. (A former no-account user: the registration gate; sign in → “Add saved data to this account?” → Yes → everything appears.)
@@ -9,18 +19,18 @@ Reference detail: §A–J of `MANUAL_TEST_CHECKLIST.md`.
 ## Gate 2 — account gate and offline (fresh install, or sign out first)
 3. [ ] App opens on the registration / sign-in gate. There is no skip, no “Not now”, no guest wording; the app behind it cannot be reached.
 4. [ ] Signed in, Airplane mode, force-quit, relaunch: straight to home with no prompt. Match, try+conversion, penalty goal, yellow card (timer pauses with the clock), half time, full time, share sheet shows the score; History shows the match.
-5. [ ] Full time shows Share, View Stats, View Timeline and New Match only (no “save to account” prompts).
+5. [ ] Full time shows Share, View Stats, View Timeline and **Home** only (no “save to account” prompts); Home shows the match in Recent Matches and “Start a match” still works from there.
 6. [ ] Force-quit mid-match → recovered; after full time → it is already in History.
 7. [ ] Fresh install in Airplane mode: Create account explains a connection is needed; reconnect → works.
 
 ## Gate 3 — registration and accounts
-8. [ ] Create account with a **real, non-team e-mail**: confirmation e-mail arrives; tap link → app opens signed in.
+8. [x] *(owner-verified on production)* Create account with a **real, non-team e-mail**: the e-mail arrives with a **six-digit code**; type it → signed in (the link is only an alternative).
 9. [ ] Wrong password / existing e-mail / no signal: a clear message each time; nothing is lost.
 10. [ ] Sign out; sign in again; second account on the same phone sees none of the first account's teams/history; first account gets everything back.
 11. [ ] Airplane mode + kill app: opens straight to home (signed-in user), history/teams usable.
 12. [ ] Create team + squad, play and finish a match, History shows it, edit an event (score/timeline agree), export JSON → Files, delete a team, import → returns.
-13. [ ] Forgot password: e-mail → link opens new-password screen (or enter the code).
-14. [ ] Delete account (throw-away) → returns to the registration gate; signing in then fails.
+13. [x] *(owner-verified on production)* Forgot password: e-mail with a six-digit code → enter code + new password → signed in; old password refused.
+14. [x] *(owner-verified on production)* Delete account (throw-away) → returns to the registration gate; signing in then fails; the user is gone from Authentication → Users.
 
 ## Gate 4 — match-day
 15. [ ] Yellow card with alerts enabled (explanation first, then iOS prompt): lock phone → notification at expiry; pause cancels it, resume reschedules.
@@ -30,3 +40,14 @@ Reference detail: §A–J of `MANUAL_TEST_CHECKLIST.md`.
 ## Gate 5 — release hygiene
 18. [ ] No ATT prompt; no adverts; Settings → version shows 1.0.1.
 19. [ ] Privacy policy URL in App Store Connect opens the new policy.
+
+## Gate 6 — ONLY for the build that turns cloud backup ON (`syncAvailable: true`) — not part of the 1.0.1 gate while backup stays off
+Prerequisite: owner has approved `CLOUD_BACKUP_PRODUCTION_PLAN.md` §8 and the migration has been applied and post-flight checked (§4). Use two throw-away accounts and two phones (or phone + simulator).
+20. [ ] Settings → Cloud backup → turn on: consent dialog shows, “Also back up player names” is **unticked** by default; after “Back up”, status says Backed up.
+21. [ ] Second phone, same account: turn backup on → teams, club, default team, team sheets and match history appear. Player names appear only if names were ticked on the first phone.
+22. [ ] Airplane mode: edit a team; reconnect → it reaches the second phone.
+23. [ ] Account B on a third install never sees account A's data.
+24. [ ] Settings → Delete my cloud data → cloud emptied, local data kept, the second phone stops and asks (does not silently re-upload).
+25. [ ] Delete account (throw-away that has a backup) → in Supabase **Table Editor → sync_records** no rows remain for that user.
+26. [ ] Existing production account (yours): sign in on the upgraded build → all pre-existing teams and matches present before and after enabling backup.
+27. [ ] Privacy policy URL shows the cloud-backup policy and the App Privacy label includes User Content (see `CLOUD_BACKUP_RELEASE_APPROVAL_PACK.md`).

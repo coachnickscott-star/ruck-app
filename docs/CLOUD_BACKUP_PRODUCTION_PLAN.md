@@ -22,7 +22,7 @@ Status: **prepared 19 Dec 2026. Nothing in this document has been run against a 
 
 ## 3. Approval checklist (all must be ticked before step 4)
 - [ ] You approve §1 and the rollback levels in §5.
-- [ ] **`delete-user` Edge Function verified** with a throw-away account (`AUTH_AND_BACKUP_REVIEW.md` §4). Account deletion must work before real users are asked to store data.
+- [x] **`delete-user` Edge Function verified** by the owner on production, 18 Dec 2026. Still to re-check after the migration: the deleted account's backup rows are gone (acceptance item 25).
 - [ ] Privacy wording for cloud backup approved and the contact address chosen (`PRIVACY_REVIEW.md`); App Privacy label will add *User Content* for the build that enables backup.
 - [ ] Decision: player names default **OFF** (current) — confirmed.
 - [ ] Optional (now lower value): the same 14 smoke checks on a **hosted** throw-away project (`CLOUD_BACKUP_STAGING_RUNBOOK.md`, option B). The full local Supabase stack already ran genuine Auth, gateway and PostgREST; what a hosted run would add is only the hosted platform and your SMTP. If you skip it, §4's post-flight and the manual test in §4.5 are the production safety net.
@@ -30,10 +30,10 @@ Status: **prepared 19 Dec 2026. Nothing in this document has been run against a 
 - [ ] A calm moment: not during a match day; you can watch the next 15 minutes.
 
 ## 4. Steps (about 15 minutes, Supabase dashboard → *SQL Editor* of project `nzjdyqugpapamxrfjara`)
-1. **Snapshot** the current state for the record: Dashboard → Database → Backups (note the latest backup time; the free plan has no on-demand backup, which is acceptable because this change only adds objects). Screenshot *Database → Tables* (public schema).
+1. **Snapshot** the current state for the record: Dashboard → Database → Backups (note the latest backup time; the free plan has no on-demand backup, which is acceptable because this change only adds objects). Screenshot *Database → Tables* (public schema). **Record the preservation baseline** (read-only; paste the result into the approval block): `select (select count(*) from auth.users) as users, (select count(*) from information_schema.tables where table_schema = 'public') as public_tables;`
 2. **Pre-flight** — paste and run `supabase/checks/cloud_backup_preflight.sql`. Expect **6 rows, all `true`**. If any is false, **stop** and send me the output.
 3. **Apply** — paste and run `supabase/migrations/20261217000000_cloud_backup.sql` as one script. Expect "Success. No rows returned" (a NOTICE about a policy that "does not exist, skipping" is normal on first run).
-4. **Post-flight** — paste and run `supabase/checks/cloud_backup_postflight.sql`. Expect **12 rows, all `true`**. If any is false, run the **full rollback** (§5-C) and send me the output.
+4. **Post-flight** — paste and run `supabase/checks/cloud_backup_postflight.sql`. Expect **12 rows, all `true`**. **Re-run the baseline query from step 1: `users` must be identical and `public_tables` must be exactly 2 higher.** If any is false or different, run the **full rollback** (§5-C) and send me the output.
 5. **Manual test with your own account (no new build needed to test the server):** use a debug build pointed at production with `syncAvailable` set to `true` **locally and uncommitted**, sign in as a throw-away account, turn backup on, add a team, confirm *Settings → Cloud backup* says "Backed up", then **Delete my cloud data**. (Production smoke script is deliberately blocked from running against production.)
 6. **Release the app** (separate approval): a new build with `CONFIG.syncAvailable = true`, TestFlight first, then the App Store submission with the updated privacy label.
 
@@ -52,7 +52,7 @@ Monthly (`MONITORING.md`): Database size (Dashboard → Reports; alert at 250 MB
 * The local Docker stack now proves the SQL, grants, RLS, JWT/role handling, **real GoTrue sign-up / code / reset behaviour**, the real gateway and PostgREST (including its schema reload after the rollback/re-apply rehearsal), the app's sync logic and the rollback mechanics. It does **not** prove: Supabase's *hosted* platform specifics (the production project's own dashboard settings — SMTP, templates, OTP length, redirect URLs, rate limits — which are configuration you set, not code), delivery of **real e-mail** through your production SMTP, the **`delete-user` Edge Function** (its source is not in the repository, so nothing local can exercise it), the club directory table, or real-iPhone behaviour.
 * Local Auth settings were copied from what the docs say production has; **the production dashboard must be checked against them** (e-mail confirmation on, OTP length 6, the two templates containing `{{ .Token }}`, redirect `ai.rugbycoach.app://auth-callback` allowed).
 * PostgREST exposes the three functions to signed-in users only; a signed-in user could call them directly with a valid token — by design limited to their own rows, 5 MB, 100 records/call, 256 KB/record. There is no per-user rate limit beyond Supabase's platform limits.
-* Account deletion relies on the `delete-user` function (unseen) *and* the cascade from `auth.users` (tested).
+* Account deletion: the `delete-user` function was **verified on production by the owner on 18 Dec 2026** (the deleted account is gone from Authentication → Users). That the cascade also removes cloud-backup rows is proven locally and is re-checked in production at §4.5 (checklist item 25) once the tables exist.
 
 ## 8. Approval
 Owner: ______________________  Date: ____________  ☐ Approve §3–§5 as written  ☐ Approve with changes: ____________________
