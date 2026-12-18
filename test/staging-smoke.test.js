@@ -35,7 +35,7 @@ const cfg = { url: URL, anonKey: KEY, a: { email: 'a@example.com', password: 'pw
 
 test('smoke script passes against the real migration', async () => {
   const db = await makeDb(); const rs = await run(cfg, fakeSupabase(db));
-  const failed = rs.filter(r => !r.ok); assert.deepEqual(failed, [], JSON.stringify(failed)); assert.ok(rs.length >= 12);
+  const failed = rs.filter(r => !r.ok); assert.deepEqual(failed, [], JSON.stringify(failed)); assert.ok(rs.length >= 14);
   assert.equal((await db.sql('select count(*)::int n from public.sync_records')).rows[0].n, 0, 'it cleans up after itself');
 });
 test('smoke script FAILS when isolation is broken (rows leak across users) or direct writes are allowed', async () => {

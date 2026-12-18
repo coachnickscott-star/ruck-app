@@ -52,10 +52,10 @@ create policy sync_records_select_own on public.sync_records
 -- Intentionally NO insert/update/delete policies and NO sync_state policies: direct writes are denied.
 
 -- ───────────────────────── sync_push ─────────────────────────
--- p_records: [{kind, id, op: 'put'|'delete', base_rev, data}]  (max 100 per call)
+-- p_records: [{kind, id, op: 'put'|'delete', base_rev, data}]  (max 100 per call); p_epoch: the epoch returned by the last sync_pull (required)
 -- returns {epoch, seq, applied:[{kind,id,rev,seq,deleted}], conflicts:[{kind,id,rev,seq,deleted,data}]}
 -- or      {epoch_mismatch:true, epoch}   when the caller's epoch is stale (nothing is written).
-create or replace function public.sync_push(p_records jsonb, p_epoch integer default null)
+create or replace function public.sync_push(p_records jsonb, p_epoch integer)
 returns jsonb
 language plpgsql
 security definer
@@ -79,9 +79,11 @@ declare
   byte_count bigint;
   r_bytes    integer;
   MAX_ROWS   constant integer := 5000;
-  MAX_BYTES  constant bigint  := 52428800;   -- 50 MB per user
+  MAX_BYTES  constant bigint  := 5242880;    -- 5 MB per user (a coach's whole backup is a few hundred KB; keeps the free 500 MB database safe)
 begin
   if uid is null then raise exception 'not authenticated' using errcode = '28000'; end if;
+  -- The epoch is REQUIRED: a client that has not pulled yet (so does not know the epoch) can never write, and so can never silently undo "delete my cloud data".
+  if p_epoch is null then raise exception 'epoch required: pull before pushing' using errcode = '22023'; end if;
   if p_records is null or jsonb_typeof(p_records) <> 'array' then raise exception 'records must be an array' using errcode = '22023'; end if;
   if jsonb_array_length(p_records) > 100 then raise exception 'too many records in one call' using errcode = '54000'; end if;
 
@@ -89,7 +91,7 @@ begin
   -- Row lock: concurrent pushes by the SAME user queue up here, so seq order == commit order for that user.
   select s.seq, s.epoch into st_seq, st_epoch from public.sync_state s where s.user_id = uid for update;
 
-  if p_epoch is not null and p_epoch <> st_epoch then
+  if p_epoch <> st_epoch then
     return jsonb_build_object('epoch_mismatch', true, 'epoch', st_epoch, 'seq', st_seq);
   end if;
 

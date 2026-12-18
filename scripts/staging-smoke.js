@@ -31,7 +31,10 @@ async function run(cfg, fetchImpl) {
   const tokenA = await login(cfg.a.email, cfg.a.password), tokenB = await login(cfg.b.email, cfg.b.password);
   try {
     await rpc(tokenA, 'sync_delete_all'); await rpc(tokenB, 'sync_delete_all');   // start clean: only these two throw-away users
-    const pushA = await rpc(tokenA, 'sync_push', { p_records: [{ kind: 'team', id: team.id, op: 'put', base_rev: 0, data: team }, { kind: 'match', id: match.id, op: 'put', base_rev: 0, data: match }], p_epoch: null });
+    const noEpoch = await rpc(tokenA, 'sync_push', { p_records: [{ kind: 'team', id: 'noepoch', op: 'put', base_rev: 0, data: { id: 'noepoch' } }], p_epoch: null });
+    check('a push without an epoch is refused (a client must pull first)', !noEpoch.ok, noEpoch);
+    const e0 = await rpc(tokenA, 'sync_pull', { p_after: 0, p_limit: 1 }), eB = await rpc(tokenB, 'sync_pull', { p_after: 0, p_limit: 1 });
+    const pushA = await rpc(tokenA, 'sync_push', { p_records: [{ kind: 'team', id: team.id, op: 'put', base_rev: 0, data: team }, { kind: 'match', id: match.id, op: 'put', base_rev: 0, data: match }], p_epoch: e0.body && e0.body.epoch });
     check('A can back up a team and a match', pushA.ok && pushA.body && pushA.body.applied && pushA.body.applied.length === 2, pushA);
     const pullA = await rpc(tokenA, 'sync_pull', { p_after: 0, p_limit: 500 });
     check('a fresh device signed into A restores both records', pullA.ok && pullA.body.rows.length === 2 && pullA.body.rows.some(r => r.id === match.id && r.data.scFor === 7), pullA);
@@ -47,7 +50,7 @@ async function run(cfg, fetchImpl) {
     check('sync_state is not readable by clients', !stateRead.ok || (Array.isArray(stateRead.body) && stateRead.body.length === 0), stateRead);
     const anon = await rpc(null, 'sync_pull', { p_after: 0, p_limit: 5 });
     check('a request with only the publishable key (no user) is refused', !anon.ok, anon);
-    const bPush = await rpc(tokenB, 'sync_push', { p_records: [{ kind: 'team', id: team.id, op: 'put', base_rev: 0, data: { id: team.id, name: 'B own team' } }], p_epoch: null });
+    const bPush = await rpc(tokenB, 'sync_push', { p_records: [{ kind: 'team', id: team.id, op: 'put', base_rev: 0, data: { id: team.id, name: 'B own team' } }], p_epoch: eB.body && eB.body.epoch });
     const aAgain = await rpc(tokenA, 'sync_pull', { p_after: 0, p_limit: 500 });
     check('B can reuse an id without touching A\'s record', bPush.ok && bPush.body.applied.length === 1 && aAgain.body.rows.find(r => r.id === team.id).data.name === 'Smoke Reds', { bPush, aAgain });
     const stale = await rpc(tokenA, 'sync_push', { p_records: [{ kind: 'team', id: team.id, op: 'put', base_rev: 0, data: { id: team.id, name: 'stale overwrite' } }], p_epoch: pullA.body.epoch });

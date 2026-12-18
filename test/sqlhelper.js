@@ -24,7 +24,13 @@ async function makeDb() {
     };
     const p = queue.then(run, run); queue = p.catch(() => {}); return p;
   }
-  const push = (user, records, epoch) => as(user, async q => (await q('select public.sync_push($1::jsonb, $2) as r', [JSON.stringify(records), epoch == null ? null : epoch])).rows[0].r);
+  // epoch === undefined behaves like a well-behaved client (it pulled first, so it knows the user's current epoch); explicit null is a client that never pulled.
+  const push = async (user, records, epoch) => {
+    if (epoch === undefined) {
+      epoch = 1; if (user && user !== 'anon') { const e = await db.query('select epoch from public.sync_state where user_id = $1', [user]); if (e.rows[0]) epoch = e.rows[0].epoch; }
+    }
+    return as(user, async q => (await q('select public.sync_push($1::jsonb, $2) as r', [JSON.stringify(records), epoch])).rows[0].r);
+  };
   const pull = (user, after = 0, limit = 500) => as(user, async q => (await q('select public.sync_pull($1, $2) as r', [after, limit])).rows[0].r);
   const wipe = user => as(user, async q => (await q('select public.sync_delete_all() as r')).rows[0].r);
   const sql = (s, p) => db.query(s, p);     // superuser, bypasses RLS: for assertions only

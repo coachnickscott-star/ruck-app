@@ -140,3 +140,24 @@ test('a batch is applied with per-record conflict reporting (others in the batch
   const r = await d.push(A, [put('team', 't1', { name: 'stale' }, 1), put('match', 'm1', { ok: true })]);
   assert.equal(r.conflicts.length, 1); assert.equal(r.applied.length, 1); assert.equal(r.applied[0].id, 'm1');
 });
+
+test('EPOCH IS REQUIRED: a push with no epoch (a client that never pulled) is refused and writes nothing; a wrong epoch is told to stop', async () => {
+  const d = await makeDb();
+  await rejects(d.push(A, [put('team', 't1', { a: 1 })], null), /epoch required/);
+  assert.equal((await d.sql(`select count(*)::int n from public.sync_records`)).rows[0].n, 0);
+  const ok = await d.push(A, [put('team', 't1', { a: 1 })]); assert.equal(ok.applied.length, 1, 'a client that pulled (knows the epoch) can write');
+  await d.wipe(A);
+  await rejects(d.push(A, [put('team', 't2', { a: 1 })], null), /epoch required/);   // the wipe cannot be undone by an unaware client
+  const stale = await d.push(A, [put('team', 't2', { a: 1 })], 1); assert.equal(stale.epoch_mismatch, true); assert.equal((await d.sql(`select count(*)::int n from public.sync_records`)).rows[0].n, 0);
+});
+
+test('5 MB PER USER: the cap is enforced per user, in bytes, and one user reaching it never affects another', async () => {
+  const d = await makeDb();
+  const chunk = i => put('match', 'big' + i, { blob: 'x'.repeat(200000) });          // ~200 KB each, under the 256 KB record limit
+  for (let i = 0; i < 25; i++) await d.push(A, [chunk(i)]);                           // ≈ 5.0 MB
+  await rejects(d.push(A, Array.from({ length: 5 }, (_, i) => chunk(100 + i))), /limit reached/);
+  const total = (await d.sql(`select coalesce(sum(octet_length(data::text)),0)::bigint n from public.sync_records where user_id = '${A}'`)).rows[0].n;
+  assert.ok(Number(total) <= 5242880, 'never above 5 MB: ' + total);
+  const b = await d.push(B, [chunk(0)]); assert.equal(b.applied.length, 1, 'B is unaffected');
+  const del1 = await d.push(A, [del('match', 'big0', 1)]); assert.equal(del1.applied.length, 1, 'a user at the cap can still delete to make room');
+});
