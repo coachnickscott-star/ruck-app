@@ -160,3 +160,25 @@ test('regression: after a penalty goal / drop goal no sheet is left open underne
   }
   assert.equal(b.ev('E.score(M).for'), 6);
 });
+
+test('LIVE MATCH POLISH: no "Tap ▶ to begin"; duration kept; ONE status under the clock for each phase; play-button halo only before kick-off', async () => {
+  const b = await boot({ noSupabase: true }); await startQuick(b, { half: '35' });
+  const lbl = () => b.$('timerLbl').textContent, main = b.$('mainBtn');
+  assert.equal(b.w.document.getElementById('matchHalfLbl'), null, 'the duplicate half label is gone');
+  assert.equal(lbl(), '35 min halves'); assert.ok(!/Tap/.test(b.$('pg-match').textContent), 'no instruction text'); assert.ok(main.classList.contains('ready'), 'halo before kick-off'); assert.equal(main.getAttribute('aria-label'), 'Start match');
+  b.click('mainBtn'); assert.equal(lbl(), '1st half'); assert.ok(!main.classList.contains('ready'), 'halo stops the moment the match starts');
+  b.adv(MIN); b.click('mainBtn'); assert.equal(lbl(), 'Paused · 1st half'); assert.ok(!main.classList.contains('ready'), 'and never returns on pause');
+  b.click('mainBtn'); b.click('halfBtn'); confirmYes(b); assert.equal(lbl(), 'Half time'); assert.ok(!main.classList.contains('ready'));
+  b.w.resumeFromHT(); assert.equal(lbl(), '2nd half'); b.click('mainBtn'); assert.equal(lbl(), 'Paused · 2nd half');
+  b.click('mainBtn'); b.click('halfBtn'); confirmYes(b); assert.equal(lbl(), 'Full time');
+  const css = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'www', 'index.html'), 'utf8');
+  assert.match(css, /@media\(prefers-reduced-motion:reduce\)\{#mainBtn\.ready:not\(:disabled\)\{animation:none/, 'reduced motion: no animation');
+});
+test('LIVE MATCH POLISH: undo uses a monochrome SVG icon (no emoji) and keeps the contextual text of the event being undone', async () => {
+  const b = await boot({ noSupabase: true }); await startQuick(b); b.click('mainBtn'); const u = b.$('undoBtn');
+  assert.ok(u.querySelector('svg.undo-ic[aria-hidden="true"]'), 'icon is decorative for screen readers'); assert.ok(!/[↩↶↺⟲]|\p{Extended_Pictographic}/u.test(u.textContent), 'no emoji or arrow glyph in the text');
+  assert.equal(u.querySelector('.undo-tx').textContent, 'Undo last event'); assert.ok(u.disabled);
+  b.w.beginScore('try'); b.w.setWhoTeam('for'); b.$('scorerGrid').querySelectorAll('.sc-btn')[4].click(); b.w.resolveConv(null);
+  assert.match(u.querySelector('.undo-tx').textContent, /^Undo: Try/); assert.equal(u.textContent.trim(), u.querySelector('.undo-tx').textContent.trim(), 'accessible name is the text alone'); assert.ok(!u.disabled);
+  b.click('undoBtn'); assert.equal(u.querySelector('.undo-tx').textContent, 'Undo last event'); assert.ok(u.disabled);
+});

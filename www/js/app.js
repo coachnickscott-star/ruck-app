@@ -1142,13 +1142,14 @@ function syncMatchUI() {
   if (!M) return;
   const ph = M.phase, running = ph === 'running', live = ph === 'running' || ph === 'paused';
   const main = $('mainBtn'); main.innerHTML = running ? PAUSE_ICON : '▶'; main.setAttribute('aria-label', running ? 'Pause clock' : (ph === 'ready' ? 'Start match' : 'Resume clock'));
-  main.disabled = !(ph === 'ready' || live);
+  main.disabled = !(ph === 'ready' || live); main.classList.toggle('ready', ph === 'ready');   // halo only before kick-off
   const hb = $('halfBtn'); hb.style.display = ''; hb.textContent = M.half === 1 ? 'HT' : 'FT'; hb.disabled = !live; hb.setAttribute('aria-label', M.half === 1 ? 'End first half' : 'End match (full time)');
   $('ycBtn').disabled = !live; $('ycBtn').setAttribute('aria-label', 'Yellow card');
   ['b_try', 'b_pengoal', 'b_dropgoal', 'b_penaltytry'].forEach(id => { $(id).disabled = !live; });
   const td = $('timerDisp'); td.classList.toggle('live', running); td.classList.toggle('paused', ph === 'paused');
-  gset('timerLbl', 'textContent', ph === 'ready' ? 'Tap ▶ to begin — ' + M.halfMins + ' min halves' : running ? (M.half === 1 ? 'First half — in progress' : 'Second half — in progress') : ph === 'paused' ? 'Paused' : ph === 'halftime' ? 'Half time' : 'Full time');
-  gset('matchHalfLbl', 'textContent', ph === 'fulltime' || ph === 'halftime' || ph === 'ready' ? '' : (M.half === 1 ? '1st half' : '2nd half'));
+  // ONE concise status under the clock: duration before kick-off, then the period; paused keeps the period visible.
+  const per = M.half === 1 ? '1st half' : '2nd half';
+  gset('timerLbl', 'textContent', ph === 'ready' ? M.halfMins + ' min halves' : running ? per : ph === 'paused' ? 'Paused · ' + per : ph === 'halftime' ? 'Half time' : 'Full time');
   gcls('htBanner', ph === 'halftime' ? 'add' : 'remove', 'show');
   if (ph === 'halftime') { gset('htTimerLbl', 'textContent', 'First half ended at'); gset('htTimerDisp', 'textContent', fmtMs(M.firstHalfPlayedMs)); }
   const ft = ph === 'fulltime'; gcls('ftBanner', ft ? 'add' : 'remove', 'show');
@@ -1187,7 +1188,7 @@ function tlRows(evs, editable) {
 function renderTl() { const b = $('tlBody'); if (!b || !M) return; b.innerHTML = M.evs.length ? tlRows(M.evs, true) : '<div class="tl-empty">No events yet</div>'; }
 function updUndo() {
   const b = $('undoBtn'); if (!b || !M) return; const e = E.lastUndoable(M);
-  b.disabled = !e || M.phase === 'fulltime'; b.textContent = e ? '↩ Undo: ' + evLabel(e) : '↩ Undo last event';
+  b.disabled = !e || M.phase === 'fulltime'; const tx = b.querySelector('.undo-tx'); if (tx) tx.textContent = e ? 'Undo: ' + evLabel(e) : 'Undo last event';
 }
 function afterChange() { persistMatch(); updScore(); renderTl(); updUndo(); renderCards(true); scheduleCardAlerts(); if (M && M.phase === 'fulltime') gset('ftScore', 'textContent', scoreLine()); announce(scoreLine()); }
 

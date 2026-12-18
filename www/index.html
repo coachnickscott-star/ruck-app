@@ -238,7 +238,14 @@ html,body{height:100%;touch-action:manipulation;font-family:-apple-system,'Inter
 .yc-pill.expired .yc-pill-time,.yc-pill.expired .yc-pill-name{color:#fff}
 @keyframes ycflash{50%{opacity:.55}}
 @media(prefers-reduced-motion:reduce){.yc-pill.expired{animation:none}}
+/* Before kick-off the play button breathes a soft halo (stops the moment the match starts; static ring when motion is reduced) */
+@keyframes goHalo{0%{box-shadow:0 6px 20px rgba(0,122,255,.45),0 2px 6px rgba(0,122,255,.3),inset 0 1px 0 rgba(255,255,255,.25),0 0 0 0 color-mix(in srgb,var(--blue) 42%,transparent)}70%,100%{box-shadow:0 6px 20px rgba(0,122,255,.45),0 2px 6px rgba(0,122,255,.3),inset 0 1px 0 rgba(255,255,255,.25),0 0 0 15px color-mix(in srgb,var(--blue) 0%,transparent)}}
+#mainBtn.ready:not(:disabled){animation:goHalo 2.6s cubic-bezier(.22,.61,.36,1) infinite}
+@media(prefers-reduced-motion:reduce){#mainBtn.ready:not(:disabled){animation:none;box-shadow:0 6px 20px rgba(0,122,255,.45),0 2px 6px rgba(0,122,255,.3),inset 0 1px 0 rgba(255,255,255,.25),0 0 0 6px color-mix(in srgb,var(--blue) 18%,transparent)}}
 .undo-btn{display:block;width:100%;min-height:52px;margin-top:12px;padding:12px 16px;border:none;border-top:1px solid var(--sep);background:var(--card);color:var(--blue);font:600 15px inherit;font-family:inherit;cursor:pointer;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.undo-btn{display:flex;align-items:center;justify-content:center;gap:8px}
+.undo-btn .undo-ic{flex:none}
+.undo-btn .undo-tx{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .undo-btn:disabled{color:var(--lbl3);opacity:.6}
 .adj-btn{background:none;border:none;color:var(--blue);font:500 13px inherit;font-family:inherit;cursor:pointer;padding:10px 14px;margin-bottom:4px;min-height:44px}
 .dlg-stack{display:flex;flex-direction:column;gap:8px}
@@ -933,8 +940,8 @@ body.signed-out #pg-auth,body.signed-out #pg-privacy{visibility:visible}
     <div class="timer-card">
       <div class="timer-dir" id="timerDir"></div>
       <div class="timer-big" id="timerDisp" role="timer">00:00</div>
-      <div class="timer-lbl" id="timerLbl">Tap ▶ to begin</div>
-      <div class="timer-meta"><div id="matchHalfLbl" style="font-size:12px;color:var(--lbl3)"></div>
+      <div class="timer-lbl" id="timerLbl"></div>
+      <div class="timer-meta">
       <button id="adjustClockBtn" class="adj-btn" data-click="openClockDialog" style="display:none">Adjust clock</button></div>
       <div class="timer-ctrls">
         <button class="ctrl-btn ctrl-sm ctrl-neutral" id="halfBtn" data-click="handleHalf" disabled style="display:none">HT</button>
@@ -984,7 +991,7 @@ body.signed-out #pg-auth,body.signed-out #pg-privacy{visibility:visible}
           <div class="ev-btn-lbl">Penalty try</div>
         </button>
       </div>
-      <button class="undo-btn" id="undoBtn" data-click="undoLast" disabled>↩ Undo last event</button>
+      <button class="undo-btn" id="undoBtn" data-click="undoLast" disabled><svg class="undo-ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg><span class="undo-tx">Undo last event</span></button>
     </div>
 
     <div class="tl-card">
