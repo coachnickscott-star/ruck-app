@@ -24,7 +24,11 @@ async function boot({ seed, noSupabase = false, now = T0, lib = null, signedIn =
   let html = fs.readFileSync(INDEX, 'utf8');
   if (noSupabase || lib) html = html.replace('<script src="vendor/supabase.js"></script>', ''); // simulates a library that failed to load / offline CDN
   // Optional (live-staging tests only): point the app at another backend. Production never takes this path.
-  if (config) html = html.replace('<script src="js/app.js"></script>', '<script src="js/staging-config.js"></script><script src="js/app.js"></script>');
+  // The backup flag is ALWAYS pinned explicitly, so results never depend on what the working tree's source default happens to be (a debug build
+  // carries `syncAvailable: true` locally): off unless the test asks for it (`sync: true`, or `config.syncAvailable`). The source default itself
+  // is checked by one dedicated guard test (test/backup-flag.test.js).
+  config = Object.assign({ syncAvailable: !!sync }, config || {});
+  html = html.replace('<script src="js/app.js"></script>', '<script src="js/staging-config.js"></script><script src="js/app.js"></script>');
   html = inlineScripts(html, config);
   const dom = new JSDOM(html, {
     url: 'http://localhost/index.html', runScripts: 'dangerously', pretendToBeVisual: true, virtualConsole: vc,

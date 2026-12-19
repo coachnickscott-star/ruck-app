@@ -56,6 +56,7 @@ for (const scheme of ['light', 'dark']) {
       await page.locator('.home-cog').click(); await axe(page, 'settings'); expect.soft(await smallTargets(page, '#pg-settings'), 'settings targets').toEqual([]); expect.soft(await overflowX(page)).toBe(0);
     });
     test('cloud backup: consent dialog and Settings section (feature flag on; nothing is uploaded unless the coach opts in)', async ({ page, net }) => {
+      await page.evaluate(() => localStorage.removeItem('rk3u_u-1_sync'));   // start from a genuine first run: in the backup-enabled configuration openHome has already answered the prompt once
       await page.addInitScript(() => { window.__RC_SYNC = true; window.__RC_SYNC_DELAY = 0; });
       await page.goto('/index.html'); await expect(page.locator('#dlg-sync-consent')).toHaveClass(/show/);
       await expect(page.locator('#scNames')).not.toBeChecked();          // player names are opt-in

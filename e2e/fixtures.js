@@ -54,11 +54,22 @@ async function installNetwork(context, net) {
   });
 }
 
+// BACKUP CONFIGURATION under test: RC_E2E_BACKUP=on|off (default off = the shipped default). The served online.js is pinned to that value, so
+// results never depend on the working tree's local debug flag. In 'on' mode consent is NOT bypassed: the real consent prompt appears and the
+// tests dismiss it with a real tap on "Not now" (see openHome / dismissBackupPrompt); nothing is ever backed up unless a test taps "Turn on backup".
+const BACKUP_ON = (process.env.RC_E2E_BACKUP || 'off') === 'on';
+async function pinBackupFlag(context) {
+  await context.route(/\/js\/online\.js(\?.*)?$/, async route => {
+    const res = await route.fetch(); const body = (await res.text()).replace(/syncAvailable:\s*(true|false)/, 'syncAvailable: ' + BACKUP_ON);
+    await route.fulfill({ response: res, body });
+  });
+}
+
 const test = base.test.extend({
   /** Ghost-tap guard is OFF by default (automation taps faster than a thumb); the double-tap spec turns it on. */
   ghostGuard: [false, { option: true }],
   net: async ({}, use) => { await use(newNet()); },
-  context: async ({ context, net, ghostGuard }, use) => { await installNetwork(context, net); await context.addInitScript(g => { if (!g) window.__RC_GUARD_MS = 0; }, ghostGuard); await use(context); },
+  context: async ({ context, net, ghostGuard }, use) => { await installNetwork(context, net); await pinBackupFlag(context); await context.addInitScript(g => { if (!g) window.__RC_GUARD_MS = 0; }, ghostGuard); await use(context); },
   /** A signed-in coach: the same Keychain-less localStorage session the app writes in a browser, verified 1 day ago. */
   signedIn: async ({ page }, use) => {
     await page.addInitScript(([k, sess]) => {
@@ -94,9 +105,16 @@ async function installNative(page, perm = 'granted') {
 }
 
 /** Open the app signed in and wait until the home screen is interactive. */
-async function openHome(page) { await page.goto('/index.html'); await base.expect(page.locator('#pg-auth')).not.toHaveClass(/open/); await base.expect(page.getByRole('button', { name: /Start match/i }).first()).toBeVisible(); }
+/** Backup-enabled configuration only: the first-sign-in consent prompt must appear (default: player names UNticked) and is declined with a real tap. */
+async function dismissBackupPrompt(page) {
+  if (!BACKUP_ON) return;
+  const dlg = page.locator('#dlg-sync-consent'); await base.expect(dlg, 'the backup prompt is shown to a signed-in coach (flag on)').toHaveClass(/show/);
+  await base.expect(page.locator('#scNames')).not.toBeChecked();
+  await page.locator('#syncConsentNo').click(); await base.expect(dlg).not.toHaveClass(/show/);
+}
+async function openHome(page) { await page.goto('/index.html'); await base.expect(page.locator('#pg-auth')).not.toHaveClass(/open/); await dismissBackupPrompt(page); await base.expect(page.getByRole('button', { name: /Start match/i }).first()).toBeVisible(); }
 
-module.exports = { test, expect: base.expect, installNative, openHome, makeSession, AUTH_KEY, AUTH_HOST };
+module.exports = { test, expect: base.expect, BACKUP_ON, dismissBackupPrompt, installNative, openHome, makeSession, AUTH_KEY, AUTH_HOST };
 
 // ───────── UI-driven helpers (real taps, no JS shortcuts) ─────────
 const ui = {
