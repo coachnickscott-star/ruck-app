@@ -23,11 +23,16 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
 
+            <!-- Email confirmation / password-reset deep link: ai.rugbycoach.app://auth-callback -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="ai.rugbycoach.app" android:host="auth-callback" />
+            </intent-filter>
+
         </activity>
 
-        <meta-data
-            android:name="com.google.android.gms.ads.APPLICATION_ID"
-            android:value="ca-app-pub-3642567250366576~9386082802"/>
 
         <provider
             android:name="androidx.core.content.FileProvider"

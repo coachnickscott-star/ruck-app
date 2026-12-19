@@ -1,0 +1,49 @@
+name: CI
+on:
+  push:
+    branches: ['**']
+  pull_request:
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        node: [22, 24]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npm run check
+      - run: npm test
+      - name: Guard — no secrets, ad SDKs or "guest" or Quick Match wording in the web bundle (sign-in is mandatory)
+        run: |
+          ! grep -RInE "sk-ant-|service_role|ANTHROPIC_API_KEY" www --include=*.js --include=*.html --exclude-dir=vendor
+          ! grep -RInEi "admob|interstitial" www --include=*.js --include=*.html --exclude-dir=vendor
+          ! grep -RInEi "guest|quick match|quickSave|continue without an account" www --include=*.js --include=*.html --exclude-dir=vendor
+      - name: Guard — no inline event-handler attributes (CSP-ready markup)
+        run: "! grep -RInE \"\\son(click|change|submit|input|keydown|load|error)=\" www/index.html www/js --exclude-dir=vendor"
+  e2e:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npx playwright install --with-deps webkit
+      - name: Real-browser tests, cloud backup DISABLED (fallback configuration; WebKit, three iPhone viewports; all network mocked)
+        run: RC_E2E_BACKUP=off npx playwright test
+      - name: Real-browser tests, cloud backup ENABLED (the consent prompt is shown and declined with a real tap; nothing is uploaded)
+        run: RC_E2E_BACKUP=on npx playwright test
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: playwright-report
+          path: |
+            playwright-report
+            test-results
+          retention-days: 7

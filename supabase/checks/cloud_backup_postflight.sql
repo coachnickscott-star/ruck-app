@@ -1,0 +1,13 @@
+-- READ-ONLY. Run AFTER applying the migration. Every row must say ok = true. Any false = run the rollback and tell the developer.
+select 'RLS enabled on sync_records' as check, (select relrowsecurity from pg_class where oid = 'public.sync_records'::regclass) as ok
+union all select 'RLS enabled on sync_state', (select relrowsecurity from pg_class where oid = 'public.sync_state'::regclass)
+union all select 'exactly one policy on sync_records and it is SELECT', (select count(*) = 1 and bool_and(cmd = 'SELECT') from pg_policies where schemaname = 'public' and tablename = 'sync_records')
+union all select 'no policies on sync_state', not exists (select 1 from pg_policies where schemaname = 'public' and tablename = 'sync_state')
+union all select 'anon has no table privileges', not (has_table_privilege('anon', 'public.sync_records', 'select, insert, update, delete') or has_table_privilege('anon', 'public.sync_state', 'select, insert, update, delete'))
+union all select 'authenticated can only SELECT sync_records', has_table_privilege('authenticated', 'public.sync_records', 'select') and not has_table_privilege('authenticated', 'public.sync_records', 'insert, update, delete')
+union all select 'authenticated has no access to sync_state', not has_table_privilege('authenticated', 'public.sync_state', 'select, insert, update, delete')
+union all select 'authenticated can execute the 3 functions', has_function_privilege('authenticated', 'public.sync_push(jsonb, integer)', 'execute') and has_function_privilege('authenticated', 'public.sync_pull(bigint, integer)', 'execute') and has_function_privilege('authenticated', 'public.sync_delete_all()', 'execute')
+union all select 'anon cannot execute any of them', not (has_function_privilege('anon', 'public.sync_push(jsonb, integer)', 'execute') or has_function_privilege('anon', 'public.sync_pull(bigint, integer)', 'execute') or has_function_privilege('anon', 'public.sync_delete_all()', 'execute'))
+union all select 'functions are SECURITY DEFINER with a pinned search_path', (select count(*) = 3 and bool_and(prosecdef and proconfig::text like '%search_path=public, pg_temp%') from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public' and p.proname in ('sync_push', 'sync_pull', 'sync_delete_all'))
+union all select 'sync_records.user_id cascades from auth.users', exists (select 1 from pg_constraint where conrelid = 'public.sync_records'::regclass and contype = 'f' and confdeltype = 'c')
+union all select 'tables are empty (fresh install)', (select count(*) = 0 from public.sync_records) and (select count(*) = 0 from public.sync_state);
