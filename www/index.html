@@ -521,6 +521,14 @@ select.ed-in{-webkit-appearance:none;appearance:none;padding-right:36px;backgrou
 /* Signed out: only the sign-in gate is reachable (keeps the screens behind it out of focus order and VoiceOver) */
 body.signed-out #app,body.signed-out .page{visibility:hidden}
 body.signed-out #pg-auth,body.signed-out #pg-privacy{visibility:visible}
+/* Launching: nothing of the app (and no saved data) is visible until sign-in state is known; the branded cover is shown instead. Same white as the native launch screen. */
+#launch{display:none}
+body.launching #launch{display:flex;position:fixed;top:0;right:0;bottom:0;left:0;z-index:9000;align-items:center;justify-content:center;background:var(--card)}
+body.launching #launch .auth-brand{margin:0}
+body.launching #app,body.launching .page,body.launching #pg-auth,body.launching #pg-privacy{visibility:hidden}
+/* Settings: label and value rows (Email, Status) keep a clear gap and the value sits flush right, wrapping rather than crowding the label */
+.row.kv>div:first-child{flex:none;margin-right:16px}
+.row.kv>div:last-child{flex:1 1 auto;min-width:0;margin-left:auto;text-align:right;overflow-wrap:anywhere}
 .auth-save-note{background:var(--fill);border-radius:var(--r);padding:10px 12px;font-size:13px;line-height:1.4;color:var(--lbl);margin-bottom:12px}
 .sheet-row{display:flex;align-items:center;gap:6px;padding:6px 12px 6px 18px;border-bottom:.5px solid var(--sep)}
 .sheet-row .sh-name{flex:1;min-width:0;font-size:15px;color:var(--lbl);background:none;border:none;text-align:left;font-family:inherit;min-height:44px;cursor:pointer}
@@ -548,7 +556,9 @@ body.signed-out #pg-auth,body.signed-out #pg-privacy{visibility:visible}
 .sync-conf button{margin:6px 8px 0 0;padding:8px 12px;min-height:44px;border:none;border-radius:var(--r);background:var(--fill2);color:var(--lbl);font-family:inherit;font-size:13px;font-weight:600;cursor:pointer}
 </style>
 </head>
-<body>
+<body class="launching">
+<!-- Launch cover: shown until the sign-in state is known (app.js removes body.launching), so no screen or saved data is visible before authentication is resolved. -->
+<div id="launch" role="status" aria-label="RugbyCoach.AI is starting"><div class="auth-brand"><b>RugbyCoach.AI</b><span>Built for grassroots rugby coaches</span></div></div>
 <div id="announcer" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></div>
 <div id="app">
   <div class="pane" id="pane">
@@ -636,8 +646,8 @@ body.signed-out #pg-auth,body.signed-out #pg-privacy{visibility:visible}
         <div class="sg-hdr">Account</div>
         <div class="card">
           <div id="accSignedIn">
-            <div class="row"><div>Email</div><div id="setEmail" style="font-size:14px;color:var(--lbl3)">—</div></div>
-            <div class="row"><div>Status</div><div id="setAuthState" style="font-size:13px;color:var(--lbl3);text-align:right;max-width:60%">—</div></div>
+            <div class="row kv"><div>Email</div><div id="setEmail" style="font-size:14px;color:var(--lbl3)">—</div></div>
+            <div class="row kv"><div>Status</div><div id="setAuthState" style="font-size:13px;color:var(--lbl3)">—</div></div>
             <div class="row" data-click="signOut" style="cursor:pointer"><div style="color:var(--red);font-weight:500">Sign out</div></div>
             <div class="row" data-click="confirmDeleteAccount" style="cursor:pointer"><div style="color:var(--red);font-weight:500">Delete account</div></div>
           </div>
@@ -646,7 +656,7 @@ body.signed-out #pg-auth,body.signed-out #pg-privacy{visibility:visible}
       <div id="syncSection" style="display:none">
         <div class="sg-hdr">Cloud backup</div>
         <div class="card">
-          <div class="row"><div>Status</div><div id="syncStatus" role="status" style="font-size:13px;color:var(--lbl3);text-align:right;max-width:62%">—</div></div>
+          <div class="row kv"><div>Status</div><div id="syncStatus" role="status" style="font-size:13px;color:var(--lbl3)">—</div></div>
           <div class="row" data-click="syncToggle" style="cursor:pointer"><div id="syncToggleLbl" style="color:var(--blue);font-weight:500">Turn on backup</div></div>
           <div class="row" id="syncNowRow" data-click="syncNowClick" style="cursor:pointer"><div style="color:var(--blue);font-weight:500">Back up now</div></div>
           <label class="set-row" id="syncNamesRow" for="syncNames"><span class="set-row-t">Include player names<small>Off: only shirt numbers are backed up (kinder for junior squads). Names stay on this phone.</small></span><span class="toggle-wrap"><input type="checkbox" id="syncNames" data-change="onToggleSyncNames" data-args='["$checked"]'><span class="toggle-slider"></span></span></label>

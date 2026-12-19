@@ -143,8 +143,13 @@ async function initAuth() {
   applyGateFromPolicy(cached, { first: true });
 }
 
-/** Decide what the user sees from local information only. */
-function applyGateFromPolicy(cached, o) {
+/** Launch cover: until the sign-in state is known nothing of the app is visible (body.launching, see index.html). Idempotent. */
+function endLaunch() { try { document.body.classList.remove('launching'); } catch (e) { /* ignore */ } }
+/** If the sign-in state cannot be determined, fail CLOSED (registration/sign-in gate; saved data stays on the phone, hidden) rather than stay on the cover or expose data. */
+function failClosed() { try { S.user = null; A.level = 'none'; applyScope(null); showAuth(store.getLastEmail() ? 'signin' : 'signup', { dismissible: false, force: true }); } catch (e) { console.error('fail-closed failed', e); } finally { endLaunch(); } }
+/** Decide what the user sees from local information only; the launch cover is lifted only after that decision is applied. */
+function applyGateFromPolicy(cached, o) { try { applyGateInner(cached, o); } finally { endLaunch(); } }
+function applyGateInner(cached, o) {
   const verdict = policyNow(cached);
   if (cached && cached.email) S.user = cached.email;
   if (cached && getFlag(RECOVERY_FLAG)) { A.pendingEmail = cached.email || ''; showAuth('newpass'); return; }
@@ -1766,6 +1771,7 @@ function init() {
   try { RC.a11y.init(document); } catch (e) { console.error('a11y init failed', e); }
   initCodeInputs(); initClubAutocomplete('setupForName'); initClubAutocomplete('setupAgName'); initClubAutocomplete('teClub'); initClubAutocomplete('teTeamName');
   try { restoreActiveMatch(); } catch (e) { console.error('restore failed', e); }
-  initAuth().catch(e => { console.error('auth init failed', e); if (!S.scope) applyScope(null); });
+  setTimeout(() => { if (document.body.classList.contains('launching')) { console.error('sign-in state not determined in time'); failClosed(); } }, 8000);
+  initAuth().catch(e => { console.error('auth init failed', e); failClosed(); });
 }
 init();
