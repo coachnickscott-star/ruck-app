@@ -44,17 +44,24 @@
    */
   function createAdapter(o) {
     o = o || {};
-    var plugin = o.plugin, wantNative = !!o.native, native = wantNative && !!plugin, mem = {}, warned = false, degraded = false;
+    var plugin = o.plugin, wantNative = !!o.native, native = wantNative && !!plugin, mem = {}, warned = false, degraded = false, lastError = null;
     // On a native device the session must NEVER fall back to localStorage: without the secure plugin it is memory-only.
     var ls = wantNative ? null : o.ls;
     if (wantNative && !plugin) { degraded = true; setTimeout(function () { warn('secure-plugin-missing'); }, 0); }
-    function warn(msg) { if (!warned) { warned = true; if (o.onWarn) try { o.onWarn(msg); } catch (e) { /* ignore */ } } }
+    /** Safe diagnostic for a failed secure-store call: the operation, the plugin's error code and the numeric OS status ONLY (e.g. -34018 =
+     *  errSecMissingEntitlement). Never the key, the value or the plugin's free-text message, so it can be logged and shown without leaking a token. */
+    function note(op, e) {
+      var code = e && typeof e.code === 'string' && /^[A-Za-z0-9_.-]{1,40}$/.test(e.code) ? e.code : 'unknown';
+      var m = e && typeof e.message === 'string' ? /\((-?\d{1,6})\)/.exec(e.message) : null;
+      lastError = { op: op, code: code, osStatus: m ? Number(m[1]) : null };
+    }
+    function warn(msg) { if (!warned) { warned = true; if (o.onWarn) try { o.onWarn(msg, lastError ? { op: lastError.op, code: lastError.code, osStatus: lastError.osStatus } : null); } catch (e) { /* ignore */ } } }
     function memGet(k) { return Object.prototype.hasOwnProperty.call(mem, k) ? mem[k] : null; }
 
     async function getItem(k) {
       if (native) {
         try { var r = await plugin.internalGetItem({ prefixedKey: PREFIX + k, sync: false }); return r && typeof r.data === 'string' && r.data !== '' ? r.data : memGet(k); }
-        catch (e) { degraded = true; warn('secure-read-failed'); return memGet(k); }
+        catch (e) { degraded = true; note('read', e); warn('secure-read-failed'); return memGet(k); }
       }
       if (ls) { try { return ls.getItem(k); } catch (e) { return memGet(k); } }
       return memGet(k);
@@ -63,17 +70,17 @@
       v = String(v);
       if (native) {
         try { await plugin.internalSetItem({ prefixedKey: PREFIX + k, data: v, sync: false, access: ACCESS_AFTER_FIRST_UNLOCK_THIS_DEVICE }); delete mem[k]; return; }
-        catch (e) { degraded = true; warn('secure-write-failed'); mem[k] = v; return; }
+        catch (e) { degraded = true; note('write', e); warn('secure-write-failed'); mem[k] = v; return; }
       }
       if (ls) { try { ls.setItem(k, v); return; } catch (e) { /* fall through to memory */ } }
       mem[k] = v;
     }
     async function removeItem(k) {
       delete mem[k];
-      if (native) { try { await plugin.internalRemoveItem({ prefixedKey: PREFIX + k, sync: false }); } catch (e) { degraded = true; warn('secure-remove-failed'); } return; }
+      if (native) { try { await plugin.internalRemoveItem({ prefixedKey: PREFIX + k, sync: false }); } catch (e) { degraded = true; note('remove', e); warn('secure-remove-failed'); } return; }
       if (ls) { try { ls.removeItem(k); } catch (e) { /* ignore */ } }
     }
-    return { getItem: getItem, setItem: setItem, removeItem: removeItem, isSecure: function () { return native && !degraded; }, isDegraded: function () { return degraded; }, kind: native ? 'secure' : (ls ? 'localStorage' : 'memory') };
+    return { getItem: getItem, setItem: setItem, removeItem: removeItem, isSecure: function () { return native && !degraded; }, isDegraded: function () { return degraded; }, diagnostics: function () { return lastError ? { op: lastError.op, code: lastError.code, osStatus: lastError.osStatus } : null; }, kind: native ? 'secure' : (ls ? 'localStorage' : 'memory') };
   }
 
   /**

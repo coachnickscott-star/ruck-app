@@ -15,7 +15,9 @@
     "staging:stop": "scripts/local-staging/stop.sh",
     "test:e2e:backup-off": "RC_E2E_BACKUP=off playwright test",
     "test:e2e:backup-on": "RC_E2E_BACKUP=on playwright test",
-    "test:backup-tree": "RC_EXPECT_BACKUP=1 node --test --test-force-exit test/*.test.js"
+    "test:backup-tree": "RC_EXPECT_BACKUP=1 node --test --test-force-exit test/*.test.js",
+    "ios:sim:build": "scripts/build-ios-sim.sh",
+    "ios:sim:verify": "node scripts/verify-ios-sim-build.js"
   },
   "keywords": [],
   "author": "",

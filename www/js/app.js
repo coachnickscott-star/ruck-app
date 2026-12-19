@@ -121,7 +121,12 @@ async function initAuth() {
   const native = isNative();
   sessionAdapter = RC.session.createAdapter({
     native, plugin: native ? nativePlugin('SecureStorage') : null, ls: _st.ls,
-    onWarn: () => setTimeout(() => toast('Could not save your sign-in securely on this device. You may need to sign in again next time.', 7000), 500)
+    onWarn: (why, d) => {
+      // The coach-facing warning stays (and the session is NEVER written to plain storage). The cause is logged without any key or value: for the
+      // Keychain, osStatus -34018 means this build was not signed with entitlements (a simulator/debug build made without code signing).
+      console.warn('[auth] secure storage unavailable: ' + why + (d ? ' op=' + d.op + ' code=' + d.code + ' osStatus=' + d.osStatus : ''));
+      setTimeout(() => toast('Could not save your sign-in securely on this device. You may need to sign in again next time.', 7000), 500);
+    }
   });
   try { online = RC.online.create(typeof supabase !== 'undefined' ? supabase : undefined, { storage: sessionAdapter }); } catch (e) { online = RC.online.create(undefined); }
   let mig = {}; try { mig = await RC.session.migrateLegacySession(_st.ls, sessionAdapter, AUTH_URL); } catch (e) { /* retried next launch */ }

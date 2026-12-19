@@ -72,3 +72,34 @@ test('native device WITHOUT the secure plugin: memory only — never localStorag
   const key = S.authStorageKey(URL_); ls.m[key] = sessionJson();
   assert.equal((await S.migrateLegacySession(ls, a, URL_)).migrated, false); assert.ok(ls.m[key], 'legacy session not lost');
 });
+
+// ───────── Keychain failure diagnostics (the unsigned-build case: OSStatus -34018 errSecMissingEntitlement) ─────────
+/** A plugin that rejects exactly like @aparajita/capacitor-secure-storage does for a Keychain OS error (writes/removes fail, reads find nothing). */
+const keychainRefuses = (status = -34018) => { const err = () => Object.assign(new Error('An OS error occurred (' + status + ')'), { code: 'osError' });
+  return { internalSetItem: async () => { throw err(); }, internalGetItem: async () => ({ data: null }), internalRemoveItem: async () => { throw err(); } }; };
+
+test('Keychain refuses writes (-34018): warns ONCE with a safe diagnostic, the session stays memory-only and NOTHING goes to localStorage', async () => {
+  const ls = lsMock(), warnings = []; const a = S.createAdapter({ native: true, plugin: keychainRefuses(), ls, onWarn: (why, d) => warnings.push([why, d]) });
+  const key = S.authStorageKey(URL_), token = sessionJson('coach@example.com');
+  await a.setItem(key, token); await a.setItem(key + '-code-verifier', 'verifier-xyz');
+  assert.equal(warnings.length, 1, 'the coach is warned exactly once (never suppressed)'); assert.equal(warnings[0][0], 'secure-write-failed');
+  assert.deepEqual(warnings[0][1], { op: 'write', code: 'osError', osStatus: -34018 });
+  assert.deepEqual(ls.m, {}, 'no insecure fallback: the plaintext store is untouched'); assert.equal(await a.getItem(key), token, 'usable for this run only (memory)');
+  assert.equal(a.isSecure(), false); assert.equal(a.isDegraded(), true); assert.deepEqual(a.diagnostics(), { op: 'write', code: 'osError', osStatus: -34018 });
+  const logged = JSON.stringify([warnings, a.diagnostics()]); for (const secret of ['coach@example.com', 'verifier-xyz', 'refresh_token', 'access_token', key]) assert.ok(!logged.includes(secret), 'diagnostic never contains ' + secret);
+});
+test('a hostile or odd error cannot smuggle a key/value into the diagnostic: only a short code and a numeric status survive', async () => {
+  const evil = { internalSetItem: async () => { throw Object.assign(new Error('failed for rc.sb-x-auth-token value {"refresh_token":"r-secret"} (12)'), { code: 'bad code with spaces and r-secret' }); }, internalGetItem: async () => ({ data: null }), internalRemoveItem: async () => ({}) };
+  const a = S.createAdapter({ native: true, plugin: evil, ls: lsMock() }); await a.setItem('k', 'v');
+  assert.deepEqual(a.diagnostics(), { op: 'write', code: 'unknown', osStatus: 12 }); assert.ok(!JSON.stringify(a.diagnostics()).includes('secret'));
+  const plain = { internalSetItem: async () => { throw new Error('no code, no status'); }, internalGetItem: async () => ({ data: null }), internalRemoveItem: async () => ({}) };
+  const b = S.createAdapter({ native: true, plugin: plain, ls: lsMock() }); await b.setItem('k', 'v'); assert.deepEqual(b.diagnostics(), { op: 'write', code: 'unknown', osStatus: null });
+});
+test('a healthy Keychain: no warning, no diagnostic, secure; the legacy plaintext session is migrated only after the secure copy reads back', async () => {
+  const ls = lsMock(), p = fakePlugin(); let warns = 0; const a = S.createAdapter({ native: true, plugin: p, ls, onWarn: () => warns++ });
+  await a.setItem('k', 'v'); assert.equal(warns, 0); assert.equal(a.diagnostics(), null); assert.equal(a.isSecure(), true);
+});
+test('with the Keychain refusing, a legacy plaintext session is KEPT (not deleted) and not duplicated anywhere else', async () => {
+  const key = S.authStorageKey(URL_), ls = lsMock({ [key]: sessionJson() }), a = S.createAdapter({ native: true, plugin: keychainRefuses(), ls });
+  const r = await S.migrateLegacySession(ls, a, URL_); assert.equal(r.migrated, false); assert.equal(ls.m[key], sessionJson(), 'legacy copy retained for a later retry');
+});

@@ -3,7 +3,7 @@
 **Current state:** free version 1.0.1 functionally approved by the owner; mandatory sign-in with six-digit verification; clubs/teams/team sheets; cloud backup **built, validated on the full local Supabase stack (Docker, genuine Auth), switched off in production**. Nothing merged to `main`, no production migration applied, nothing submitted to Apple.
 
 ## Decisions waiting for the owner (in order)
-1. Read `CLOUD_BACKUP_RELEASE_APPROVAL_PACK.md` (decisions, privacy changes, App Privacy declarations, data-preservation and reversibility), then approve `CLOUD_BACKUP_PRODUCTION_PLAN.md` (§8) — only then is the production migration run.
+1. Read `NATIVE_AUTH_PERSISTENCE.md` (Keychain sign-in persistence: cause, signed simulator builds, verification), `CLOUD_BACKUP_RELEASE_APPROVAL_PACK.md` (decisions, privacy changes, App Privacy declarations, data-preservation and reversibility), then approve `CLOUD_BACKUP_PRODUCTION_PLAN.md` (§8) — only then is the production migration run.
 2. Verify the `delete-user` Edge Function (`AUTH_AND_BACKUP_REVIEW.md` §4).
 3. Privacy wording + contact address + App Privacy label (`PRIVACY_REVIEW.md`); App Review account and notes (`APP_STORE_SUBMISSION_PACK_1.0.1.md`).
 4. Update the Confirm sign-up e-mail template to include `{{ .Token }}` (`SUPABASE_DASHBOARD_AUTH_SETUP.md` §4) if not done.
