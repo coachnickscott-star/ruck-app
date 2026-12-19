@@ -25,9 +25,8 @@
     teamKey: 'sb_publishable_zfLZuuXVtsNyELFhqxothg_WllLlbm2',
     // Deep link the confirmation / reset e-mails return to (custom URL scheme registered in the native apps).
     redirectUrl: 'ai.rugbycoach.app://auth-callback',
-    // Cloud backup is OFF until the owner approves and applies supabase/migrations/…cloud_backup.sql to the authentication project.
-    // While false the app never calls the sync functions (they do not exist on the server yet).
-    syncAvailable: false
+    // Offer free backup. Uploads and player names each require separate opt-in.
+    syncAvailable: true
   };
   var TIMEOUT_MS = 8000;
 

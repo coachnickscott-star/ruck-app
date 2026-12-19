@@ -1,8 +1,8 @@
-// The two shipped-or-shippable configurations of cloud backup, asserted explicitly (run with RC_E2E_BACKUP=off|on; default off = what ships today).
+// The two shipped-or-shippable configurations of cloud backup, asserted explicitly (run with RC_E2E_BACKUP=off|on; default on = release candidate).
 const { test, expect, BACKUP_ON, openHome } = require('./fixtures');
 const rpcCalls = net => net.calls.filter(c => /\/rpc\/sync_/.test(c.path));
 
-test.describe(BACKUP_ON ? 'backup ENABLED configuration' : 'backup DISABLED configuration (shipped default)', () => {
+test.describe(BACKUP_ON ? 'backup ENABLED configuration' : 'backup DISABLED configuration (fallback)', () => {
   test.beforeEach(async ({ page, signedIn }) => { await openHome(page); });   // in the enabled configuration openHome taps "Not now" on the real prompt and asserts names are unticked
   if (BACKUP_ON) {
     test('the coach is asked once; declining keeps everything local and the Settings section offers backup (off), with names still opt-in', async ({ page, net }) => {

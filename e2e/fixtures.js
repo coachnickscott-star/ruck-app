@@ -54,10 +54,10 @@ async function installNetwork(context, net) {
   });
 }
 
-// BACKUP CONFIGURATION under test: RC_E2E_BACKUP=on|off (default off = the shipped default). The served online.js is pinned to that value, so
+// BACKUP CONFIGURATION under test: RC_E2E_BACKUP=on|off (default on = the release candidate). The served online.js is pinned to that value, so
 // results never depend on the working tree's local debug flag. In 'on' mode consent is NOT bypassed: the real consent prompt appears and the
 // tests dismiss it with a real tap on "Not now" (see openHome / dismissBackupPrompt); nothing is ever backed up unless a test taps "Turn on backup".
-const BACKUP_ON = (process.env.RC_E2E_BACKUP || 'off') === 'on';
+const BACKUP_ON = (process.env.RC_E2E_BACKUP || 'on') === 'on';
 async function pinBackupFlag(context) {
   await context.route(/\/js\/online\.js(\?.*)?$/, async route => {
     const res = await route.fetch(); const body = (await res.text()).replace(/syncAvailable:\s*(true|false)/, 'syncAvailable: ' + BACKUP_ON);

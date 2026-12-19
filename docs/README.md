@@ -1,14 +1,11 @@
 # Documentation index (status 19 Dec 2026 — feature freeze)
 
-**Current state:** free version 1.0.1 functionally approved by the owner; mandatory sign-in with six-digit verification; clubs/teams/team sheets; cloud backup **built, validated on the full local Supabase stack (Docker, genuine Auth), switched off in production**. Nothing merged to `main`, no production migration applied, nothing submitted to Apple.
+**Release candidate, 19 December 2026.** The owner approved offering free cloud backup in 1.0.1, merging after checks and publishing the updated privacy policy. Backup and player names both require opt-in. Production migration completed 18 December with all 14 checks passing. Do not reapply. This status supersedes older flag and migration notes.
 
-## Decisions waiting for the owner (in order)
-1. Read `NATIVE_AUTH_PERSISTENCE.md` (Keychain sign-in persistence: cause, signed simulator builds, verification), `CLOUD_BACKUP_RELEASE_APPROVAL_PACK.md` (decisions, privacy changes, App Privacy declarations, data-preservation and reversibility), then approve `CLOUD_BACKUP_PRODUCTION_PLAN.md` (§8) — only then is the production migration run.
-2. Verify the `delete-user` Edge Function (`AUTH_AND_BACKUP_REVIEW.md` §4).
-3. Privacy wording + contact address + App Privacy label (`PRIVACY_REVIEW.md`); App Review account and notes (`APP_STORE_SUBMISSION_PACK_1.0.1.md`).
-4. Update the Confirm sign-up e-mail template to include `{{ .Token }}` (`SUPABASE_DASHBOARD_AUTH_SETUP.md` §4) if not done.
-5. Real-iPhone / TestFlight acceptance (`ACCEPTANCE_CHECKLIST_1.0.1.md`, `MANUAL_TEST_CHECKLIST.md` §J–L).
-6. Check the club directory `team_search_index` (`TEAM_MANAGEMENT.md`).
+## Before App Review
+- Follow `NATIVE_AUTH_PERSISTENCE.md` and `ACCEPTANCE_CHECKLIST_1.0.1.md`. Confirm real sign-in persists offline after relaunch. Test isolation, offline sync, stale-device deletion and account deletion with a disposable backup. Verify upgrade over the installed version on a real iPhone.
+- Verify the live privacy URL, privacy declarations, demo credentials and release build number in App Store Connect. Owner handles ICO registration. Apple submission remains a separate decision.
+- Run both browser configurations using `npm run test:e2e:backup-on` and `npm run test:e2e:backup-off`. Record skipped local integration tests separately.
 
 ## Where things are
 | Topic | Documents |
