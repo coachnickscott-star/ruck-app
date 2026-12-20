@@ -7,8 +7,10 @@ const { boot, signedInSeed, makeNet, fakeLib, flush, confirmYes, T0, MIN } = req
 const players = n => Array.from({ length: n }, (_, i) => 'Player ' + (i + 1));
 const open = async (o = {}) => { const net = o.net || makeNet(o.netOver); const b = await boot(Object.assign({ lib: fakeLib(net), seed: signedInSeed(1) }, o.boot || {})); await flush(); return { b, net }; };
 function addTeam(b, { name, club = '', def = false, names = [], sheetName = '', league = '' }) {
-  b.w.openAddTeam(); b.$('teTeamName').value = name; b.$('teClub').value = club; b.$('teLeague').value = league; b.$('teDefault').checked = def; b.$('teSheetName').value = sheetName;
+  b.w.openAddTeam(); b.$('teTeamName').value = name;
+  b.$('teLeague').value = league; b.$('teDefault').checked = def; b.$('teSheetName').value = sheetName;
   names.forEach((n, i) => { b.$('sq_' + (i + 1)).value = n; }); b.w.saveTeam();
+  if (club) { b.ev('S.teams').find(t => t.name === name).club = club; b.w.saveTeams(); }
 }
 const team = (b, name) => b.ev('store.getTeams()').find(t => t.name === name);
 async function playAndFinish(b) { b.w.startMatch(); b.click('mainBtn'); b.adv(MIN); b.w.finishMatch(); await flush(); b.w.returnHome(); b.adv(MIN); }

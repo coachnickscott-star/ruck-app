@@ -174,6 +174,7 @@
     ev.id = ev.id || util.newId('e');
     ev.ts = matchMs(s, now); ev.played = played(s, now); ev.half = s.half; ev.at = now;
     ev.pts = POINTS[ev.type] || 0;
+    delete s.insertedScoreId;
     s.evs.push(ev); return ev;
   }
 
@@ -197,6 +198,7 @@
     rememberOp(s, opId);
     var idx = s.evs.findIndex(function (e) { return e.forTry === tryId; });
     if (idx >= 0) s.evs.splice(idx, 1);
+    delete s.insertedScoreId;
     t.conv = outcome;
     if (outcome === 'made' || outcome === 'missed') {
       var ev = { type: outcome === 'made' ? 'conversion' : 'conversion-missed', side: t.side, kicker: kicker || null, kickerName: nameFor(s, t.side, kicker), forTry: tryId,
@@ -328,14 +330,38 @@
     return { ok: true, event: ev };
   }
 
+  // Insert via the existing validated edit path. Never change the match clock.
+  function addScoreAt(s, patch, now, opId) {
+    if (seenOp(s, opId)) return { ok:true, duplicate:true };
+    if (!patch || !['running','paused','halftime','fulltime'].includes(s.phase) ||
+        !['try','pengoal','dropgoal','penaltytry'].includes(patch.type) ||
+        !['for','against'].includes(patch.side) || !Number.isFinite(patch.ts) ||
+        patch.ts < 0 || patch.ts > matchMs(s, now)) return { ok:false, reason:'future-time' };
+    var previousInsert = s.insertedScoreId;
+    var ev = push(s, { type:patch.type, side:patch.side }, now);
+    // Insert before an end-of-period marker even when the two timestamps tie.
+    var last = s.evs[s.evs.length - 2];
+    var atEnd = last && last.type === 'sys' && (s.phase === 'halftime' || s.phase === 'fulltime');
+    if (atEnd) { s.evs.pop(); s.evs.splice(s.evs.length - 1, 0, ev); }
+    var result = editEvent(s, ev.id, patch, now);
+    if (!result.ok) { s.evs.splice(s.evs.indexOf(ev), 1); s.insertedScoreId = previousInsert; return result; }
+    // A retrospective addition is one undoable action even though its
+    // chronological position may be far earlier than the latest event.
+    if (!opId) s.insertedScoreId = ev.id;
+    rememberOp(s, opId);
+    return result;
+  }
+
   /** Undo the most recent non-system event. */
   function undoLast(s) {
-    for (var i = s.evs.length - 1; i >= 0; i--) {
-      if (s.evs[i].type !== 'sys') return removeEvent(s, s.evs[i].id);
-    }
-    return { ok: false, reason: 'nothing-to-undo' };
+    var ev = lastUndoable(s);
+    return ev ? removeEvent(s, ev.id) : { ok:false, reason:'nothing-to-undo' };
   }
   function lastUndoable(s) {
+    if (s.insertedScoreId) {
+      var inserted = s.evs.find(function (e) { return e.id === s.insertedScoreId && e.type !== 'sys'; });
+      if (inserted) return inserted;
+    }
     for (var i = s.evs.length - 1; i >= 0; i--) if (s.evs[i].type !== 'sys') return s.evs[i];
     return null;
   }
@@ -441,7 +467,7 @@
     played: played, halfElapsed: halfElapsed, matchMs: matchMs, displayMs: displayMs, isOvertime: isOvertime, isRunning: isRunning,
     tick: tick, touch: touch, start: start, pause: pause, endFirstHalf: endFirstHalf, startSecondHalf: startSecondHalf, endMatch: endMatch, setDisplayClock: setDisplayClock,
     recordTry: recordTry, resolveConversion: resolveConversion, recordKick: recordKick, recordPenaltyTry: recordPenaltyTry,
-    score: score, editEvent: editEvent, removeEvent: removeEvent, undoLast: undoLast, lastUndoable: lastUndoable,
+    score: score, addScoreAt: addScoreAt, editEvent: editEvent, removeEvent: removeEvent, undoLast: undoLast, lastUndoable: lastUndoable,
     addCard: addCard, cardRemainingMs: cardRemainingMs, checkExpiry: checkExpiry, dismissCard: dismissCard, nextExpiryInMs: nextExpiryInMs,
     serialize: serialize, recover: recover, applyRecovery: applyRecovery, toHistoryRecord: toHistoryRecord, live: live
   };

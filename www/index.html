@@ -225,7 +225,15 @@ html,body{height:100%;touch-action:manipulation;font-family:-apple-system,'Inter
 /* ────────────────────────────────────────────────────────────────────────────── */
 
 .score-pill{margin:8px 12px;display:flex;gap:0;border-radius:var(--rl);overflow:hidden;box-shadow:var(--sh)}
-.score-side{flex:1;padding:16px;background:var(--card);text-align:center}
+.quick-try,.score-action{min-height:44px;border:0;border-radius:12px;font:600 15px -apple-system,system-ui;cursor:pointer}
+.quick-try{width:100%;margin-top:4px;background:var(--blue);color:var(--on-accent)}
+.quick-try:disabled{display:none}
+.score-action{background:var(--fill);color:var(--blue);padding:6px 10px}
+.match-tools{display:flex;flex-shrink:0;gap:8px;margin:0 12px 4px}
+.match-tools button{flex:1}
+#scoreChecks{display:grid;gap:8px;padding:12px;max-height:55vh;overflow:auto}
+#edOffsets{display:flex;gap:4px;flex-wrap:wrap;margin-top:5px}
+.score-side{min-width:0;flex:1;padding:16px;background:var(--card);text-align:center}
 .score-team-name{font-size:12px;font-weight:600;color:var(--lbl3);text-transform:uppercase;letter-spacing:.5px;margin-bottom:3px}
 .score-num{font-size:42px;font-weight:400;color:var(--lbl);font-variant-numeric:tabular-nums;letter-spacing:-2px}
 .yc-pills-row{display:flex;flex-direction:column;align-items:center;gap:5px;padding-bottom:6px;min-height:0}
@@ -286,7 +294,10 @@ html,body{height:100%;touch-action:manipulation;font-family:-apple-system,'Inter
   #pg-match .score-pill{margin:6px 12px}
   #pg-match .score-side{padding:8px 12px}
   #pg-match .score-num{font-size:34px;line-height:1.15}
-  #pg-match .ev-btn{padding:11px 12px}
+  #pg-match .ev-btn{padding:6px;min-height:48px;flex-direction:row;justify-content:center;gap:6px}
+  #pg-match .ev-btn-val{font-size:19px}
+  #pg-match .undo-btn{margin-top:0;min-height:44px;padding:8px}
+  #pg-match .score-team-name{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   #pg-match .scoring-card{margin:6px 12px}
   #pg-match .adj-btn{margin:0;padding:6px 14px;min-height:44px}
   #pg-match .timer-meta{display:flex;align-items:center;justify-content:center;gap:10px;min-height:44px}
@@ -626,7 +637,8 @@ body.launching #app,body.launching .page,body.launching #pg-auth,body.launching 
         <div class="card">
           <label class="set-row" for="setTheme"><span class="set-row-t">Appearance<small>Dark is easier on the eyes at night; Light is clearer in strong sunlight</small></span><select id="setTheme" class="set-sel" data-change="onThemeChange" data-args='["$value"]'><option value="auto">Automatic</option><option value="light">Light</option><option value="dark">Dark</option></select></label>
           <label class="set-row" for="setKeepAwake"><span class="set-row-t">Keep screen on during a match<small>Stops the phone locking while the clock is running or paused</small></span><span class="toggle-wrap"><input type="checkbox" id="setKeepAwake" data-change="onToggleKeepAwake" data-args='["$checked"]'><span class="toggle-slider"></span></span></label>
-          <label class="set-row" for="setHaptics"><span class="set-row-t">Haptic feedback<small>A light tap for scores, the clock and expired cards</small></span><span class="toggle-wrap"><input type="checkbox" id="setHaptics" data-change="onToggleHaptics" data-args='["$checked"]'><span class="toggle-slider"></span></span></label>
+          <label class="set-row" for="setHaptics"><span class="set-row-t">Haptic feedback<small>Includes a tap every 10 seconds during play for unfinished conversions</small></span><span class="toggle-wrap"><input type="checkbox" id="setHaptics" data-change="onToggleHaptics" data-args='["$checked"]'><span class="toggle-slider"></span></span></label>
+          <label class="set-row" id="scoreAlertRow" style="display:none" for="setScoreAlerts"><span class="set-row-t">Conversion reminders when locked<small>Up to four notifications in the first minute of an unfinished conversion</small></span><span class="toggle-wrap"><input type="checkbox" id="setScoreAlerts" data-change="onScoreAlerts" data-args='["$checked"]'><span class="toggle-slider"></span></span></label>
           <label class="set-row" id="ycAlertRow" style="display:none" for="setYcAlerts"><span class="set-row-t">Yellow-card alerts when locked<small>A notification when a card is up, even if the phone is locked</small></span><span class="toggle-wrap"><input type="checkbox" id="setYcAlerts" data-change="onToggleYcAlerts" data-args='["$checked"]'><span class="toggle-slider"></span></span></label>
         </div>
       </div>
@@ -676,7 +688,7 @@ body.launching #app,body.launching .page,body.launching #pg-auth,body.launching 
       <div>
         <div class="sg-hdr">About</div>
         <div class="card">
-          <div class="row"><div>App Version</div><div id="appVersion" style="font-size:14px;color:var(--lbl3)">1.0.1</div></div>
+          <div class="row"><div>App Version</div><div id="appVersion" style="font-size:14px;color:var(--lbl3)">1.0.2</div></div>
           <div class="row" data-click="openHelpPage" style="cursor:pointer">
             <div style="color:var(--blue);font-weight:500">Help &amp; Guide</div>
             <div class="team-item-chv">›</div>
@@ -799,8 +811,8 @@ body.launching #app,body.launching .page,body.launching #pg-auth,body.launching 
     <div class="page-body">
       <div class="card">
         <div class="sec-hdr">Team Details</div>
-        <div class="field"><label for="teTeamName">Team Name</label><input id="teTeamName" type="text" placeholder="e.g. Reading RFC 1st XV" maxlength="30"></div>
-        <div class="field"><label for="teClub">Club</label><input id="teClub" type="text" placeholder="Start typing your club…" maxlength="40" autocomplete="off"></div>
+        <div class="field"><label for="teTeamName">Team Name</label><input id="teTeamName" type="text" placeholder="e.g. Windsor 2" maxlength="30"></div>
+
         <div class="field"><label for="teLeague">League / Competition</label><input id="teLeague" type="text" placeholder="e.g. Counties 1 Southern North" maxlength="40"></div>
         <label class="set-row" for="teDefault"><span class="set-row-t">Default team<small>Pre-selected, with its latest team sheet, when you start a match</small></span><span class="toggle-wrap"><input type="checkbox" id="teDefault"><span class="toggle-slider"></span></span></label>
       </div>
@@ -966,14 +978,20 @@ body.launching #app,body.launching .page,body.launching #pg-auth,body.launching 
         <div class="score-team-name" id="scoreMyName">—</div>
         <div class="score-num" id="scoreFor">0</div>
         <div class="yc-pills-row" id="ycPillsFor"></div>
+        <button class="quick-try" id="quickFor" data-click="quickTry" data-args='["for"]' disabled>+ Try</button>
       </div>
       <div class="score-side">
         <div class="score-team-name" id="scoreOppName">—</div>
         <div class="score-num" id="scoreAg">0</div>
         <div class="yc-pills-row" id="ycPillsAg"></div>
+        <button class="quick-try" id="quickAg" data-click="quickTry" data-args='["against"]' disabled>+ Try</button>
       </div>
     </div>
 
+    <div class="match-tools" id="matchTools" style="display:none">
+      <button class="score-action" id="missedScore" data-click="addMissedScore">Log missed score</button>
+      <button class="score-action" id="reviewScores" data-click="reviewScores">Review scores</button>
+    </div>
     <div class="ht-banner" id="htBanner">
       <div class="ht-title">Half time</div>
       <div class="ht-timer-lbl" id="htTimerLbl"></div>
@@ -987,7 +1005,7 @@ body.launching #app,body.launching .page,body.launching #pg-auth,body.launching 
       <div class="ev-btns">
         <button class="ev-btn" id="b_try" data-click="beginScore" data-args='["try"]' disabled>
           <div class="ev-btn-val" style="color:var(--green)">+5</div>
-          <div class="ev-btn-lbl">Try</div>
+          <div class="ev-btn-lbl">Try with scorer</div>
         </button>
         <button class="ev-btn" id="b_pengoal" data-click="beginScore" data-args='["pengoal"]' disabled>
           <div class="ev-btn-val" style="color:var(--orange)">+3</div>
@@ -1113,8 +1131,8 @@ body.launching #app,body.launching .page,body.launching #pg-auth,body.launching 
       <p>Tap <strong>Teams</strong> on the home screen to create and manage your squads. Each team can hold a full squad of named players. Numbers 1–15 correspond to the standard rugby positions (1 Loosehead Prop → 15 Fullback), with space for replacements beyond that.</p>
       <p>Within a team, mark one or more players as your designated <strong>kicker</strong>. This means their name will auto-appear in the conversion and penalty goal dialogs during a match, saving you time in the heat of the game.</p>
 
-      <h3>Clubs, default team and team sheets</h3>
-      <p>Give a team a <strong>Club</strong> (suggestions come from your saved teams, past opponents and, when online, the club list; you can always type your own). Switch on <strong>Default team</strong> and that team, with its latest team sheet, is ready every time you start a match. A team can keep several <strong>saved team sheets</strong>: load, copy, edit and save them. Shirt numbers 1–15 are the starting XV and 16–23 the substitutes. <strong>Import from file</strong> reads a PDF, Word or text sheet on your phone and always shows a review screen before anything is added. Finished matches keep their own copy of the players, so later changes never alter past results.</p>
+      <h3>Teams, default team and team sheets</h3>
+      <p>Enter the team as it appears in the league, such as Windsor 2. Suggestions include saved teams, previous opponents, imported fixtures and online directory results. You can always type your own. Switch on <strong>Default team</strong> and that team, with its latest team sheet, is ready every time you start a match. A team can keep several <strong>saved team sheets</strong>: load, copy, edit and save them. Shirt numbers 1–15 are the starting XV and 16–23 the substitutes. <strong>Import from file</strong> reads a PDF, Word or text sheet on your phone and always shows a review screen before anything is added. Finished matches keep their own copy of the players, so later changes never alter past results.</p>
 
       <h3>Setting Up a Match</h3>
       <p><strong>Home / Away</strong> — select which team is playing at home and which is the visitor. This determines which team sheet opens when you log a scorer.</p>
@@ -1125,7 +1143,7 @@ body.launching #app,body.launching .page,body.launching #pg-auth,body.launching 
 
       <h3>The Match Screen</h3>
       <p>The large central timer shows the current match time. Tap <strong>▶ Start</strong> to begin the clock. The score for each team appears at the top — your team on the left, opponents on the right.</p>
-      <p>Use the <strong>+Try</strong>, <strong>+Con</strong>, <strong>+PG</strong>, <strong>+DG</strong>, and <strong>+PT</strong> buttons to record scoring events. Each button opens a quick dialog where you can select the scorer by number or name.</p>
+      <p>Tap <strong>+ Try</strong> under either score to save five points instantly. Use Review scores to add the conversion and scorer, or Log missed score to enter an earlier event. On supported iPhones, a Live Activity shows the clock and scores. Unlock with Face ID or passcode to use the controls. Enable locked conversion reminders in Settings.</p><p>Use the <strong>+Try</strong>, <strong>+Con</strong>, <strong>+PG</strong>, <strong>+DG</strong>, and <strong>+PT</strong> buttons to record scoring events. Each button opens a quick dialog where you can select the scorer by number or name.</p>
       <p>Tap the <strong>YC</strong> button to issue a yellow card (sin-bin). The player's name and a 10-minute countdown timer will appear on screen. Multiple sin-bins can run simultaneously.</p>
       <p>When the half ends, tap <strong>Half Time</strong>. The app saves the first-half state and you can restart the clock for the second half when you're ready.</p>
       <p>At the end of the match, tap <strong>Full Time</strong> to save the result to your match history.</p>
@@ -1284,6 +1302,21 @@ body.launching #app,body.launching .page,body.launching #pg-auth,body.launching 
     </div>
   </div>
 
+  <div class="ovl" id="ovl-scorer" role="dialog" aria-modal="true" aria-labelledby="lateTitle">
+    <div class="sheet">
+      <div class="sh-title" id="lateTitle">Add scorer</div>
+      <div class="sh-sub" id="lateSub"></div>
+      <div class="scorer-grid" id="lateGrid"></div>
+      <button class="sc-skip" id="lateUnknown" data-click="unknownScorer">Unknown scorer</button>
+      <button class="sh-cancel" data-click="closeOvl" data-args='["ovl-scorer"]'>Later</button>
+    </div>
+  </div>
+  <div class="ovl" id="ovl-checks" role="dialog" aria-modal="true" aria-labelledby="checksTitle">
+    <div class="sheet"><div class="sh-title" id="checksTitle">Review scores</div>
+      <div id="scoreChecks"></div>
+      <button class="sh-cancel" data-click="closeOvl" data-args='["ovl-checks"]'>Done</button>
+    </div>
+  </div>
   <div class="ovl" id="ovl-ev-edit" role="dialog" aria-modal="true" aria-labelledby="edTitle">
     <div class="sheet">
       <div class="sh-handle"></div>
@@ -1296,7 +1329,7 @@ body.launching #app,body.launching .page,body.launching #pg-auth,body.launching 
         <div class="ed-group" id="edTypeRow"><label class="ed-lbl" for="edType">Event</label>
           <select id="edType" class="ed-in" data-change="evEditRefresh"><option value="try">Try</option><option value="pengoal">Penalty goal</option><option value="dropgoal">Drop goal</option><option value="penaltytry">Penalty try</option></select></div>
         <div class="ed-group" id="edPlayerRow"><label class="ed-lbl" for="edPlayer" id="edPlayerLbl">Scorer</label><select id="edPlayer" class="ed-in"></select></div>
-        <div class="ed-group" id="edMinRow"><label class="ed-lbl" for="edMin">Match minute</label><input id="edMin" class="ed-in" type="number" inputmode="numeric" min="0" max="200" step="1"></div>
+        <div class="ed-group" id="edMinRow"><label class="ed-lbl" for="edMin">Match minute</label><input id="edMin" class="ed-in" type="number" inputmode="numeric" min="0" max="200" step="1"><div id="edOffsets"></div></div>
         <div class="ed-group" id="edConvRow"><label class="ed-lbl" for="edConv">Conversion</label>
           <select id="edConv" class="ed-in" data-change="evEditRefresh"><option value="pending">Not decided yet</option><option value="made">Converted</option><option value="missed">Missed</option><option value="none">No attempt</option></select></div>
         <div class="ed-group" id="edKickerRow"><label class="ed-lbl" for="edKicker">Kicker</label><select id="edKicker" class="ed-in"></select></div>

@@ -28,9 +28,9 @@ const fillSquad = async (page, n, prefix = 'Player') => { for (let i = 1; i <= n
 test.describe('team and team-sheet preparation', () => {
   test.beforeEach(async ({ page, signedIn }) => { await openHome(page); });
 
-  test('a returning coach: create club + default team + sheet once; every later match needs one tap on Start, and previous opponents are one tap away', async ({ page }) => {
+  test('a returning coach: create default team + sheet once; every later match needs one tap on Start, and previous opponents are one tap away', async ({ page }) => {
     await page.locator('[data-click="openAddTeam"]').first().click(); await expect(page.locator('#pg-team-edit')).toHaveClass(/open/);
-    await page.locator('#teTeamName').fill('Reading II'); await page.locator('#teClub').fill('Reading RFC');
+    await page.locator('#teTeamName').fill('Reading II'); await expect(page.locator('#teClub')).toHaveCount(0);
     await expect(page.locator('#teDefault')).toBeChecked();          // the first team is the default
     await page.locator('#teSheetName').fill('Saturday XV'); await fillSquad(page, 15);
     await page.locator('#pg-team-edit .nb.r').click(); await expect(page.locator('#pg-team-edit')).not.toHaveClass(/open/);
@@ -53,7 +53,7 @@ test.describe('team and team-sheet preparation', () => {
     await page.evaluate(() => { S.teams.push({ id: 't1', name: 'Reading II', club: 'Reading RFC', league: '', squad: [], kickers: [] }); saveTeams(); renderHome(); });
     net.down = true;
     await page.locator('.home-card .home-cta').first().click(); await page.locator('#setupForSel').selectOption('_other'); await page.waitForTimeout(80);
-    await page.locator('#setupForName').pressSequentially('Read'); await expect(page.locator('#clubAcDrop')).toBeVisible(); await expect(page.locator('#clubAcDrop .club-sug-item').first()).toHaveText('Reading RFC');
+    await page.locator('#setupForName').pressSequentially('Read'); await expect(page.locator('#clubAcDrop')).toBeVisible(); await expect(page.locator('#clubAcDrop .club-sug-item').first()).toHaveText('Reading II');
     await page.locator('#setupForName').fill('Totally New RFC'); await page.locator('#setupAgSel').selectOption('_other'); await page.waitForTimeout(80); await page.locator('#setupAgName').fill('Someone');
     await page.locator('[data-click="startMatch"]').click(); await expect(page.locator('#matchTitle')).toHaveText('Totally New RFC vs Someone');
   });

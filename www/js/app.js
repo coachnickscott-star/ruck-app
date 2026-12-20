@@ -624,8 +624,8 @@ function syncDismissConflict(cid) { if (SYNC) { SYNC.dismissConflict(cid); rende
 function renderTeamListHome() {
   const c = $('teamListHome');
   if (S.teams.length === 0) { c.innerHTML = '<div class="teams-empty">No teams yet. Create one to get started.</div>'; return; }
-  const def = T.defaultTeam(S.teams), ordered = T.groupByClub(S.teams).reduce((a, g) => a.concat(g.teams), []);
-  c.innerHTML = ordered.map(t => { const sub = [t.club && t.club !== t.name ? t.club : '', t.league].filter(Boolean).join(' · '), n = T.sheetsOf(t).length; return `<div class="team-item" role="button" tabindex="0" data-act="teamOpts" data-id="${esc(U.safeId(t.id))}"><div class="team-item-badge">${esc(t.name.substring(0, 2).toUpperCase())}</div><div class="team-item-info"><div class="team-item-name">${esc(t.name)}${def && def.id === t.id ? '<span class="def-pill">Default</span>' : ''}</div><div class="team-item-sub">${esc(sub)}${sub && n ? ' · ' : ''}${n ? n + (n === 1 ? ' sheet' : ' sheets') : ''}</div></div><div class="team-item-chv">›</div></div>`; }).join('');
+  const def = T.defaultTeam(S.teams), ordered = S.teams;
+  c.innerHTML = ordered.map(t => { const sub = t.league || '', n = T.sheetsOf(t).length; return `<div class="team-item" role="button" tabindex="0" data-act="teamOpts" data-id="${esc(U.safeId(t.id))}"><div class="team-item-badge">${esc(t.name.substring(0, 2).toUpperCase())}</div><div class="team-item-info"><div class="team-item-name">${esc(t.name)}${def && def.id === t.id ? '<span class="def-pill">Default</span>' : ''}</div><div class="team-item-sub">${esc(sub)}${sub && n ? ' · ' : ''}${n ? n + (n === 1 ? ' sheet' : ' sheets') : ''}</div></div><div class="team-item-chv">›</div></div>`; }).join('');
 }
 function renderRecentMatches() {
   const h = store.getHistory(), s = $('recentSection'), r = $('recentList');
@@ -697,7 +697,7 @@ function openEditTeam(id) {
   if (!Array.isArray(S._editTeam.sheets)) S._editTeam.sheets = [];
   const cur = T.latestSheet(S._editTeam); S._editSheetId = cur ? cur.id : null;
   gset('teamEditNavTitle', 'textContent', t ? 'Edit Team' : 'Add Team');
-  $('teTeamName').value = t ? t.name : ''; $('teLeague').value = t ? t.league : ''; $('teClub').value = t ? (t.club || '') : '';
+  $('teTeamName').value = t ? t.name : ''; $('teLeague').value = t ? t.league : '';
   const d = T.defaultTeam(S.teams); $('teDefault').checked = !!(t && d && d.id === t.id) || (!t && S.teams.length === 0);
   S._editTeamKickers = cur ? clone(cur.kickers || []) : []; $('teSheetName').value = cur ? cur.name : '';
   renderSquadGrid(cur ? cur.squad : [], false); renderKickersList(S._editTeamKickers, false); renderSheetList(); openPage('pg-team-edit');
@@ -756,7 +756,7 @@ function persistEditorTeam() {
   const name = $('teTeamName').value.trim(); if (!name) { toast('Team name required'); return null; }
   const et = S._editTeam; let t = S.editTeamId ? S.teams.find(x => x.id === S.editTeamId) : null;
   if (!t) { t = { id: U.newId('t') }; S.teams.push(t); S.editTeamId = t.id; }
-  t.name = name; t.league = $('teLeague').value.trim(); const club = $('teClub').value.trim(); if (club) t.club = club; else delete t.club;
+  t.name = name; t.league = $('teLeague').value.trim();
   t.squad = clone(et.squad || []); t.kickers = clone(et.kickers || []); t.sheets = clone(et.sheets || []); if (!t.sheets.length) delete t.sheets;
   if ($('teDefault').checked) T.setDefault(S.teams, t.id); else if (t.isDefault) t.isDefault = false;
   S.teams.forEach(x => { if (!x.isDefault) delete x.isDefault; });
@@ -1097,7 +1097,7 @@ function updCards(now, force) {
   });
 }
 function onCardsExpired(list) {
-  persistMatch(); renderCards(true);
+  persistMatch(); renderCards(true); syncTouchline();
   list.forEach(c => { const m = 'Yellow card over: ' + (c.playerName || '') + ' (' + sideName(c.side) + ') — back on'; toast(m, 6000); announce(m); });
   NATIVE.haptic.warning();
 }
@@ -1111,8 +1111,8 @@ function announce(msg) { const el = $('announcer'); if (!el) return; clearTimeou
 function applyNativeSettings() { NATIVE.configure({ haptics: S.settings.haptics !== false, keepAwake: S.settings.keepAwake !== false }); }
 function alertsOn() { return S.settings.ycAlerts === 'on'; }
 /** Re-sync OS notifications with the engine. Cheap and idempotent: call after anything that can move a card expiry. */
-function scheduleCardAlerts() { return NATIVE.syncCardAlerts(M, E, alertsOn(), Date.now(), sideName); }
-function scheduleCardAlertsCancel() { return NATIVE.cancelCardAlerts(); }
+function scheduleCardAlerts() { syncTouchline(); return NATIVE.syncCardAlerts(M, E, alertsOn(), Date.now(), sideName); }
+function scheduleCardAlertsCancel() { syncTouchline(true); return NATIVE.cancelCardAlerts(); }
 function acquireWakeLock() { return NATIVE.keepAwake(); }
 function releaseWakeLock() { return NATIVE.allowSleep(); }
 
@@ -1135,6 +1135,8 @@ function syncSettingsToggles() {
   const set = (id, v) => { const el = $(id); if (el) el.checked = v; };
   { const t = $('setTheme'); if (t) t.value = S.settings.theme === 'light' || S.settings.theme === 'dark' ? S.settings.theme : 'auto'; }
   set('setKeepAwake', S.settings.keepAwake !== false); set('setHaptics', S.settings.haptics !== false); set('setYcAlerts', alertsOn());
+  set('setScoreAlerts', !!S.settings.scoreAlerts);
+  show('scoreAlertRow', NATIVE.supportsAlerts() && !!NATIVE.plugin('Touchline'), '');
   show('ycAlertRow', NATIVE.supportsAlerts(), '');
 }
 function onToggleKeepAwake(on) { saveSetting('keepAwake', !!on); applyNativeSettings(); if (M && (M.phase === 'running' || M.phase === 'paused')) { if (on) acquireWakeLock(); else releaseWakeLock(); } }
@@ -1155,6 +1157,9 @@ function maybeOfferAlerts() {
 function syncMatchUI() {
   if (!M) return;
   const ph = M.phase, running = ph === 'running', live = ph === 'running' || ph === 'paused';
+  $('quickFor').disabled = $('quickAg').disabled = !live;
+  show('matchTools', ph !== 'ready' && !M.viewOnly, 'flex');
+  refreshScoreTask();
   const main = $('mainBtn'); main.innerHTML = running ? PAUSE_ICON : '▶'; main.setAttribute('aria-label', running ? 'Pause clock' : (ph === 'ready' ? 'Start match' : 'Resume clock'));
   main.disabled = !(ph === 'ready' || live); main.classList.toggle('ready', ph === 'ready');   // halo only before kick-off
   const hb = $('halfBtn'); hb.style.display = ''; hb.textContent = M.half === 1 ? 'HT' : 'FT'; hb.disabled = !live; hb.setAttribute('aria-label', M.half === 1 ? 'End first half' : 'End match (full time)');
@@ -1203,10 +1208,15 @@ function tlRows(evs, editable) {
 function nextScoreTask() {
   if (!M || M.viewOnly) return null;
   return M.evs.find(e => e.type === 'try' && e.conv === 'pending') ||
-    M.evs.find(e => e.type === 'try' && e.side === 'for' && !e.scorer);
+    M.evs.find(e => e.type === 'try' && e.side === 'for' && !e.scorer && !e.scorerUnknown);
 }
 let reminderEvent = null, reminderAt = 0;
 function refreshScoreTask() {
+  if (M) {
+    const count = M.evs.filter(needsReview).length;
+    gset('reviewScores', 'textContent', count ? 'Review scores (' + count + ')' : 'Review scores');
+    ['For','Ag'].forEach((id,i) => $('quick'+id).setAttribute('aria-label', 'Add try for ' + (i ? M.opp : M.myTeam)));
+  }
   const task = nextScoreTask(), btn = $('scoreTask');
   const pending = task && task.conv === 'pending' ? task : null;
   if (reminderEvent !== pending) {
@@ -1220,15 +1230,60 @@ function refreshScoreTask() {
     btn.setAttribute('aria-label', 'Add ' + (pending ? 'conversion' : 'scorer') + ' for ' + sideName(task.side) + ' at ' + fmtMs(task.ts));
   }
 }
+function needsReview(e) {
+  return e.type === 'try' && (e.conv === 'pending' || (e.side === 'for' && !e.scorer && !e.scorerUnknown));
+}
+function reviewScores() {
+  if (!M) return;
+  const list = $('scoreChecks'); list.textContent = '';
+  const tries = M.evs.filter(e => e.type === 'try').sort((a,b) => Number(needsReview(b)) - Number(needsReview(a)));
+  if (!tries.length) list.textContent = 'No tries recorded yet.';
+  for (const t of tries) {
+    const b = document.createElement('button'); b.className = 'score-action';
+    const who = t.scorer ? '#' + t.scorer : t.side === 'for' && !t.scorerUnknown ? 'Add scorer' : 'Unknown';
+    const result = { made:'Converted', missed:'Missed', none:'No attempt', pending:'Add conversion' }[t.conv];
+    b.textContent = [fmtMs(t.ts), sideName(t.side), who, result].join(' · ');
+    b.onclick = () => { closeOvl('ovl-checks'); evEditOpen(t.id); };
+    list.appendChild(b);
+  }
+  openOvl('ovl-checks');
+}
+function quickTry(side) {
+  if (!canScore() || S._recovering || Date.now() < (M.quickUntil || 0)) return;
+  const now = Date.now(), r = E.recordTry(M, { side }, now, U.newId('op'));
+  if (!r.ok) return;
+  M.quickUntil = now + 900;
+  afterChange(); NATIVE.haptic.success(); toast('Try · ' + sideName(side) + ' · +5');
+}
+function addMissedScore() {
+  if (!M || M.viewOnly || S._recovering || M.phase === 'ready') return;
+  const ts = E.matchMs(M, Date.now());
+  evEditOpen(null, { type:'try', side:'for', ts, conv:'pending' });
+}
+function unknownScorer() { saveLateScorer(S.lateTry, null); }
+function saveLateScorer(id, player) {
+  const t = M && M.evs.find(e => e.id === id && e.type === 'try');
+  closeOvl('ovl-scorer');
+  if (!t || t.scorer || !E.editEvent(M, id, { player }, Date.now()).ok) return;
+  t.scorerUnknown = !player;
+  afterChange(); persistFinishedEdit(); NATIVE.haptic.light();
+}
 function completeScore() {
   const task = nextScoreTask();
   if (!task || S._recovering) return;
-  if (task.conv !== 'pending') return evEditOpen(task.id);
+  if (task.conv !== 'pending') {
+    S.lateTry = task.id;
+    gset('lateSub','textContent', M.myTeam + ' · ' + fmtMs(task.ts));
+    buildPlayerGrid('lateGrid', M.mySquad, n => saveLateScorer(task.id, n));
+    openOvl('ovl-scorer');
+    return;
+  }
   S._evId = task.id;
   evOptConv();
 }
 function renderTl() {
-  refreshScoreTask(); const b = $('tlBody'); if (!b || !M) return; b.innerHTML = M.evs.length ? tlRows(M.evs, true) : '<div class="tl-empty">No events yet</div>'; }
+  refreshScoreTask();
+  const b = $('tlBody'); if (!b || !M) return; b.innerHTML = M.evs.length ? tlRows(M.evs, true) : '<div class="tl-empty">No events yet</div>'; }
 function updUndo() {
   const b = $('undoBtn'); if (!b || !M) return; const e = E.lastUndoable(M);
   b.disabled = !e || M.phase === 'fulltime'; const tx = b.querySelector('.undo-tx'); if (tx) tx.textContent = e ? 'Undo: ' + evLabel(e) : 'Undo last event';
@@ -1266,8 +1321,10 @@ function handleMain() {
 }
 function handleHalf() {
   if (!M) return;
-  if (M.half === 1) askConfirm('End first half?', 'The clock stops and half time begins.', 'Half time', () => { E.endFirstHalf(M, Date.now()); persistMatch(); renderTl(); syncMatchUI(); NATIVE.haptic.medium(); });
-  else askConfirm('End the match?', 'This records full time and saves the match to your history.', 'Full time', finishMatch);
+  const count = M.evs.filter(needsReview).length;
+  const reminder = count ? ' Tap Review scores to finish ' + count + (count === 1 ? ' try.' : ' tries.') : '';
+  if (M.half === 1) askConfirm('End first half?', 'The clock stops and half time begins.' + reminder, 'Half time', () => { E.endFirstHalf(M, Date.now()); persistMatch(); renderTl(); syncMatchUI(); NATIVE.haptic.medium(); });
+  else askConfirm('End the match?', 'This records full time and saves the match to your history.' + reminder, 'Full time', finishMatch);
 }
 function resumeFromHT() { if (!M) return; E.startSecondHalf(M, Date.now()); persistMatch(); renderTl(); syncMatchUI(); NATIVE.haptic.light(); }
 function saveMatchOnce() {
@@ -1459,7 +1516,7 @@ function backFromKicker() { closeOvl('ovl-kicker'); if (S.pendType === 'try') op
 // ── undo / correction ──
 function undoLast() {
   if (!canScore()) return; const e = E.lastUndoable(M); if (!e) return;
-  const label = evLabel(e), r = E.undoLast(M); if (r.ok) { afterChange(); NATIVE.haptic.light(); toast('Undone: ' + label, 3000); }
+  const label = evLabel(e), r = E.undoLast(M); if (r.ok) { delete M.quickUntil; afterChange(); NATIVE.haptic.light(); toast('Undone: ' + label, 3000); }
 }
 function openEvOpts(id) {
   let e = M && M.evs.find(x => x.id === id); if (!e) return;
@@ -1481,15 +1538,36 @@ function fillPlayerSelect(sel, side, current, noneLabel) {
   list.forEach(p => add(String(p.num), '#' + p.num + (p.name ? ' ' + p.name : '')));
   sel.value = current ? String(current) : '';
 }
-function evEditOpen(id) {
-  const e = M && M.evs.find(x => x.id === id); if (!e || e.forTry || e.type === 'sys') return;
-  const conv = e.type === 'try' ? M.evs.find(x => x.forTry === e.id) : null;
+function evEditOpen(id, draft) {
+  const e = draft || M && M.evs.find(x => x.id === id); if (!e || e.forTry || e.type === 'sys') return;
+  const conv = !draft && e.type === 'try' ? M.evs.find(x => x.forTry === e.id) : null;
   S._ed = { id: e.id, side: e.side, isYc: e.type === 'yc', origMin: Math.floor(e.ts / 60000), player: e.type === 'try' ? e.scorer : e.type === 'yc' ? ((M.cards.find(c => c.evId === e.id) || {}).playerNum || null) : e.kicker, kicker: conv ? conv.kicker : null, _playerSide: undefined };
-  gset('edSub', 'textContent', evLabel(e) + ' · ' + fmtMs(e.ts));
+  const d = S._ed;
+  d.draft = !!draft;
+  gset('edTitle', 'textContent', draft ? 'Log missed score' : 'Edit event');
+  gset('edSave', 'textContent', draft ? 'Add score' : 'Save changes');
+  gset('edSub', 'textContent', draft ? 'Match time · ' + fmtMs(e.ts) : evLabel(e) + ' · ' + fmtMs(e.ts));
+  const offsets = $('edOffsets'); offsets.textContent = '';
+  $('edMin').oninput = () => { delete d.exact; };
+  if (draft) {
+    d.exact = e.ts;
+    [0,1,2,5].forEach(n => {
+      const b = document.createElement('button'); b.className = 'score-action';
+      b.textContent = n ? n + 'm ago' : 'Now';
+      b.onclick = () => {
+        d.exact = Math.max(0, E.matchMs(M, Date.now()) - n * 60000);
+        $('edMin').value = Math.floor(d.exact / 60000);
+        gset('edSub','textContent','Match time · ' + fmtMs(d.exact));
+      };
+      offsets.appendChild(b);
+    });
+  }
   gset('edTeamFor', 'textContent', M.myTeam); gset('edTeamAg', 'textContent', M.opp);
   $('edType').value = e.type === 'yc' ? 'try' : e.type; $('edMin').value = S._ed.origMin;
   $('edConv').value = e.type !== 'try' ? 'pending' : conv ? (conv.type === 'conversion' ? 'made' : 'missed') : (e.conv || 'pending');
-  gset('edErr', 'textContent', ''); evEditRefresh(); openOvl('ovl-ev-edit');
+  gset('edErr', 'textContent', ''); evEditRefresh();
+  if (e.scorerUnknown && e.type === 'try') $('edPlayer').value = 'unknown';
+  openOvl('ovl-ev-edit');
 }
 /** Re-derive which fields apply (team / event type / conversion choice change what is shown). */
 function evEditRefresh() {
@@ -1499,23 +1577,30 @@ function evEditRefresh() {
   show('edTypeRow', !d.isYc); show('edMinRow', !d.isYc); show('edConvRow', type === 'try'); show('edKickerRow', type === 'try' && (conv === 'made' || conv === 'missed'));
   show('edPlayerRow', type !== 'penaltytry');
   gset('edPlayerLbl', 'textContent', type === 'try' ? 'Scorer' : type === 'yc' ? 'Player carded' : 'Kicker');
-  if (d._playerSide !== side) {            // squads differ per team: rebuild the lists; keep the recorded players only for the original team
-    const orig = d._playerSide === undefined; fillPlayerSelect($('edPlayer'), side, orig ? d.player : null, 'Unknown / not recorded'); fillPlayerSelect($('edKicker'), side, orig ? d.kicker : null, 'Unknown / not recorded'); d._playerSide = side;
+  if (d._playerSide !== side || d._playerType !== type) {
+    const orig = d._playerSide === undefined, keep = d._playerSide === side; fillPlayerSelect($('edPlayer'), side, orig ? d.player : keep ? Number($('edPlayer').value) || null : null, 'Unknown / not recorded'); fillPlayerSelect($('edKicker'), side, orig ? d.kicker : null, 'Unknown / not recorded'); d._playerSide = side; d._playerType = type;
+    if (type === 'try') {
+      $('edPlayer').options[0].textContent = 'Add later';
+      $('edPlayer').appendChild(new Option('Unknown scorer', 'unknown'));
+    }
   }
 }
 function evEditSetTeam(side) { if (!S._ed) return; S._ed.side = side; evEditRefresh(); }
 function evEditSave() {
-  const d = S._ed; if (!d || !M) return; const e = M.evs.find(x => x.id === d.id); if (!e) { closeOvl('ovl-ev-edit'); return; }
-  const num = v => v ? parseInt(v, 10) : null, patch = { side: d.side, player: num($('edPlayer').value) };
+  const d = S._ed; if (!d || !M) return; const e = d.draft || M.evs.find(x => x.id === d.id); if (!e) { closeOvl('ovl-ev-edit'); return; }
+  const num = v => v && v !== 'unknown' ? parseInt(v, 10) : null, patch = { side: d.side, player: num($('edPlayer').value) };
   if (!d.isYc) {
     const type = $('edType').value; patch.type = type;
-    const mins = parseInt($('edMin').value, 10);
-    if (!Number.isFinite(mins) || mins < 0) { gset('edErr', 'textContent', 'Enter the match minute as a whole number.'); return; }
-    if (mins !== d.origMin) patch.ts = mins * 60000;
+    const mins = $('edMin').valueAsNumber;
+    if (!Number.isInteger(mins) || mins < 0) { gset('edErr', 'textContent', 'Enter the match minute as a whole number.'); return; }
+    if (d.draft) patch.ts = d.exact != null && Math.floor(d.exact / 60000) === mins ? d.exact : mins * 60000;
+    else if (mins !== d.origMin) patch.ts = mins * 60000;
     if (type === 'try') { patch.conv = $('edConv').value; if (patch.conv === 'made' || patch.conv === 'missed') patch.kicker = num($('edKicker').value); }
   }
-  const r = E.editEvent(M, d.id, patch, Date.now());
+  const r = d.draft ? E.addScoreAt(M, patch, Date.now()) : E.editEvent(M, d.id, patch, Date.now());
   if (!r.ok) { gset('edErr', 'textContent', r.reason === 'future-time' ? 'That minute is later than the match has reached.' : 'That change is not possible.'); return; }
+  if (patch.type === 'try' && $('edPlayer').value === 'unknown') r.event.scorerUnknown = true;
+  else delete r.event.scorerUnknown;
   closeOvl('ovl-ev-edit'); S._ed = null; afterChange(); persistFinishedEdit(); NATIVE.haptic.success(); toast('Event updated — ' + scoreLine(), 3500);
 }
 /** A finished match keeps its record in history: write the corrected events and score back. */
@@ -1633,7 +1718,7 @@ async function importBackupFile(e) {
 // ════════════════════════════════════════════════════════
 let _acTimer = null, _acInput = null, _acList = [];
 function localClubSuggestions(q, remote) {
-  return T.suggest(q, { teams: S.teams, opponents: T.recentOpponents(store.getHistory(), S.teams, 40), cache: store.getClubCache(), remote }, 8);
+  return T.suggest(q, { teams: S.teams, opponents: T.recentOpponents(store.getHistory(), S.teams, 40), fixtures: store.getFixtures(), cache: store.getClubCache(), remote }, 8);
 }
 /** Suggestions come first from this phone (own clubs/teams, previous opponents, earlier search results), so they work offline; online results are added. */
 function initClubAutocomplete(inputId) {
@@ -1648,7 +1733,7 @@ function initClubAutocomplete(inputId) {
 }
 async function fetchClubAc(inp, q) {
   const names = await online.searchClubs(q); if (names.length) store.addClubCache(names);
-  if (document.activeElement !== inp) { hideClubAc(); return; }
+  if (document.activeElement !== inp || inp.value.trim() !== q) return;
   const all = localClubSuggestions(q, names); if (!all.length) { hideClubAc(); return; } renderClubAc(inp, all);
 }
 function renderClubAc(inp, names) {
@@ -1661,7 +1746,7 @@ function renderClubAc(inp, names) {
 function hideClubAc() { const d = $('clubAcDrop'); if (d) d.style.display = 'none'; _acInput = null; }
 document.addEventListener('pointerdown', e => {
   const it = e.target.closest && e.target.closest('#clubAcDrop .club-sug-item'); if (!it || !_acInput) return; e.preventDefault();
-  const name = _acList[+it.dataset.i]; if (name) { _acInput.value = name; if (_acInput.id === 'setupForName') S._setupForTeamName = name; else if (_acInput.id === 'setupAgName') S._setupAgTeamName = name; else if (_acInput.id === 'teTeamName' && !$('teClub').value.trim()) $('teClub').value = name; _acInput.focus(); } hideClubAc();
+  const name = _acList[+it.dataset.i]; if (name) { _acInput.value = name; if (_acInput.id === 'setupForName') S._setupForTeamName = name; else if (_acInput.id === 'setupAgName') S._setupAgTeamName = name; _acInput.focus(); } hideClubAc();
 });
 
 // ════════════════════════════════════════════════════════
@@ -1670,11 +1755,71 @@ document.addEventListener('pointerdown', e => {
 /* iOS may suspend JavaScript at any moment. Nothing here depends on timers firing: the engine derives
  * the clock from wall-clock timestamps, state is persisted on every transition and on every hide, and the
  * UI re-syncs from the engine whenever the page becomes visible again. */
+async function onScoreAlerts(on) {
+  if (on && await NATIVE.requestAlertPermission() !== 'granted') {
+    toast('Allow notifications in iPhone Settings to receive conversion reminders.');
+    on = false;
+  }
+  saveSetting('scoreAlerts', !!on); syncSettingsToggles(); syncTouchline();
+}
+
+// Only the match engine writes to the timeline. The widget buffers taps while
+// WebKit sleeps. Acknowledge them only once the updated match is on disk.
+let touchlineChain = Promise.resolve();
+function syncTouchline(end = false) {
+  const plugin = NATIVE.plugin('Touchline'), match = M;
+  if (!plugin || (!end && (!match || S._recovering || match.viewOnly))) return;
+  touchlineChain = touchlineChain.then(async () => {
+    if (end) return plugin.exchange({ end:true });
+    if (match !== M || S._recovering) return;
+    const now = Date.now(), s = E.score(match);
+    // Only acknowledge commands present in the persisted copy, including after a storage failure.
+    const saved = match.widgetOps ? store.getActiveMatch() : null;
+    const pending = match.evs.filter(e => e.type === 'try' && e.conv === 'pending');
+    const card = match.cards.filter(c => !c.expired).sort((a,b) => E.cardRemainingMs(match,a,now)-E.cardRemainingMs(match,b,now))[0];
+    const state = {
+      id:match.id, home:match.myTeam, away:match.opp, left:s.for, right:s.against,
+      phase:match.phase, half:match.half, time:now, clock:E.matchMs(match,now),
+      display:E.displayMs(match,now), down:match.dir === 'down',
+      card:card ? E.cardRemainingMs(match,card,now) : 0,
+      cardLabel:card ? sideName(card.side) + (card.playerNum ? ' #' + card.playerNum : '') : '',
+      pending:pending.map(e => ({ id:e.id, side:e.side, time:e.at })),
+      scorers:match.evs.filter(e => e.type === 'try' && e.side === 'for' && !e.scorer && !e.scorerUnknown).length,
+      alerts:!!S.settings.scoreAlerts, ack:saved && saved.id === match.id ? saved.widgetOps || [] : []
+    };
+    const reply = await plugin.exchange({ state:JSON.stringify(state) });
+    if (match !== M || S._recovering || !reply || !reply.actions) return;
+    let changed = false;
+    for (const a of reply.actions) {
+      if (a.match !== M.id || !a.id || !canScore() || (M.widgetOps || []).includes(a.id)) continue;
+      if (a.kind === 'try' && ['for','against'].includes(a.side) && Number.isFinite(a.ts)) {
+        const r = E.addScoreAt(M, { type:'try', side:a.side, ts:Math.max(0, Math.min(a.ts,E.matchMs(M,Date.now()))) }, Date.now(), a.id);
+        if (!r.ok || r.duplicate) continue;
+        r.event.id = a.id; r.event.at = a.time;
+      } else if (['made','missed'].includes(a.kind)) {
+        const t = M.evs.find(e => e.id === a.target && e.type === 'try');
+        if (t && t.conv === 'pending') {
+          const ks = (t.side === 'for' ? M.myKickers : M.oppKickers) || [];
+          E.resolveConversion(M, t.id, a.kind, ks.length === 1 ? ks[0].num : null, Date.now(), a.id);
+        }
+      } else continue;
+      M.widgetOps = (M.widgetOps || []).concat(a.id).slice(-100); changed = true;
+    }
+    if (changed) {
+      if (store.setActiveMatch(M).ok) afterChange();
+      else { renderTl(); updScore(); updUndo(); toast('Free storage to save the Lock Screen score.'); }
+    }
+  }).catch(() => { /* Live Activities are optional. */ });
+}
+window.addEventListener('touchlineActions', () => {
+  if (!document.hidden) syncTouchline();
+});
 function onHidden() { if (M && M.phase !== 'fulltime') persistMatch(); }
 function onVisible() {
-  recheckAuth(); requestSync('foreground', 1500);
+  recheckAuth(); requestSync('foreground', 1500); syncTouchline();
   if (!M) return;
   if (S._recovering) return;
+  reminderAt = Date.now() + 10000;
   if (M.phase === 'running') { uiTick(); startUiTimer(); }
   if (M.phase === 'running' || M.phase === 'paused') acquireWakeLock();
   updClock(Date.now(), true);
@@ -1718,7 +1863,7 @@ const MARKUP_ACTIONS = {
   deleteMatch,
   deleteTeam,
   editTeamFromOptions,
-  completeScore,
+  quickTry, reviewScores, addMissedScore, completeScore, unknownScorer,
   evOptConv,
   evOptDelete,
   evOptEdit,
@@ -1740,7 +1885,7 @@ const MARKUP_ACTIONS = {
   leaveSaveAndExit,
   onHalfDurChange,
   onSetupTeamSelect,
-  onToggleHaptics,
+  onScoreAlerts, onToggleHaptics,
   onToggleKeepAwake,
   onToggleYcAlerts,
   onYCDurChange,
@@ -1808,7 +1953,7 @@ function init() {
   try { load(); } catch (e) { console.error('load failed', e); }
   renderHome(); bindSettings();
   try { RC.a11y.init(document); } catch (e) { console.error('a11y init failed', e); }
-  initCodeInputs(); initClubAutocomplete('setupForName'); initClubAutocomplete('setupAgName'); initClubAutocomplete('teClub'); initClubAutocomplete('teTeamName');
+  initCodeInputs(); initClubAutocomplete('setupForName'); initClubAutocomplete('setupAgName'); initClubAutocomplete('teTeamName');
   try { restoreActiveMatch(); } catch (e) { console.error('restore failed', e); }
   setTimeout(() => { if (document.body.classList.contains('launching')) { console.error('sign-in state not determined in time'); failClosed(); } }, 8000);
   initAuth().catch(e => { console.error('auth init failed', e); failClosed(); });

@@ -163,6 +163,9 @@ test('page: pending conversions remind every 10 seconds, skipped home scorer sta
   task.click(); assert.ok(b.$('ovl-conv').classList.contains('show')); b.w.resolveConv(null);
   assert.match(task.textContent, /Scorer/);
   b.adv(11000); b.tick(); assert.equal(count(), initial + 2);
-  task.click(); assert.ok(b.$('ovl-ev-edit').classList.contains('show'));
+  task.click(); assert.ok(b.$('ovl-scorer').classList.contains('show'));
+  playerBtn(b,'lateGrid',14).click();
+  assert.equal(b.ev('M.evs.find(e=>e.type==="try").scorer'),14);
+  assert.equal(task.style.display, 'none');
   assert.deepEqual(b.errors, []);
 });
