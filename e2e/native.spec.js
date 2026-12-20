@@ -61,3 +61,23 @@ test.describe('wake lock and haptics', () => {
     await page.evaluate(() => onToggleHaptics(false)); const hap = async () => (await log(page)).filter(x => /^(impact|notification):/.test(x)).length; const n = await hap(); await ui.pause(page); await ui.play(page); expect(await hap()).toBe(n);
   });
 });
+
+test('outstanding conversion buzzes during play, scorer stays silent and undo clears it', async ({ page, signedIn }) => {
+  await installNative(page, 'prompt'); await page.clock.install(); await openHome(page);
+  await ui.startMatch(page); await ui.play(page);
+  await page.locator('#b_try').click(); await ui.pickTeam(page, 'for'); await page.locator('#whoSkipBtn').click();
+  await page.locator('#ovl-conv [data-click="resolveConv"][data-args="[\\"later\\"]"]').first().click();
+  const task = page.locator('#scoreTask');
+  await expect(task).toContainText('Conversion');
+  const count = async () => (await log(page)).filter(x => x === 'impact:MEDIUM').length;
+  const before = await count();
+  await page.clock.fastForward(10500);
+  expect(await count()).toBe(before + 1);
+  await task.click();
+  await page.locator('#ovl-conv [data-click="resolveConv"][data-args="[null]"]').click();
+  await expect(task).toContainText('Scorer');
+  await page.clock.fastForward(12000);
+  expect(await count()).toBe(before + 1);
+  await page.locator('#undoBtn').click();
+  await expect(task).toBeHidden();
+});

@@ -1048,6 +1048,10 @@ function uiTick() {
   const now = Date.now(), info = E.tick(M, now);
   if (info.clockWentBackwards) { persistMatch(); toast('The phone’s clock changed. Match time has been preserved.', 4000); }
   updClock(now); updCards(now);
+  if (reminderEvent && now >= reminderAt && !document.hidden && M.phase === 'running') {
+    reminderAt = now + 10000;
+    if (reminderEvent === nextScoreTask() && reminderEvent.conv === 'pending') NATIVE.haptic.medium();
+  }
   if (info.newlyExpired.length) onCardsExpired(info.newlyExpired);
   if (now - _hb >= 5000) { _hb = now; persistMatch(); }
   if (M.phase !== 'running') stopUiTimer();
@@ -1195,7 +1199,36 @@ function tlRows(evs, editable) {
     return `<div class="tl-row${act ? ' tl-tap' : ''}"${act}><div class="tl-dot ${dot}"></div><div class="tl-t">${fmtMs(e.ts)}</div><div class="tl-chip">${esc(e.side === 'for' ? M.myTeam : e.side ? M.opp : 'Match')}</div><div class="tl-lbl">${esc(evLabel(e))}${pending}</div><div class="tl-score">${e.pts ? '+' + e.pts : '—'}</div></div>`;
   }).join('');
 }
-function renderTl() { const b = $('tlBody'); if (!b || !M) return; b.innerHTML = M.evs.length ? tlRows(M.evs, true) : '<div class="tl-empty">No events yet</div>'; }
+// Derive the next task from saved events so edits, undo and recovery agree.
+function nextScoreTask() {
+  if (!M || M.viewOnly) return null;
+  return M.evs.find(e => e.type === 'try' && e.conv === 'pending') ||
+    M.evs.find(e => e.type === 'try' && e.side === 'for' && !e.scorer);
+}
+let reminderEvent = null, reminderAt = 0;
+function refreshScoreTask() {
+  const task = nextScoreTask(), btn = $('scoreTask');
+  const pending = task && task.conv === 'pending' ? task : null;
+  if (reminderEvent !== pending) {
+    reminderEvent = pending;
+    reminderAt = Date.now() + 10000;
+  }
+  if (!btn) return;
+  btn.style.display = task ? '' : 'none';
+  if (task) {
+    btn.textContent = (pending ? 'Conversion' : 'Scorer') + ' · ' + fmtMs(task.ts);
+    btn.setAttribute('aria-label', 'Add ' + (pending ? 'conversion' : 'scorer') + ' for ' + sideName(task.side) + ' at ' + fmtMs(task.ts));
+  }
+}
+function completeScore() {
+  const task = nextScoreTask();
+  if (!task || S._recovering) return;
+  if (task.conv !== 'pending') return evEditOpen(task.id);
+  S._evId = task.id;
+  evOptConv();
+}
+function renderTl() {
+  refreshScoreTask(); const b = $('tlBody'); if (!b || !M) return; b.innerHTML = M.evs.length ? tlRows(M.evs, true) : '<div class="tl-empty">No events yet</div>'; }
 function updUndo() {
   const b = $('undoBtn'); if (!b || !M) return; const e = E.lastUndoable(M);
   b.disabled = !e || M.phase === 'fulltime'; const tx = b.querySelector('.undo-tx'); if (tx) tx.textContent = e ? 'Undo: ' + evLabel(e) : 'Undo last event';
@@ -1685,6 +1718,7 @@ const MARKUP_ACTIONS = {
   deleteMatch,
   deleteTeam,
   editTeamFromOptions,
+  completeScore,
   evOptConv,
   evOptDelete,
   evOptEdit,

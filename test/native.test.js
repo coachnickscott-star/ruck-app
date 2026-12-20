@@ -149,3 +149,20 @@ test('page: haptics on score, clock and card expiry; off when disabled', async (
   await addYC(b); b.$('alertsNo').click(); b.adv(11 * MIN); b.tick(); assert.ok(cap.nlog.includes('notification:WARNING'), 'card expiry');
   const n = cap.nlog.length; b.w.onToggleHaptics(false); await scoreTry(b, 5); assert.equal(cap.nlog.length, n);
 });
+
+test('page: pending conversions remind every 10 seconds, skipped home scorer stays visible and silent', async () => {
+  const cap = fakeNative('prompt'), b = await boot({ noSupabase: true, capacitor: cap });
+  await startQuick(b); b.click('mainBtn');
+  b.w.beginScore('try'); b.w.setWhoTeam('for'); b.click('whoSkipBtn'); b.w.resolveConv('later');
+  const task = b.$('scoreTask'), count = () => cap.nlog.filter(x => x === 'impact:MEDIUM').length;
+  assert.match(task.textContent, /Conversion/);
+  const initial = count();
+  b.adv(9999); b.tick(); assert.equal(count(), initial);
+  b.adv(1); b.tick(); assert.equal(count(), initial + 1);
+  b.adv(10000); b.tick(); assert.equal(count(), initial + 2);
+  task.click(); assert.ok(b.$('ovl-conv').classList.contains('show')); b.w.resolveConv(null);
+  assert.match(task.textContent, /Scorer/);
+  b.adv(11000); b.tick(); assert.equal(count(), initial + 2);
+  task.click(); assert.ok(b.$('ovl-ev-edit').classList.contains('show'));
+  assert.deepEqual(b.errors, []);
+});
