@@ -93,6 +93,7 @@
       double:  { steps: [[0, 'heavy'], [220, 'heavy']],                    web: [200, 100, 200] },
       urgent:  { steps: [[0, 'heavy'], [140, 'heavy'], [280, 'heavy']],    web: [150, 80, 150, 80, 300] },
       final:   { steps: [[0, 'vibrate500']],                               web: [500] },
+      reminder:{ steps: [[0, 'vibrate500']],                               web: [500] },   // the earlier every-10-seconds comparison pattern
       confirm: { steps: [[0, 'success']],                                  web: [25] }
     };
     function pattern(kind) {

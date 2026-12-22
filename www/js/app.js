@@ -1930,7 +1930,7 @@ function syncTouchline(end = false) {
       M.widgetOps = (M.widgetOps || []).concat(a.id).slice(-100); changed = true;
     }
     if (changed) {
-      if (store.setActiveMatch(M).ok) { afterChange(); resumeWorkflow(); }
+      if (store.setActiveMatch(M).ok) { const pe = findEv(PNL.id); if (pe && pe.deferred) closePanel(false); afterChange(); resumeWorkflow(); }   // a Lock Screen "Later" closes the panel that was left open
       else { renderTl(); updScore(); updUndo(); toast('Free storage to save the Lock Screen score.'); }
     }
   }).catch(() => { /* Live Activities are optional. */ });
