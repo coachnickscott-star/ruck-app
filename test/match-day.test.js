@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { boot, startQuick, fakeNative, MIN, arm, playerBtn, panelOpen, scoreTry, penTry, kick } = require('./helpers');
+const { boot, startQuick, fakeNative, MIN, arm, playerBtn, panelOpen, scoreTry, penTry, kick, pickGoal } = require('./helpers');
 const T = require('../www/js/teams');
 const setup = async cap => {
   const b = await boot({ noSupabase:true, capacitor:cap });
@@ -20,7 +20,7 @@ test('tap a try twice, complete at the break and explicitly acknowledge an unkno
   assert.equal(b.$('scoreFor').textContent,'5'); assert.equal(b.ev('M.evs.filter(e=>e.type==="try").length'),1);
   assert.equal(b.ev('store.getActiveMatch().evs.at(-1).conv'),'pending');
   b.ev('E.endFirstHalf(M,Date.now()); syncMatchUI()');
-  b.click('reviewScores'); b.$('scoreChecks').firstChild.click();
+  b.click('tlEdit'); b.click('tleReview'); b.$('scoreChecks').firstChild.click();
   b.$('edConv').value='made'; b.$('edPlayer').value='unknown'; b.click('edSave');
   assert.equal(b.$('scoreFor').textContent,'7');
   assert.equal(b.$('outList').children.length,0);
@@ -30,13 +30,13 @@ test('tap a try twice, complete at the break and explicitly acknowledge an unkno
 
 test('missed score goes before a later try, future entry is rejected and cancellation is safe', async () => {
   const b = await setup(); const t = b.ev('Date.now()'); b.click('quickAg'); arm(b); b.click('spReturn'); b.at(t);
-  b.click('missedScore'); b.$('edMin').value='13'; b.click('edSave');
+  b.click('tlEdit'); b.click('tleAdd'); b.$('edMin').value='13'; b.click('edSave');
   assert.match(b.$('edErr').textContent,/later/);
   b.$('edOffsets').lastChild.click(); b.$('edPlayer').value='14'; b.$('edConv').value='made'; b.click('edSave');
   assert.equal(b.ev('M.evs.map(e=>e.type).join()'),'sys,try,conversion,try');
   assert.equal(b.ev('M.evs[1].ts'),7*MIN); assert.equal(b.ev('M.evs[1].scorer'),14);
   assert.equal(b.$('scoreFor').textContent,'7');
-  b.click('missedScore'); b.w.closeOvl('ovl-ev-edit'); assert.equal(b.ev('M.evs.length'),4);
+  b.click('tlEdit'); b.click('tleAdd'); b.w.closeOvl('ovl-ev-edit'); assert.equal(b.ev('M.evs.length'),4);
   b.click('undoBtn');
   assert.equal(b.$('scoreFor').textContent,'0'); assert.equal(b.$('scoreAg').textContent,'5');
   assert.deepEqual(b.errors,[]);
@@ -59,7 +59,7 @@ test('widget replay on unlock is idempotent, includes conversion and ignores ano
 test('full-time correction saves a converted try to history and preserves the final whistle', async () => {
   const b = await setup();
   b.w.finishMatch();
-  b.click('missedScore'); b.$('edMin').value='9'; b.$('edConv').value='made'; b.click('edSave');
+  b.click('tlEdit'); b.click('tleAdd'); b.$('edMin').value='9'; b.$('edConv').value='made'; b.click('edSave');
   assert.equal(b.ev('store.getHistory()[0].scFor'),7);
   assert.equal(b.ev('store.getHistory()[0].evs.at(-1).type'),'sys');
   assert.equal(b.ev('store.getHistory().length'),1);
@@ -69,7 +69,7 @@ test('full-time correction saves a converted try to history and preserves the fi
 test('a late score at the whistle precedes the half-time marker even at equal timestamps', async () => {
   const b = await setup();
   b.ev('E.endFirstHalf(M,Date.now()); syncMatchUI()');
-  b.click('missedScore'); assert.equal(b.$('edConv').value, 'pending'); b.click('edSave');
+  b.click('tlEdit'); b.click('tleAdd'); assert.equal(b.$('edConv').value, 'pending'); b.click('edSave');
   assert.equal(b.ev('M.evs.map(e=>e.type).join()'),'sys,try,sys');
   assert.equal(b.ev('M.evs[1].ts'),12*MIN);
 });
@@ -107,9 +107,9 @@ test('penalty try is one seven point event and no conversion; opposition kicks a
   penTry(b, 'against');
   assert.equal(b.$('scoreAg').textContent,'7'); assert.equal(b.ev('M.evs.at(-1).type'),'penaltytry');
   assert.ok(b.$('scorePanel').hidden); assert.equal(b.ev('M.evs.filter(e=>e.type==="try").length'),0);
-  b.adv(1000); b.click('penAg'); assert.equal(b.$('scoreAg').textContent,'10'); assert.ok(b.$('scorePanel').hidden, 'opposition penalty: one tap, nothing asked');
-  b.adv(1000); b.click('dropAg'); assert.equal(b.$('scoreAg').textContent,'13'); assert.ok(b.$('scorePanel').hidden);
-  b.adv(1000); b.click('penFor'); assert.equal(b.$('scoreFor').textContent,'3');       // recorded first…
+  b.adv(1000); pickGoal(b,'against','pengoal'); assert.equal(b.$('scoreAg').textContent,'10'); assert.ok(b.$('scorePanel').hidden, 'opposition penalty: two taps, nothing asked');
+  b.adv(1000); pickGoal(b,'against','dropgoal'); assert.equal(b.$('scoreAg').textContent,'13'); assert.ok(b.$('scorePanel').hidden);
+  b.adv(1000); pickGoal(b,'for','pengoal'); assert.equal(b.$('scoreFor').textContent,'3');       // recorded first…
   assert.ok(!b.$('scorePanel').hidden); arm(b); b.$('kickerGrid').children[9].click();  // …then the kicker
   assert.equal(b.ev('M.evs.find(e=>e.type==="pengoal"&&e.side==="for").kicker'),10);
   assert.deepEqual(b.errors,[]);

@@ -154,7 +154,11 @@
     var deltaPlayed = s.dir === 'down' ? (cur - targetDisplayMs) : (targetDisplayMs - cur);
     var wasRunning = s.phase === 'running';
     bank(s, now);
+    var before = s.playedMs;
     s.playedMs = Math.max(s.halfStartPlayedMs, s.playedMs + deltaPlayed);
+    var shift = s.playedMs - before;
+    // The 60-second conversion window is measured in playing time: a clock correction must neither expire nor extend a conversion that is still pending.
+    if (shift) s.evs.forEach(function (e) { if (e.type === 'try' && e.conv === 'pending' && e.played != null) e.played += shift; });
     if (wasRunning) s.runStartedAt = now;
     s.adjustments.push({ at: now, type: 'manual-clock', deltaMs: deltaPlayed });
     return { ok: true, deltaMs: deltaPlayed };

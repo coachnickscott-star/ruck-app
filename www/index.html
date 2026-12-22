@@ -259,7 +259,11 @@ html,body{height:100%;touch-action:manipulation;font-family:-apple-system,'Inter
 .undo-btn .undo-ic{flex:none}
 .undo-btn .undo-tx{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .undo-btn:disabled{color:var(--lbl3);opacity:.6}
-.adj-btn{background:none;border:none;color:var(--blue);font:500 13px inherit;font-family:inherit;cursor:pointer;padding:10px 14px;margin-bottom:4px;min-height:44px}
+.timer-tap{display:block;margin:0 auto;padding:0;background:none;border:0;border-radius:12px;font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:background .12s,transform .12s}
+.timer-tap:disabled{cursor:default;opacity:1}
+.timer-tap:not(:disabled):active{background:var(--fill);transform:scale(.97)}
+.timer-tap:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+.timer-tap .timer-big{display:block}
 .dlg-stack{display:flex;flex-direction:column;gap:8px}
 .dlg-stack button{padding:14px;border:none;border-radius:12px;font-family:inherit;font-size:16px;font-weight:600;cursor:pointer;min-height:48px}
 .dlg-stack .dlg-cancel{background:var(--fill2);color:var(--lbl)}
@@ -303,8 +307,6 @@ html,body{height:100%;touch-action:manipulation;font-family:-apple-system,'Inter
   #pg-match .undo-btn{margin-top:0;min-height:44px;padding:8px}
   #pg-match .score-team-name{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   #pg-match .scoring-card{margin:6px 12px}
-  #pg-match .adj-btn{margin:0;padding:6px 14px;min-height:44px}
-  #pg-match .timer-meta{display:flex;align-items:center;justify-content:center;gap:10px;min-height:44px}
 }
 /* ────────────────────────────────────────────────────────────────────────────── */
 /* BANNERS - HALF TIME & FULL TIME */
@@ -574,7 +576,13 @@ body.launching #app,body.launching .page,body.launching #pg-auth,body.launching 
 .score-btns{display:flex;flex-direction:column;gap:6px;margin-top:6px}
 .score-btns .quick-try{margin-top:0;min-height:56px;font-size:17px}
 .score-btns .quick-kick{min-height:48px;font-size:15px}
-.score-btns .quick-drop{min-height:44px;background:transparent;color:var(--lbl3);border:1px solid var(--sep);font-size:13px;font-weight:500}
+.score-btns .quick-goal{min-height:48px;font-weight:600}
+.quick-goal .qg-pts{font-weight:500;font-size:12px;color:var(--lbl3);margin-left:4px}
+.tl-acts{display:flex;align-items:center;gap:2px}
+.tl-act{background:none;border:none;color:var(--blue);font:500 14px inherit;font-family:inherit;cursor:pointer;min-height:44px;min-width:56px;padding:0 8px}
+.tl-badge{display:inline-block;margin-left:4px;font-weight:600;color:var(--lbl2)}
+.tl-badge[hidden]{display:none}
+.tle-btn{display:block;width:calc(100% - 24px);margin:0 12px 8px;min-height:50px;border:0;border-radius:var(--r);background:var(--fill);color:var(--blue);font:600 16px -apple-system,system-ui;cursor:pointer}
 .score-team-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .score-panel{margin:0 12px 8px;background:var(--card);border-radius:var(--rl);box-shadow:var(--sh);padding:10px 10px 6px;border:2px solid var(--blue)}
 .score-panel[hidden],.sp-actions[hidden],.sp-kicker[hidden],.sp-chips[hidden],.sp-btn[hidden],.undo-bar[hidden]{display:none}
@@ -630,10 +638,11 @@ body.launching #app,body.launching .page,body.launching #pg-auth,body.launching 
 .undo-bar-b{flex-shrink:0;padding:0 10px;min-width:76px;min-height:48px;border:0;border-radius:10px;background:#fff;color:#0a0a0a;font:800 14px -apple-system,system-ui,sans-serif;letter-spacing:.5px;text-transform:uppercase;cursor:pointer}
 /* while a scoring panel is open the scoreboard stays on screen: the clock card collapses to one row */
 #pg-match.scoring > .timer-card{display:grid;grid-template-columns:1fr auto;grid-template-areas:"clk ctl" "lbl ctl";align-items:center;column-gap:10px;padding:6px 12px;margin-top:6px;text-align:left}
-#pg-match.scoring .timer-big{grid-area:clk;font-size:40px;letter-spacing:-2px}
+#pg-match.scoring .timer-tap{grid-area:clk;margin:0;text-align:left}
+#pg-match.scoring .timer-big{font-size:40px;letter-spacing:-2px}
 #pg-match.scoring .timer-lbl{grid-area:lbl;margin:0;text-align:left}
 #pg-match.scoring .timer-ctrls{grid-area:ctl;gap:8px;flex-wrap:nowrap}
-#pg-match.scoring .timer-dir,#pg-match.scoring .timer-meta{display:none}
+#pg-match.scoring .timer-dir{display:none}
 #pg-match.scoring .score-btns{display:none}
 #pg-match.scoring .score-side{padding:6px 10px}
 #pg-match.scoring .score-num{font-size:30px}
@@ -1036,10 +1045,9 @@ body.launching #app,body.launching .page,body.launching #pg-auth,body.launching 
 
     <div class="timer-card">
       <div class="timer-dir" id="timerDir"></div>
-      <div class="timer-big" id="timerDisp" role="timer">00:00</div>
+      <button type="button" class="timer-tap" id="clockTap" data-click="openClockDialog" aria-describedby="clockTapHint" disabled><span class="sr-only">Match clock </span><span class="timer-big" id="timerDisp" role="timer">00:00</span></button>
+      <span class="sr-only" id="clockTapHint">Double tap to adjust the match time</span>
       <div class="timer-lbl" id="timerLbl"></div>
-      <div class="timer-meta">
-      <button id="adjustClockBtn" class="adj-btn" data-click="openClockDialog" style="display:none">Adjust clock</button></div>
       <div class="timer-ctrls">
         <button class="ctrl-btn ctrl-sm ctrl-neutral" id="halfBtn" data-click="handleHalf" disabled style="display:none">HT</button>
         <button class="ctrl-btn ctrl-lg ctrl-go" id="mainBtn" data-click="handleMain">▶</button>
@@ -1054,8 +1062,7 @@ body.launching #app,body.launching .page,body.launching #pg-auth,body.launching 
         <div class="yc-pills-row" id="ycPillsFor"></div>
         <div class="score-btns">
           <button class="quick-try" id="quickFor" data-click="quickTry" data-args='["for"]' disabled>+ Try</button>
-          <button class="quick-try quick-kick" id="penFor" data-click="quickKick" data-args='["for","pengoal"]' disabled>+ Penalty goal</button>
-          <button class="quick-try quick-drop" id="dropFor" data-click="quickKick" data-args='["for","dropgoal"]' disabled>+ Drop goal</button>
+          <button class="quick-try quick-kick quick-goal" id="goalFor" data-click="openGoal" data-args='["for"]' disabled>+ Goal <span class="qg-pts" aria-hidden="true">+3</span></button>
         </div>
       </div>
       <div class="score-side">
@@ -1064,8 +1071,7 @@ body.launching #app,body.launching .page,body.launching #pg-auth,body.launching 
         <div class="yc-pills-row" id="ycPillsAg"></div>
         <div class="score-btns">
           <button class="quick-try" id="quickAg" data-click="quickTry" data-args='["against"]' disabled>+ Try</button>
-          <button class="quick-try quick-kick" id="penAg" data-click="quickKick" data-args='["against","pengoal"]' disabled>+ Penalty goal</button>
-          <button class="quick-try quick-drop" id="dropAg" data-click="quickKick" data-args='["against","dropgoal"]' disabled>+ Drop goal</button>
+          <button class="quick-try quick-kick quick-goal" id="goalAg" data-click="openGoal" data-args='["against"]' disabled>+ Goal <span class="qg-pts" aria-hidden="true">+3</span></button>
         </div>
       </div>
     </div>
@@ -1096,11 +1102,15 @@ body.launching #app,body.launching .page,body.launching #pg-auth,body.launching 
         <button class="sp-btn sp-back" id="spReturn" data-click="panelReturn">Return to match</button>
       </div>
     </section>
+    <section class="score-panel" id="goalPanel" hidden aria-labelledby="gpTitle">
+      <div class="sp-head"><h2 class="sp-title" id="gpTitle" tabindex="-1">Goal</h2></div>
+      <div class="sp-actions">
+        <button class="sp-btn" id="gpPen" data-click="goalPick" data-args='["pengoal"]'>Penalty goal <span>+3</span></button>
+        <button class="sp-btn" id="gpDrop" data-click="goalPick" data-args='["dropgoal"]'>Drop goal <span>+3</span></button>
+      </div>
+      <div class="sp-foot"><button class="sp-btn sp-back" id="gpCancel" data-click="goalCancel">Return to match</button></div>
+    </section>
     <div class="out-list" id="outList" role="group" aria-label="Unfinished scores"></div>
-    <div class="match-tools" id="matchTools" style="display:none">
-      <button class="score-action" id="missedScore" data-click="addMissedScore">Log missed score</button>
-      <button class="score-action" id="reviewScores" data-click="reviewScores">Review scores</button>
-    </div>
     <div class="ht-banner" id="htBanner">
       <div class="ht-title">Half time</div>
       <div class="ht-timer-lbl" id="htTimerLbl"></div>
@@ -1117,7 +1127,10 @@ body.launching #app,body.launching .page,body.launching #pg-auth,body.launching 
     <div class="tl-card">
       <div class="tl-hdr">
         <div class="tl-title">Timeline</div>
-        <button style="background:none;border:none;color:var(--blue);font-size:14px;font-weight:500;cursor:pointer;font-family:inherit;min-height:44px;min-width:56px;padding:0 4px" data-click="scrollToTimeline">Latest</button>
+        <div class="tl-acts">
+          <button type="button" class="tl-act" id="tlEdit" data-click="openTimelineEdit" aria-haspopup="dialog">Edit<span class="tl-badge" id="tlEditBadge" hidden></span></button>
+          <button type="button" class="tl-act" data-click="scrollToTimeline">Latest</button>
+        </div>
       </div>
       <div id="tlBody" tabindex="0" role="region" aria-label="Match timeline"></div>
     </div>
@@ -1233,7 +1246,7 @@ body.launching #app,body.launching .page,body.launching #pg-auth,body.launching 
 
       <h3>The Match Screen</h3>
       <p>The large central timer shows the current match time. Tap <strong>▶ Start</strong> to begin the clock. The score for each team appears at the top — your team on the left, opponents on the right.</p>
-      <p>Tap <strong>+ Try</strong> under either score to save five points instantly. Use Review scores to add the conversion and scorer, or Log missed score to enter an earlier event. On supported iPhones, a Live Activity shows the clock and scores. Unlock with Face ID or passcode to use the controls. Enable locked conversion reminders in Settings.</p><p>Use the <strong>+Try</strong>, <strong>+Con</strong>, <strong>+PG</strong>, <strong>+DG</strong>, and <strong>+PT</strong> buttons to record scoring events. Each button opens a quick dialog where you can select the scorer by number or name.</p>
+      <p>Tap <strong>+ Try</strong> under either score to save five points instantly. Tap <strong>+ Goal</strong> for a penalty goal or drop goal (choose the type, then the kicker). Tap the match clock to correct the time. Use <strong>Edit</strong> in the Timeline header to add a missed event or review unfinished scores. On supported iPhones, a Live Activity shows the clock and scores. Unlock with Face ID or passcode to use the controls. Enable locked conversion reminders in Settings.</p>
       <p>Tap the <strong>YC</strong> button to issue a yellow card (sin-bin). The player's name and a 10-minute countdown timer will appear on screen. Multiple sin-bins can run simultaneously.</p>
       <p>When the half ends, tap <strong>Half Time</strong>. The app saves the first-half state and you can restart the clock for the second half when you're ready.</p>
       <p>At the end of the match, tap <strong>Full Time</strong> to save the result to your match history.</p>
@@ -1371,6 +1384,16 @@ body.launching #app,body.launching .page,body.launching #pg-auth,body.launching 
       <div class="scorer-grid" id="lateGrid"></div>
       <button class="sc-skip" id="lateUnknown" data-click="unknownScorer">Unknown scorer</button>
       <button class="sh-cancel" data-click="closeOvl" data-args='["ovl-scorer"]'>Later</button>
+    </div>
+  </div>
+  <div class="ovl" id="ovl-tl-edit" role="dialog" aria-modal="true" aria-labelledby="tleTitle">
+    <div class="sheet">
+      <div class="sh-handle"></div>
+      <div class="sh-title" id="tleTitle">Edit timeline</div>
+      <div class="sh-div"></div>
+      <button class="tle-btn" id="tleAdd" data-click="timelineEditPick" data-args='["add"]'>Add missed event</button>
+      <button class="tle-btn" id="tleReview" data-click="timelineEditPick" data-args='["review"]'>Review scores</button>
+      <button class="sh-cancel" id="tleCancel" data-click="closeOvl" data-args='["ovl-tl-edit"]'>Cancel</button>
     </div>
   </div>
   <div class="ovl" id="ovl-checks" role="dialog" aria-modal="true" aria-labelledby="checksTitle">

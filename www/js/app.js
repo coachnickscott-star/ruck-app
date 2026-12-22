@@ -1154,8 +1154,9 @@ function maybeOfferAlerts() {
 function syncMatchUI() {
   if (!M) return;
   const ph = M.phase, running = ph === 'running', live = ph === 'running' || ph === 'paused';
-  ['quickFor','quickAg','penFor','penAg','dropFor','dropAg'].forEach(id => { $(id).disabled = !live; });
-  show('matchTools', ph !== 'ready' && !M.viewOnly, 'flex');
+  ['quickFor','quickAg','goalFor','goalAg'].forEach(id => { $(id).disabled = !live; });
+  if (!live && PNL.goal) PNL.goal = null;
+  gset('tlEdit', 'hidden', ph === 'ready' || !!M.viewOnly);
   renderScoring();
   const main = $('mainBtn'); main.innerHTML = running ? PAUSE_ICON : '▶'; main.setAttribute('aria-label', running ? 'Pause clock' : (ph === 'ready' ? 'Start match' : 'Resume clock'));
   main.disabled = !(ph === 'ready' || live); main.classList.toggle('ready', ph === 'ready');   // halo only before kick-off
@@ -1170,7 +1171,7 @@ function syncMatchUI() {
   const ft = ph === 'fulltime'; gcls('ftBanner', ft ? 'add' : 'remove', 'show');
   document.querySelector('.timer-ctrls').style.display = ft ? 'none' : ''; document.querySelector('.scoring-card').style.display = ft ? 'none' : '';
   if (ft) gset('ftScore', 'textContent', scoreLine());
-  show('matchShareBtn', true); show('adjustClockBtn', ph === 'paused' || ph === 'running', 'inline-block');
+  show('matchShareBtn', true); gset('clockTap', 'disabled', !live);
   updScore(); updUndo(); updClock(Date.now(), true); renderCards(true);
   if (S._recovering) { updClock(M.lastSeenAt, true); return; }
   if (live) startUiTimer(); else stopUiTimer();
@@ -1205,7 +1206,7 @@ function tlRows(evs, editable) {
 // clock, half, yellow cards) never leaves the screen. Every step is derived from the saved event (engine.stepOf), so a
 // lock, a call, a force-quit or a Lock Screen tap can never lose progress.
 // ════════════════════════════════════════════════════════
-const PNL = { id: null, kind: 'try', armedUntil: 0, touchedAt: 0, kickerSel: undefined, forced: null, sig: '' };
+const PNL = { goal: null, id: null, kind: 'try', armedUntil: 0, touchedAt: 0, kickerSel: undefined, forced: null, sig: '' };
 const _fired = {}, _lastTap = {};
 let _undo = null, _undoT = null, _clockSig = '', _chipSig = '';
 const UNDO_MS = 8000;
@@ -1222,7 +1223,7 @@ function needsReview(e) { return !!E.stepOf(e); }
 
 function openPanel(id, kind, forced) {
   if (!M || !findEv(id)) return;
-  PNL.id = id; PNL.kind = kind || 'try'; PNL.kickerSel = undefined; PNL.forced = forced || null; PNL.sig = ''; rearm();
+  PNL.goal = null; PNL.id = id; PNL.kind = kind || 'try'; PNL.kickerSel = undefined; PNL.forced = forced || null; PNL.sig = ''; rearm();
   const ev = findEv(id); if (ev.type === 'pengoal' || ev.type === 'dropgoal') PNL.kind = 'kick';
   if (ev.deferred) { E.deferStep(M, id, false); persistMatch(); }
   renderScoring();
@@ -1245,15 +1246,18 @@ function clockText(rem) { return rem > 0 ? fmtMs(Math.ceil(rem / 1000) * 1000) :
 function renderScoring() {
   if (!M) return;
   const count = M.evs.filter(needsReview).length;
-  gset('reviewScores', 'textContent', count ? 'Review scores (' + count + ')' : 'Review scores');
-  ['For', 'Ag'].forEach((id, i) => { const name = i ? M.opp : M.myTeam; [['quick', 'try'], ['pen', 'penalty goal'], ['drop', 'drop goal']].forEach(([prefix, label]) => { const b = $(prefix + id); if (b) b.setAttribute('aria-label', 'Add ' + label + ' for ' + name); }); });
-  renderPanel(); renderOutstanding(); tickConversion(Date.now(), true);
+  const bd = $('tlEditBadge'), ed = $('tlEdit');
+  if (bd) { bd.hidden = !count; bd.textContent = count ? '(' + count + ')' : ''; }
+  if (ed) ed.setAttribute('aria-label', count ? 'Edit timeline, ' + count + ' outstanding' : 'Edit timeline');
+  gset('tleReview', 'textContent', count ? 'Review scores (' + count + ')' : 'Review scores');
+  ['For', 'Ag'].forEach((id, i) => { const name = i ? M.opp : M.myTeam; [['quick', 'try'], ['goal', 'penalty or drop goal']].forEach(([prefix, label]) => { const b = $(prefix + id); if (b) b.setAttribute('aria-label', 'Add ' + label + ' for ' + name); }); });
+  renderPanel(); renderGoalPanel(); renderOutstanding(); tickConversion(Date.now(), true);
 }
 
 function renderPanel() {
   const el = $('scorePanel'), page = $('pg-match'); if (!el || !page) return;
   const ev = M && findEv(PNL.id), stage = ev && panelStage(ev);
-  if (!ev || !stage) { PNL.id = null; el.hidden = true; page.classList.remove('scoring'); return; }
+  if (!ev || !stage) { PNL.id = null; el.hidden = true; if (!PNL.goal) page.classList.remove('scoring'); return; }
   const side = ev.side, team = sideName(side), isTry = PNL.kind === 'try', ask = askPlayers(side);
   const designated = E.designatedKickers(M, side), auto = E.autoKicker(M, side);
   const sig = [ev.id, stage, ev.conv, ev.scorer, ev.kickerPending, PNL.kickerSel, ask, designated.length].join('|');
@@ -1293,8 +1297,9 @@ function renderPanel() {
 function buildKickerGrid(side, ev) {
   const designated = E.designatedKickers(M, side), sq = squadFor(side);
   const onPick = n => { if (panelGuard()) panelPickKicker(n); };
-  buildPlayerGrid('kickerGrid', designated.length ? designated : sq, onPick);
-  if (designated.length && sq.length !== designated.length) {
+  const dropGoal = ev && ev.type === 'dropgoal';   // a drop goal may come from any player, so the whole squad is offered at once
+  buildPlayerGrid('kickerGrid', designated.length && !dropGoal ? designated : sq, onPick);
+  if (designated.length && !dropGoal && sq.length !== designated.length) {
     const g = $('kickerGrid'), more = document.createElement('button'); more.type = 'button'; more.className = 'sc-btn sp-more'; more.textContent = 'Other players';
     more.onclick = () => { if (!panelGuard()) return; buildPlayerGrid('kickerGrid', sq.length ? sq : null, onPick); }; g.appendChild(more);
   }
@@ -1349,7 +1354,7 @@ function panelReturn() {
 }
 /** After a lock / call / relaunch / Lock Screen tap: reopen the newest unfinished try that was NOT deliberately set aside. */
 function resumeWorkflow() {
-  if (!M || M.viewOnly || S._recovering || PNL.id || M.phase === 'fulltime' || M.phase === 'ready') return;
+  if (!M || M.viewOnly || S._recovering || PNL.id || PNL.goal || M.phase === 'fulltime' || M.phase === 'ready') return;
   if (document.querySelector('.ovl.show, .dlg.show')) return;
   const o = E.nextInterrupted(M, Date.now()); if (o) openPanel(o.id, 'try');
 }
@@ -1419,22 +1424,53 @@ function undoFromBar() {
 
 // ── one-tap scoring ──
 function quickTry(side) {
-  if (!canScore() || S._recovering || PNL.id || !tapOk('try' + side)) return;
+  if (!canScore() || S._recovering || PNL.id || PNL.goal || !tapOk('try' + side)) return;
   const r = E.startTry(M, { side, askScorer: askPlayers(side) }, Date.now(), U.newId('op'));
   if (!r.ok || r.duplicate) return;
   afterChange(); NATIVE.haptic.success();                       // confirmation: the five points are already saved
   openPanel(r.event.id, 'try'); showUndoBar('Try recorded · ' + sideName(side) + ' +5', r.event.id, 'seq');
 }
-function quickKick(side, type) {
-  if (!canScore() || S._recovering || PNL.id || !tapOk(type + side)) return;
-  const kicker = askPlayers(side) ? E.autoKicker(M, side) : null;
-  const r = E.recordKick(M, { side, type, kicker }, Date.now(), U.newId('op')); if (!r.ok || r.duplicate) return;
+/** "+ Goal": nothing is scored yet. The coach picks penalty or drop goal; the minute of THIS tap becomes the event time. */
+function openGoal(side) {
+  if (!canScore() || S._recovering || PNL.id || PNL.goal || !tapOk('goal' + side)) return;
+  PNL.goal = { side, at: Date.now(), armedUntil: Date.now() + armMs() };
+  renderGoalPanel();
+}
+function renderGoalPanel() {
+  const el = $('goalPanel'), page = $('pg-match'); if (!el || !page) return;
+  if (PNL.goal && (!M || !canScore())) PNL.goal = null;
+  if (!PNL.goal) { if (!el.hidden) { el.hidden = true; if (!PNL.id) page.classList.remove('scoring'); } return; }
+  const wasHidden = el.hidden; el.hidden = false; page.classList.add('scoring');
+  if (wasHidden) {
+    gset('gpTitle', 'textContent', sideName(PNL.goal.side) + ' · Goal');
+    const h = $('gpTitle'); try { h.focus({ preventScroll: true }); } catch (e) { /* ignore */ }
+    announce(sideName(PNL.goal.side) + ' goal. Choose penalty goal or drop goal.');
+    if (page.scrollTo) { try { page.scrollTo(0, 0); } catch (e) { page.scrollTop = 0; } }
+  }
+}
+function goalCancel() {
+  if (!PNL.goal) return; const side = PNL.goal.side; PNL.goal = null; renderGoalPanel();
+  const b = $(side === 'for' ? 'goalFor' : 'goalAg'); if (b && !b.disabled && b.focus) { try { b.focus({ preventScroll: true }); } catch (e) { /* ignore */ } }
+}
+function goalPick(type) {
+  const g = PNL.goal; if (!g || (type !== 'pengoal' && type !== 'dropgoal')) return;
+  if (armMs() && Date.now() < g.armedUntil) return;      // the second half of a double tap on "+ Goal" can never choose a type
+  PNL.goal = null; renderGoalPanel();                    // cleared first: a second tap on the same option cannot score again
+  recordGoal(g.side, type, g.at);
+}
+function recordGoal(side, type, at) {
+  if (!canScore() || S._recovering || PNL.id) return;
+  const kicker = askPlayers(side) && type === 'pengoal' ? E.autoKicker(M, side) : null;   // drop goals: any player may have kicked it, so no designated-kicker default
+  const r = E.recordKick(M, { side, type, kicker }, at, U.newId('op')); if (!r.ok || r.duplicate) return;
   if (askPlayers(side) && !kicker) r.event.kickerPending = true;
   afterChange(); NATIVE.haptic.success();
   const label = (type === 'pengoal' ? 'Penalty goal' : 'Drop goal') + ' · ' + sideName(side) + ' +3';
   showUndoBar(label, r.event.id, 'event');
   if (askPlayers(side) && !kicker) openPanel(r.event.id, 'kick');   // points are already saved; the kicker is optional (Skip / Return)
 }
+// Timeline "Edit": the two administrative actions live here instead of permanent buttons under the scoreboard.
+function openTimelineEdit() { if (!M || M.phase === 'ready' || M.viewOnly) return; renderScoring(); openOvl('ovl-tl-edit'); }
+function timelineEditPick(which) { closeOvl('ovl-tl-edit'); if (which === 'add') addMissedScore(); else reviewScores(); }
 
 function reviewScores() {
   if (!M) return;
@@ -1994,7 +2030,7 @@ const MARKUP_ACTIONS = {
   deleteMatch,
   deleteTeam,
   editTeamFromOptions,
-  quickTry, quickKick, reviewScores, addMissedScore, unknownScorer,
+  quickTry, openGoal, goalPick, goalCancel, openTimelineEdit, timelineEditPick, reviewScores, addMissedScore, unknownScorer,
   panelResolve, panelPenaltyTry, panelSkip, panelReturn, panelChangeScorer, panelChangeKicker, undoFromBar, openOutstanding, onToggleRecordOpp,
   evOptConv,
   evOptDelete,
@@ -2073,6 +2109,7 @@ document.addEventListener('submit', e => dispatchMarkup('submit', e));
 // role="button" elements that are not real buttons must work from the keyboard / VoiceOver activation too
 document.addEventListener('keydown', e => {
   if (e.key === 'Escape' && PNL.id && !document.querySelector('.ovl.show, .dlg.show')) { e.preventDefault(); panelReturn(); return; }
+  if (e.key === 'Escape' && PNL.goal && !document.querySelector('.ovl.show, .dlg.show')) { e.preventDefault(); goalCancel(); return; }
   if ((e.key !== 'Enter' && e.key !== ' ') || !e.target.matches) return;
   if (e.target.matches('[role="button"][tabindex]:not(button)')) { e.preventDefault(); e.target.click(); }
 });

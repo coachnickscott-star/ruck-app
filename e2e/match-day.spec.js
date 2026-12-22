@@ -12,12 +12,13 @@ const kicker = (page, num = 10, name = 'Ann Kick') => page.evaluate(([n, nm]) =>
 test.beforeEach(async ({ page, signedIn }) => { await openHome(page); });
 
 test.describe('normal match screen', () => {
-  test('symmetrical two-column controls: Try ≥ 56, Penalty goal ≥ 48, Drop goal least prominent ≥ 44; no horizontal scroll; long names do not break it', async ({ page }, info) => {
+  test('symmetrical two-column controls: Try ≥ 56, + Goal ≥ 48 and visually secondary; no horizontal scroll; long names do not break it', async ({ page }, info) => {
     await ui.startMatch(page, { home: 'Windsor Rugby Football Club Second XV Vets', away: 'Chinnor Rugby Club Fourth XV Development' }); await ui.play(page);
-    const [tf, ta, pf, pa, df, da] = await Promise.all(['#quickFor', '#quickAg', '#penFor', '#penAg', '#dropFor', '#dropAg'].map(s => size(page, s)));
-    expect(tf.h).toBeGreaterThanOrEqual(56); expect(ta.h).toBeGreaterThanOrEqual(56); expect(pf.h).toBeGreaterThanOrEqual(48); expect(df.h).toBeGreaterThanOrEqual(44);
-    expect(df.h).toBeLessThan(tf.h); expect(df.h).toBeLessThanOrEqual(pf.h);                          // drop goal is the least prominent
-    expect(Math.abs(tf.w - ta.w)).toBeLessThanOrEqual(1); expect(Math.abs(tf.y - ta.y)).toBeLessThanOrEqual(1); expect(Math.abs(df.y - da.y)).toBeLessThanOrEqual(1);   // symmetrical
+    const [tf, ta, gf, ga] = await Promise.all(['#quickFor', '#quickAg', '#goalFor', '#goalAg'].map(s => size(page, s)));
+    expect(tf.h).toBeGreaterThanOrEqual(56); expect(ta.h).toBeGreaterThanOrEqual(56); expect(gf.h).toBeGreaterThanOrEqual(44); expect(ga.h).toBeGreaterThanOrEqual(44);
+    expect(gf.h).toBeLessThan(tf.h);                                                                   // Goal is secondary to Try
+    expect(Math.abs(tf.w - ta.w)).toBeLessThanOrEqual(1); expect(Math.abs(tf.y - ta.y)).toBeLessThanOrEqual(1); expect(Math.abs(gf.y - ga.y)).toBeLessThanOrEqual(1); expect(Math.abs(gf.w - ga.w)).toBeLessThanOrEqual(1);   // symmetrical
+    await expect(page.locator('#penFor, #dropFor, #adjustClockBtn, #missedScore, #reviewScores')).toHaveCount(0);
     expect(await overflowX(page)).toBe(0);
     for (const s of ['#scoreMyName', '#scoreOppName']) expect(await page.locator(s).evaluate(e => e.scrollWidth <= e.clientWidth + 1 || getComputedStyle(e).textOverflow === 'ellipsis')).toBe(true);
     await page.locator('#ycBtn').click(); await ui.pickTeam(page, 'for'); await ui.pickPlayer(page, 'whoGrid', 3);
@@ -49,14 +50,14 @@ test.describe('scoreboard stays visible while scoring', () => {
 });
 
 test.describe('measured interaction counts', () => {
-  test('converted home try = 3 taps with a single designated kicker; opposition penalty and drop goal = 1 tap; penalty try = 2 taps', async ({ page }) => {
+  test('converted home try = 3 taps with a single designated kicker; opposition penalty and drop goal = 2 taps; penalty try = 2 taps', async ({ page }) => {
     await ui.startMatch(page); await ui.play(page); await kicker(page, 10);
     let taps = 0; const tap = async s => { taps++; await page.locator(s).click(); };
     await tap('#quickFor'); await tap('#scorerGrid button[aria-label^="Number 9 "]'); await tap('#spMade');
     expect(taps).toBe(3); expect(await ui.score(page)).toEqual(['7', '0']); await expect(page.locator('#scorePanel')).toBeHidden();
     await expect(page.locator('#tlBody')).toContainText('Conversion by Ann Kick (#10)');            // kicker filled in automatically
-    taps = 0; await tap('#penAg'); expect(taps).toBe(1); await expect(page.locator('#scorePanel')).toBeHidden(); expect(await ui.score(page)).toEqual(['7', '3']);
-    taps = 0; await tap('#dropAg'); expect(taps).toBe(1); expect(await ui.score(page)).toEqual(['7', '6']);
+    taps = 0; await tap('#goalAg'); await tap('#gpPen'); expect(taps).toBe(2); await expect(page.locator('#scorePanel')).toBeHidden(); expect(await ui.score(page)).toEqual(['7', '3']);
+    taps = 0; await tap('#goalAg'); await tap('#gpDrop'); expect(taps).toBe(2); expect(await ui.score(page)).toEqual(['7', '6']);
     taps = 0; await tap('#quickFor'); await tap('#spPenTry'); expect(taps).toBe(2); expect(await ui.score(page)).toEqual(['14', '6']);   // 7 only: never 5 + 7
     expect(await page.evaluate(() => M.evs.filter(e => e.type === 'try').length)).toBe(1);
     await expect(page.locator('#outList .out-chip')).toHaveCount(0);                                  // nothing left outstanding; no Review Scores needed
@@ -128,7 +129,7 @@ test.describe('interruptions', () => {
 
 test.describe('undo', () => {
   test('P: the temporary UNDO bar reverses the whole converted try (and says so); the permanent Undo reverses one event; unrelated events survive', async ({ page }) => {
-    await ui.startMatch(page); await ui.play(page); await page.locator('#penAg').click(); await expect(page.locator('#undoBar')).toContainText('Penalty goal');
+    await ui.startMatch(page); await ui.play(page); await ui.goal(page, 'against', 'pengoal'); await expect(page.locator('#undoBar')).toContainText('Penalty goal');
     await ui.tryScore(page, 'for', 4, 'made', 10); expect(await ui.score(page)).toEqual(['7', '3']);
     await expect(page.locator('#undoBar')).toBeVisible(); await expect(page.locator('#undoBar')).toContainText('try + conversion'); expect((await size(page, '#undoBarB')).h).toBeGreaterThanOrEqual(44);
     await page.locator('#undoBarB').click(); expect(await ui.score(page)).toEqual(['0', '3']); await expect(page.locator('#undoBar')).toBeHidden();
@@ -136,7 +137,7 @@ test.describe('undo', () => {
     await ui.tryScore(page, 'for', 4, 'made', 10); await page.locator('#undoBtn').click(); expect(await ui.score(page)).toEqual(['5', '3']);   // permanent undo: ONE event (the conversion)
   });
   test('the undo bar disappears by itself after about eight seconds', async ({ page }) => {
-    await page.clock.install(); await ui.startMatch(page); await ui.play(page); await page.locator('#penAg').click(); await expect(page.locator('#undoBar')).toBeVisible();
+    await page.clock.install(); await ui.startMatch(page); await ui.play(page); await ui.goal(page, 'against', 'pengoal'); await expect(page.locator('#undoBar')).toBeVisible();
     await page.clock.fastForward(8500); await expect(page.locator('#undoBar')).toBeHidden();
   });
 });

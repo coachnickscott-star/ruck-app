@@ -145,7 +145,8 @@ const ui = {
     if (conv !== 'none' && await page.locator('#kickerGrid').isVisible()) await ui.pickPlayer(page, 'kickerGrid', kicker);
     await base.expect(page.locator('#scorePanel')).toBeHidden();
   },
-  async penaltyGoal(page, side, kicker) { await page.locator(side === 'for' ? '#penFor' : '#penAg').click(); if (await page.locator('#kickerGrid').isVisible()) await ui.pickPlayer(page, 'kickerGrid', kicker); },
+  async goal(page, side, type = 'pengoal') { await page.locator(side === 'for' ? '#goalFor' : '#goalAg').click(); await base.expect(page.locator('#goalPanel')).toBeVisible(); await page.locator(type === 'pengoal' ? '#gpPen' : '#gpDrop').click(); await base.expect(page.locator('#goalPanel')).toBeHidden(); },
+  async penaltyGoal(page, side, kicker) { await ui.goal(page, side, 'pengoal'); if (await page.locator('#kickerGrid').isVisible()) await ui.pickPlayer(page, 'kickerGrid', kicker); },
   async yellowCard(page, side, n) { await page.locator('#ycBtn').click(); await ui.pickTeam(page, side); await ui.pickPlayer(page, 'whoGrid', n); },
   async score(page) { return [await page.locator('#scoreFor').innerText(), await page.locator('#scoreAg').innerText()]; },
   async confirm(page) { await page.locator('#cfmOk').click(); },

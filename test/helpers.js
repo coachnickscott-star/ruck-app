@@ -82,8 +82,10 @@ function scoreTry(b, side, o = {}) {
 }
 function penTry(b, side) { b.click(side === 'for' ? 'quickFor' : 'quickAg'); arm(b); b.click('spPenTry'); arm(b); }
 /** Penalty / drop goal. Home with several (or no) designated kickers opens the kicker step. */
+/** + Goal → choose Penalty goal / Drop goal (the choice panel ignores taps for 350 ms) → the points are recorded. */
+function pickGoal(b, side, type) { b.click(side === 'for' ? 'goalFor' : 'goalAg'); arm(b); b.click(type === 'pengoal' ? 'gpPen' : 'gpDrop'); }
 function kick(b, side, type, kicker) {
-  b.click((type === 'pengoal' ? 'pen' : 'drop') + (side === 'for' ? 'For' : 'Ag'));
+  pickGoal(b, side, type);
   if (panelOpen(b)) { arm(b); if (kicker) playerBtn(b, 'kickerGrid', kicker).click(); else b.click('spSkip'); }
   arm(b);
 }
@@ -188,4 +190,4 @@ function fakeNative(perm = 'prompt') {
 }
 const flush = async (n = 6) => { for (let i = 0; i < n; i++) await new Promise(r => setTimeout(r, 5)); };
 
-module.exports = { arm, panelOpen, scoreTry, penTry, kick, makeNet, fakeLib, fakeCapacitor, fakeNative, flush, boot, text, playerBtn, startQuick, confirmYes, signedInSeed, fakeSession, AUTH_KEY, T0, MIN, WWW };
+module.exports = { arm, panelOpen, scoreTry, penTry, kick, pickGoal, makeNet, fakeLib, fakeCapacitor, fakeNative, flush, boot, text, playerBtn, startQuick, confirmYes, signedInSeed, fakeSession, AUTH_KEY, T0, MIN, WWW };

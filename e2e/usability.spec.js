@@ -84,7 +84,7 @@ test.describe('small-screen layout', () => {
   test('the whole scoring grid and Undo are on screen without scrolling while the clock runs (even on an iPhone SE)', async ({ page, signedIn }) => {
     await openHome(page); await ui.startMatch(page); await ui.play(page);
     const vh = page.viewportSize().height;
-    for (const id of ['#quickFor', '#quickAg', '#penFor', '#penAg', '#dropFor', '#dropAg', '#undoBtn', '#ycBtn', '#mainBtn', '#halfBtn']) {
+    for (const id of ['#quickFor', '#quickAg', '#goalFor', '#goalAg', '#undoBtn', '#ycBtn', '#mainBtn', '#halfBtn']) {
       const b = await page.locator(id).boundingBox(); expect(b.y + b.height, id + ' bottom edge').toBeLessThanOrEqual(vh);
     }
   });
@@ -112,7 +112,7 @@ test.describe('accidental presses', () => {
   });
   test('Undo is separated from the scoring grid by a dead zone so a thumb that misses "Penalty try" does not undo', async ({ page }) => {
     await ui.startMatch(page); await ui.play(page);
-    const a = await page.locator('#dropAg').boundingBox(), u = await page.locator('#undoBtn').boundingBox();
+    const a = await page.locator('#goalAg').boundingBox(), u = await page.locator('#undoBtn').boundingBox();
     expect(u.y - (a.y + a.height)).toBeGreaterThanOrEqual(8);
   });
   test('the scoring panel ignores a ghost second tap that lands on it right after it opens, but not a deliberate tap', async ({ page }) => {
