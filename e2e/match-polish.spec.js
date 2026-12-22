@@ -20,12 +20,12 @@ test.describe('live match polish', () => {
     expect(await anim(page)).toBe('none'); expect(await page.locator('#mainBtn').evaluate(el => getComputedStyle(el).boxShadow)).toContain('0px 0px 0px 6px');
   });
 
-  test('undo shows a clean SVG icon with the contextual text; the button is still ≥44pt and its name is just the text', async ({ page }) => {
-    await ui.startMatch(page); await ui.play(page); await expect(page.locator('#undoBtn svg.undo-ic')).toBeVisible();
-    await ui.tryScore(page, 'for', 4, 'none'); await expect(page.locator('#undoBtn .undo-tx')).toHaveText(/^Undo last event · Try/);
-    const box = await page.locator('#undoBtn').boundingBox(); expect(box.height).toBeGreaterThanOrEqual(44);
-    expect((await page.locator('#undoBtn').innerText()).trim()).toMatch(/^Undo last event · Try/);
-    await page.locator('#undoBtn').click(); await expect(page.locator('#undoBtn .undo-tx')).toHaveText('Undo last event');
+  test('no permanent Undo strip; Edit → Undo last event names the event, is ≥44pt and has a clear accessible name', async ({ page }) => {
+    await ui.startMatch(page); await ui.play(page); await expect(page.locator('#undoBtn')).toHaveCount(0); await expect(page.locator('.scoring-card')).toHaveCount(0);
+    await ui.tryScore(page, 'for', 4, 'none'); await page.locator('#tlEdit').click();
+    await expect(page.locator('#tleUndo')).toHaveText(/^Undo last event · Try/); const box = await page.locator('#tleUndo').boundingBox(); expect(box.height).toBeGreaterThanOrEqual(44);
+    await expect(page.locator('#tleUndo')).toHaveAttribute('aria-label', /^Undo last event: Try/);
+    await page.locator('#tleUndo').click(); await page.locator('#tlEdit').click(); await expect(page.locator('#tleUndo')).toHaveText('Undo last event'); await expect(page.locator('#tleUndo')).toBeDisabled();
   });
 });
 

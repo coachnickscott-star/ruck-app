@@ -81,10 +81,10 @@ for (const scheme of ['light', 'dark']) {
 }
 
 test.describe('small-screen layout', () => {
-  test('the whole scoring grid and Undo are on screen without scrolling while the clock runs (even on an iPhone SE)', async ({ page, signedIn }) => {
+  test('the whole scoring grid is on screen without scrolling while the clock runs (even on an iPhone SE)', async ({ page, signedIn }) => {
     await openHome(page); await ui.startMatch(page); await ui.play(page);
     const vh = page.viewportSize().height;
-    for (const id of ['#quickFor', '#quickAg', '#goalFor', '#goalAg', '#undoBtn', '#ycBtn', '#mainBtn', '#halfBtn']) {
+    for (const id of ['#quickFor', '#quickAg', '#goalFor', '#goalAg', '#ycBtn', '#mainBtn', '#halfBtn']) {
       const b = await page.locator(id).boundingBox(); expect(b.y + b.height, id + ' bottom edge').toBeLessThanOrEqual(vh);
     }
   });
@@ -110,10 +110,11 @@ test.describe('accidental presses', () => {
     await expect(page.locator('#htBanner')).not.toHaveClass(/show/);
     await page.locator('#pg-match .nb').first().click(); await expect(page.locator('#dlg-leave')).toHaveClass(/show/);
   });
-  test('Undo is separated from the scoring grid by a dead zone so a thumb that misses "Penalty try" does not undo', async ({ page }) => {
-    await ui.startMatch(page); await ui.play(page);
-    const a = await page.locator('#goalAg').boundingBox(), u = await page.locator('#undoBtn').boundingBox();
-    expect(u.y - (a.y + a.height)).toBeGreaterThanOrEqual(8);
+  test('the temporary Undo score notice never covers the scoring buttons (it sits below them) and is the only live undo', async ({ page }) => {
+    await ui.startMatch(page); await ui.play(page); await expect(page.locator('#undoBtn')).toHaveCount(0);
+    await page.locator('#quickFor').click(); await page.locator('#spReturn').click(); await expect(page.locator('#undoBar')).toBeVisible();
+    const bar = await page.locator('#undoBar').boundingBox();
+    for (const id of ['#quickFor', '#quickAg', '#goalFor', '#goalAg']) { const r = await page.locator(id).boundingBox(); expect(r.y + r.height, id + ' ends above the Undo notice').toBeLessThanOrEqual(bar.y); }
   });
   test('the scoring panel ignores a ghost second tap that lands on it right after it opens, but not a deliberate tap', async ({ page }) => {
     // the guard is test-disabled by default; here we re-enable it by reloading with it on

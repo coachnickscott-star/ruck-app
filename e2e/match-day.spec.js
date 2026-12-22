@@ -34,7 +34,7 @@ test.describe('scoreboard stays visible while scoring', () => {
     await page.locator('#quickFor').click(); await expect(page.locator('#scorePanel')).toBeVisible();
     for (const s of keep) expect(await inView(page, s), 'scorer step: ' + s).toBe(true);
     expect(await overflowX(page)).toBe(0); expect(await page.locator('.ovl.show').count()).toBe(0);
-    await expect(page.locator('#scorerGrid button')).toHaveCount(23); await expect(page.locator('#scorerGrid')).toContainText('Sam Hill');
+    await expect(page.locator('#scorerGrid button')).toHaveCount(25); await expect(page.locator('#scorerGrid .sc-unk')).toHaveCount(1); await expect(page.locator('#scorerGrid .sc-nm')).toHaveCount(0);   // 1–23, Other, Unknown; numbers only
     await shot(page, '02-scorer-selection', info);
     await ui.pickPlayer(page, 'scorerGrid', 9);
     for (const s of keep) expect(await inView(page, s), 'conversion step: ' + s).toBe(true);
@@ -50,30 +50,34 @@ test.describe('scoreboard stays visible while scoring', () => {
 });
 
 test.describe('measured interaction counts', () => {
-  test('converted home try = 3 taps with a single designated kicker; opposition penalty and drop goal = 2 taps; penalty try = 2 taps', async ({ page }) => {
+  test('converted home try = 3 taps with a single designated kicker; opposition penalty and drop goal = 2 taps + kicker number or Unknown; penalty try = 2 taps', async ({ page }) => {
     await ui.startMatch(page); await ui.play(page); await kicker(page, 10);
     let taps = 0; const tap = async s => { taps++; await page.locator(s).click(); };
     await tap('#quickFor'); await tap('#scorerGrid button[aria-label^="Number 9 "]'); await tap('#spMade');
     expect(taps).toBe(3); expect(await ui.score(page)).toEqual(['7', '0']); await expect(page.locator('#scorePanel')).toBeHidden();
     await expect(page.locator('#tlBody')).toContainText('Conversion by Ann Kick (#10)');            // kicker filled in automatically
-    taps = 0; await tap('#goalAg'); await tap('#gpPen'); expect(taps).toBe(2); await expect(page.locator('#scorePanel')).toBeHidden(); expect(await ui.score(page)).toEqual(['7', '3']);
-    taps = 0; await tap('#goalAg'); await tap('#gpDrop'); expect(taps).toBe(2); expect(await ui.score(page)).toEqual(['7', '6']);
+    taps = 0; await tap('#goalAg'); await tap('#gpPen'); expect(taps).toBe(2); expect(await ui.score(page)).toEqual(['7', '3']);   // points are in after two taps…
+    await expect(page.locator('#scorePanel')).toBeVisible(); await tap('#kickerGrid .sc-unk'); expect(taps).toBe(3); await expect(page.locator('#scorePanel')).toBeHidden();   // …the opposition kicker number (or Unknown) is the optional third
+    taps = 0; await tap('#goalAg'); await tap('#gpDrop'); expect(taps).toBe(2); expect(await ui.score(page)).toEqual(['7', '6']); await tap('#kickerGrid .sc-unk');
     taps = 0; await tap('#quickFor'); await tap('#spPenTry'); expect(taps).toBe(2); expect(await ui.score(page)).toEqual(['14', '6']);   // 7 only: never 5 + 7
     expect(await page.evaluate(() => M.evs.filter(e => e.type === 'try').length)).toBe(1);
     await expect(page.locator('#outList .out-chip')).toHaveCount(0);                                  // nothing left outstanding; no Review Scores needed
   });
-  test('opposition try: five points at once, conversion offered, no player details asked; its penalty-try option is on the conversion step', async ({ page }, info) => {
+  test('opposition try follows the same workflow with no team sheet: default 1–23 grid, conversion, kicker number; penalty try is on the scorer step', async ({ page }, info) => {
     await ui.startMatch(page); await ui.play(page);
-    await page.locator('#quickAg').click(); expect(await ui.score(page)).toEqual(['0', '5']);
-    await expect(page.locator('#spTitle')).toContainText('conversion'); await expect(page.locator('#scorerGrid')).toBeHidden(); await expect(page.locator('#spKicker')).toBeHidden();
-    await expect(page.locator('#spPenTry')).toBeVisible(); await page.locator('#spMade').click(); expect(await ui.score(page)).toEqual(['0', '7']);
-    await expect(page.locator('#scorePanel')).toBeHidden(); await expect(page.locator('#outList .out-chip')).toHaveCount(0);  // omitted opposition players are not "incomplete"
-    await page.locator('#quickAg').click(); await page.locator('#spPenTry').click(); expect(await ui.score(page)).toEqual(['0', '14']);
+    let taps = 0; const tap = async s => { taps++; await page.locator(s).click(); };
+    await tap('#quickAg'); expect(await ui.score(page)).toEqual(['0', '5']);
+    await expect(page.locator('#spTitle')).toContainText('Who scored'); await expect(page.locator('#scorerGrid button')).toHaveCount(25); await expect(page.locator('#spPenTry')).toBeVisible();
+    await tap('#scorerGrid button:text-is("14")'); await expect(page.locator('#spChangeScorer')).toHaveText('Try · #14 · Change');
+    await shot(page, '02b-opposition-scorer', info);
+    await tap('#spMade'); await expect(page.locator('#kickerGrid')).toBeVisible(); await tap('#kickerGrid button:text-is("10")');
+    expect(taps).toBe(4); expect(await ui.score(page)).toEqual(['0', '7']);                          // try, scorer, conversion, kicker
+    await expect(page.locator('#scorePanel')).toBeHidden(); await expect(page.locator('#outList .out-chip')).toHaveCount(0); await expect(page.locator('#tlBody')).toContainText('Try by #14'); await expect(page.locator('#tlBody')).toContainText('Conversion by #10');
+    taps = 0; await tap('#quickAg'); await tap('#spPenTry'); expect(taps).toBe(2); expect(await ui.score(page)).toEqual(['0', '14']); await expect(page.locator('#outList .out-chip')).toHaveCount(0);
     await shot(page, '06-penalty-try-workflow', info);
   });
-  test('"Record opposition players" ON uses the full workflow for both teams', async ({ page }) => {
-    await page.evaluate(() => onToggleRecordOpp(true)); await ui.startMatch(page); await ui.play(page);
-    await page.locator('#quickAg').click(); await expect(page.locator('#spTitle')).toContainText('Who scored'); await expect(page.locator('#scorerGrid button')).toHaveCount(23);
+  test('there is no "Record opposition players" setting any more', async ({ page }) => {
+    await expect(page.locator('#setRecordOpp')).toHaveCount(0); await expect(page.getByText('Record opposition players')).toHaveCount(0);
   });
 });
 
@@ -104,11 +108,11 @@ test.describe('interruptions', () => {
   });
   test('R/S: several outstanding events, two quick scores and simultaneous yellow cards stay separate', async ({ page }) => {
     await ui.startMatch(page); await ui.play(page);
-    await ui.tryScore(page, 'for', 4, 'later'); await ui.tryScore(page, 'against', 0, 'later'); await ui.tryScore(page, 'for', 6, 'later');
+    await ui.tryScore(page, 'for', 4, 'later'); await ui.tryScore(page, 'against', 12, 'later'); await ui.tryScore(page, 'for', 6, 'later');
     await expect(page.locator('#outList .out-chip')).toHaveCount(3); expect(await ui.score(page)).toEqual(['10', '5']);
     await ui.yellowCard(page, 'for', 3); await ui.yellowCard(page, 'for', 5); await ui.yellowCard(page, 'against', 2);
     await expect(page.locator('#ycPillsFor .yc-pill')).toHaveCount(2); await expect(page.locator('#ycPillsAg .yc-pill')).toHaveCount(1);
-    await page.locator('#outList .out-chip').first().click(); await page.locator('#spMade').click(); await page.locator('#kickerGrid button').first().click();
+    await page.locator('#outList .out-chip').first().click(); await page.locator('#spMade').click(); await ui.pickPlayer(page, 'kickerGrid', 10);
     expect(await ui.score(page)).toEqual(['12', '5']); await expect(page.locator('#outList .out-chip')).toHaveCount(2);
   });
   test('K: unlocking after the deadline keeps the try pending — never auto-missed, score unchanged, actual result can still be recorded', async ({ page }) => {
@@ -129,12 +133,12 @@ test.describe('interruptions', () => {
 
 test.describe('undo', () => {
   test('P: the temporary UNDO bar reverses the whole converted try (and says so); the permanent Undo reverses one event; unrelated events survive', async ({ page }) => {
-    await ui.startMatch(page); await ui.play(page); await ui.goal(page, 'against', 'pengoal'); await expect(page.locator('#undoBar')).toContainText('Penalty goal');
+    await ui.startMatch(page); await ui.play(page); await ui.goal(page, 'against', 'pengoal'); await expect(page.locator('#undoBar')).toContainText('Penalty goal'); await ui.unknown(page, 'kickerGrid');
     await ui.tryScore(page, 'for', 4, 'made', 10); expect(await ui.score(page)).toEqual(['7', '3']);
     await expect(page.locator('#undoBar')).toBeVisible(); await expect(page.locator('#undoBar')).toContainText('try + conversion'); expect((await size(page, '#undoBarB')).h).toBeGreaterThanOrEqual(44);
     await page.locator('#undoBarB').click(); expect(await ui.score(page)).toEqual(['0', '3']); await expect(page.locator('#undoBar')).toBeHidden();
     expect(await page.evaluate(() => M.evs.filter(e => e.type === 'pengoal').length)).toBe(1);
-    await ui.tryScore(page, 'for', 4, 'made', 10); await page.locator('#undoBtn').click(); expect(await ui.score(page)).toEqual(['5', '3']);   // permanent undo: ONE event (the conversion)
+    await ui.tryScore(page, 'for', 4, 'made', 10); await ui.undoLastEvent(page); expect(await ui.score(page)).toEqual(['5', '3']);   // Edit → Undo last event: ONE event (the conversion)
   });
   test('the undo bar disappears by itself after about eight seconds', async ({ page }) => {
     await page.clock.install(); await ui.startMatch(page); await ui.play(page); await ui.goal(page, 'against', 'pengoal'); await expect(page.locator('#undoBar')).toBeVisible();

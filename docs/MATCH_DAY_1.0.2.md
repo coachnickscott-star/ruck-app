@@ -1,28 +1,35 @@
-# RugbyCoach.AI 1.0.2 · build 8 — match-day scoring
+# RugbyCoach.AI 1.0.2 · build 9 — match-day scoring
 
 This is the final free-tier usability release. Set-piece analysis, AI, payments and other Pro features are out of scope and live on later branches.
 Design rule: *the coach should never miss the next phase of play because they are recording the previous one.*
 
-## What a coach sees
+## What a coach sees (build 9)
 
-* **Normal screen** — both teams side by side, symmetrical: **+ Try** (56 pt), **+ Penalty goal** (48 pt), **+ Drop goal** (44 pt, least prominent, outlined not filled).
-* **Scoring never covers the scoreboard.** Tapping + Try replaces the scoring buttons with an inline panel. Team names, score, match clock, half and yellow-card timers stay on screen (the clock card collapses to one row). No full-screen overlay is used for scoring. (Yellow cards still use a sheet; they are not a score.)
-* **Try** → five points are saved and shown at once → panel opens on **Who scored?** (shirts 1–23, saved names where known; *Penalty try +7*, *Unknown scorer*, *Return to match*) → **conversion** (team, countdown, kicker, *Successful +2*, *Missed*, *No attempt*, *Penalty try* for the opposition, *Return to match*) → **kicker** only if one is still missing.
+* **Normal screen** — both teams side by side, identical: a blue **+5** (try) and, beneath it, a grey **+3** (penalty goal or drop goal). No other scoring buttons, icons or captions. VoiceOver reads "Windsor: add 5 points, try" / "Windsor: add 3 points, penalty goal or drop goal".
+* **Match clock** — tap the big clock to correct it (prefilled minutes and seconds, Save / Cancel). Opening the editor never pauses, restarts or resets anything; it is unavailable before kick-off, at half time and at full time. A correction shifts any *pending* conversion by the same amount, so it can neither expire nor extend its 60-second window. Yellow cards follow playing time, as before.
+* **Scoring never covers the scoreboard.** +5 replaces the scoring buttons with an inline panel; team names, score, clock, half and yellow-card timers stay on screen (the clock card collapses to one row). No full-screen overlay is used for scoring.
+* **+5 (try)** → five points are saved and shown at once → **Who scored?** → **conversion** → **kicker** only if one is still missing → back to the normal screen. The coach never needs Review scores for an ordinary sequence.
+* **Who scored? / Who kicked it?** — the same picker for both teams: shirt numbers only, five columns (1–5 … 21, 22, 23, **Other**, **Unknown**). 16–23 (replacements) have an outlined look; designated kickers have a blue outline; one tap selects, there is no confirmation. *Other* takes any shirt number 1–99. *Unknown* is a complete answer and is never reminded about. *Penalty try +7* and *Return to match* sit above the grid. With a team sheet the name is attached automatically (VoiceOver reads it; the conversion step shows "Try · #14 George M · Change"); without one only the number is stored. No player profiles are ever created or edited by recording a number.
+* **Opposition = home.** The "Record opposition players" setting is retired. Opposition tries ask for the scorer, conversion and kicker exactly like the home team, with the default 1–23 grid when there is no team sheet. Old matches are untouched: an old opposition try without a scorer is not "incomplete".
 * **Single designated kicker** is pre-selected ("Kicker: Ann Kick · Change"). Several designated kickers appear as chips; none selected → the result is saved first and the kicker is asked afterwards.
-* **Penalty try** *replaces* the 5-point try with one 7-point event. No scorer, no conversion, no reminders, never 5 + 7. Undo reverses all of it.
-* **Opposition** (default): try = 5 + conversion step only; successful +2; missed completes it; penalty goal / drop goal = **one tap, 3 points**. No opposition player or kicker is asked and omitting them is never "incomplete". Settings ▸ **Record opposition players** (default **off**) switches the full workflow on for both teams. Opposition details can still be edited later from the timeline.
-* **Return to match** sets the step aside *deliberately*. It stays in a compact outstanding strip, e.g. **Windsor · Conversion · 34s**, one tap from finishing, and is **never reopened by itself**. Several outstanding events are listed separately (three shown, then "+N more · Review scores").
-* **Temporary UNDO bar** (≈ 8 s): "Try recorded · Windsor +5 — UNDO SCORE". It reverses the **whole sequence** it names ("Windsor +7 · try + conversion") or the single event ("Penalty goal · Chinnor +3"). The permanent **Undo last event** button is separate and reverses **one** event; the timeline editor is unchanged.
-* Review Scores is no longer part of ordinary scoring. It remains available.
+* **Penalty try** *replaces* the 5-point try with one 7-point event (scorer step, either team). No conversion, no reminders, never 5 + 7. Undo reverses all of it.
+* **+3** opens a chooser (*Penalty goal +3*, *Drop goal +3*, *Return to match*). Nothing is awarded until the type is chosen; the event keeps the time of the **+3** tap. Penalty goal: a single designated kicker is assigned automatically; otherwise the kicker grid opens (designated kickers outlined). Drop goal: never auto-assigned, full squad. Either: *Unknown* or *Return to match*. A **Kicker** link beside *Undo score* changes an automatically assigned kicker. Penalty goals and drop goals remain separate event types in the timeline, stats, history, reports and exports.
+* **Return to match** sets a step aside *deliberately*. It stays in a compact outstanding strip, e.g. **Windsor · Conversion · 34s**, and is **never reopened by itself**. Several outstanding events are listed separately (three shown, then "+N more · Review scores").
+* **Undo** — the only undo visible during live play is the temporary **Undo score** notice (≈ 8 s). It reverses the whole sequence it names. While a scoring panel is open it shrinks so it never covers the number grid, and it steps aside while a sheet is open. The permanent "Undo last event" strip is gone: it lives in **Timeline ▸ Edit** and names the event it will reverse.
+* **Timeline ▸ Edit** (blue text beside *Latest*) opens a sheet: **Add missed score**, **Review scores**, **Undo last event · <event>**, **Cancel**. A count such as *Edit (2)* appears only while unfinished scores exist. Tapping a timeline row still edits or deletes that event.
 
-### Measured interaction counts (automated, `e2e/match-day.spec.js`)
+### Measured interaction counts (automated, `e2e/final-review.spec.js`)
 
 | Action | Taps |
 |---|---|
-| Home try → scorer → *Successful* (single designated kicker) | **3** |
-| Home penalty try | **2** (+ Try, Penalty try) |
-| Opposition penalty goal / drop goal | **1** |
-| Record a try (score visible and saved) | **1** tap; the saved score updates before any further step |
+| +5 → scorer → *Successful* (single designated kicker) | **3** |
+| +5 → *Unknown* → *No attempt* (either team) | **3** |
+| Opposition +5 → scorer number → *Successful* → kicker number | **4** |
+| Penalty try (either team) | **2** |
+| Home +3 → Penalty goal (single designated kicker) | **2** |
+| Home +3 → Drop goal → kicker number | **3** |
+| Opposition +3 → Penalty goal → Unknown kicker | **3** (points are in after 2) |
+| Timeline ▸ Edit ▸ Undo last event | **2** |
 
 ## Interruption recovery
 
@@ -76,14 +83,14 @@ Verified on 22 Dec 2026 against World Rugby Passport, Law 8: *"Takes the kick wi
 
 ## iPhone release checks (physical device — not covered by automation)
 
-Use the App scheme, 1.0.2 (8), both targets signed by the same team; extension bundle id `ai.rugbycoach.app.Touchline`.
+Use the App scheme, 1.0.2 (9), both targets signed by the same team; extension bundle id `ai.rugbycoach.app.Touchline`.
 
 1. **Upgrade** a device that has Build 4/6 with saved teams, a default sheet and history: everything is still there; an in-progress Build 6 match restores.
 2. **Haptic feel** (the only way to judge it): start a match, + Try, *Return to match*, and hold the phone. Feel a single strong pulse at 20 s, a double at 40 s, three at 55 s and a long buzz at 60 s. Pause the clock: nothing. Compare with `__RC_REMINDER='every10'` if wanted. Repeat with System Haptics off, Silent mode on, and a Focus mode.
 3. **Lock tests**: + Try then lock immediately; unlock — scorer step is open and the countdown is where it should be. Repeat after the scorer, after the result (before the kicker). Unlock after 90 s: "Conversion time elapsed", score unchanged.
 4. **Live Activity**: lock the phone mid-match; tap + Try, then *Successful*; unlock; confirm 7 points once and the scorer step. Tap *Later*; confirm the app lists the conversion and the Lock Screen offers + Try again. Check the Dynamic Island countdown, a long team name, and three yellow cards. End the match: the activity disappears.
 5. **Notifications**: with "Conversion reminders when locked" on, lock the phone after a try and note which arrive at 20/40/55/60 s and how they sound/vibrate. Deny permission: nothing is scheduled and nothing breaks.
-6. **One-handed, outdoors**: record a converted try in three taps; an opposition penalty in one; a penalty try in two; undo from the bar; correct a score from five minutes ago.
+6. **One-handed, outdoors, gloved or wet**: record a converted try in three taps; an opposition penalty goal in two plus a kicker number or Unknown; a penalty try in two; undo from the notice; correct a score from five minutes ago via Timeline ▸ Edit.
 7. **Interruptions**: take a phone call mid-conversion; swipe the app away mid-scorer; airplane mode for a whole half.
 8. **Sign-in, backup, deletion** behave as in 1.0.1 (see the acceptance checklist).
 
@@ -94,3 +101,13 @@ Use the App scheme, 1.0.2 (8), both targets signed by the same team; extension b
 * Return after three minutes. No expired pulse should replay. The pending conversion is still editable.
 * Record a penalty or drop goal without a designated kicker. Interrupt and relaunch to recover the picker. Return to match leaves an outstanding kicker. Unknown kicker clears it. Verify three points exactly once.
 * Change the scorer from the conversion step. Confirm the points, selected kicker and countdown are preserved. Check the small-screen layout and both undo labels.
+
+
+## Build 9 device checks
+
+* **Number grid** on the smallest iPhone you own: all five rows (1–23, Other, Unknown) and *Return to match* are visible without scrolling, with a yellow card showing and the *Undo score* notice up. Tap with a wet or gloved thumb: neighbouring numbers should not be hit.
+* **Opposition**: record an opposition try with *Other* (e.g. 31) as scorer and an *Unknown* kicker. Check the timeline, Match Stats, the History record and the Share text show "#31" / "Unknown", and that nothing appears in the outstanding strip.
+* **Clock tap**: tap the clock while running and paused; Cancel and Save. Confirm play never pauses and a pending conversion countdown is unchanged. Check VoiceOver reads "Match clock … Double tap to adjust the match time".
+* **+3**: Return to match leaves no points; choose Penalty goal and check the time is that of the first tap; change an automatic kicker with *Kicker* beside *Undo score*; check a drop goal is never given to the designated kicker.
+* **Edit sheet**: *Undo score* notice is hidden while it is open; *Undo last event* names the event; the outstanding count matches the outstanding strip.
+* **Upgrade** from Build 8 with an active match and saved history: nothing lost; the retired opposition setting simply disappears.

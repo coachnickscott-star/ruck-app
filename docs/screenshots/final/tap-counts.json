@@ -1,0 +1,11 @@
+{
+  "home try, scorer, conversion made (single designated kicker)": 3,
+  "home try, Unknown scorer, no attempt": 3,
+  "opposition try, scorer number, conversion made, kicker number": 4,
+  "opposition try, Unknown scorer, no attempt": 3,
+  "penalty try (either team)": 2,
+  "home penalty goal, single designated kicker (auto)": 2,
+  "home drop goal, kicker number": 3,
+  "opposition penalty goal, Unknown kicker": 3,
+  "Edit → Undo last event": 2
+}

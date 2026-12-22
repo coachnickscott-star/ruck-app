@@ -25,7 +25,7 @@ test.describe('setup and scoring', () => {
   test('undo removes the last event', async ({ page }) => {
     await ui.startMatch(page); await ui.play(page); await ui.tryScore(page, 'for', 7, 'none');
     expect(await ui.score(page)).toEqual(['5', '0']);
-    await page.locator('#undoBtn').click(); expect(await ui.score(page)).toEqual(['0', '0']);
+    await ui.undoLastEvent(page); expect(await ui.score(page)).toEqual(['0', '0']);
   });
   test('the clock banks time across pause/resume and half-time; full time saves one history record', async ({ page }) => {
     await page.clock.install(); await ui.startMatch(page); await ui.play(page);
@@ -63,7 +63,7 @@ test.describe('editing', () => {
     await ui.startMatch(page); await ui.play(page); await ui.tryScore(page, 'for', 4, 'made', 10); await ui.tryScore(page, 'against', 7, 'none');
     await page.locator('#tlBody .tl-row', { hasText: 'Try by #4' }).click(); await page.locator('#evOptEdit').click(); await page.locator('#edTeamAg').click(); await page.locator('#edSave').click();
     expect(await ui.score(page)).toEqual(['0', '12']);
-    await page.locator('#undoBtn').click(); expect(await ui.score(page)).toEqual(['0', '7']);
+    await ui.undoLastEvent(page); expect(await ui.score(page)).toEqual(['0', '7']);
     await page.locator('#tlBody .tl-row', { hasText: 'Try by' }).click(); await page.locator('#ovl-ev-opts [data-click="evOptDelete"]').click(); await ui.confirm(page);
     expect(await ui.score(page)).toEqual(['0', '0']);
   });

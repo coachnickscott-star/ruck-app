@@ -134,7 +134,12 @@ const ui = {
   async play(page) { await page.locator('#mainBtn').click(); await base.expect(page.locator('#mainBtn')).toHaveAttribute('aria-label', 'Pause clock'); },
   async pause(page) { await page.locator('#mainBtn').click(); await base.expect(page.locator('#mainBtn')).toHaveAttribute('aria-label', 'Resume clock'); },
   async pickTeam(page, side) { await page.locator(side === 'for' ? '#tpFor' : '#tpAg').click(); },
-  async pickPlayer(page, grid, n) { await page.locator(`#${grid} button`).filter({ has: page.locator(`.sc-n:text-is("${n}")`) }).first().click(); },   // works with or without player names (aria-label "Number 4 Ann")
+  async pickPlayer(page, grid, n) {   // scorer / kicker panel: number-only cells; yellow-card and late-scorer sheets still show names beside the number
+    if (grid === 'scorerGrid' || grid === 'kickerGrid') await page.locator(`#${grid} button.sc-num, #${grid} button.sc-btn`).filter({ hasText: new RegExp('^' + n + '$') }).first().click();
+    else await page.locator(`#${grid} button`).filter({ has: page.locator(`.sc-n:text-is("${n}")`) }).first().click();
+  },
+  async unknown(page, grid) { await page.locator(`#${grid} .sc-unk`).click(); },
+  async undoLastEvent(page) { await page.locator('#tlEdit').click(); await page.locator('#tleUndo').click(); },   // works with or without player names (aria-label "Number 4 Ann")
   /** Try (+5): scorer (home only; the opposition is not asked unless "Record opposition players" is on) → result. conv = 'made' | 'missed' | 'none' | 'later'. */
   async tryScore(page, side, n, conv = 'none', kicker = 10) {
     await page.locator(side === 'for' ? '#quickFor' : '#quickAg').click();

@@ -35,15 +35,15 @@ for (const scheme of ['light', 'dark']) {
     test('goal: + Goal → panel (Penalty goal / Drop goal / Return) → points only after the type; hit areas ≥ 44; scoreboard stays visible', async ({ page }, info) => {
       await ui.startMatch(page, { home: 'Windsor DXV', away: 'Maidenhead 2' }); await ui.play(page);
       await page.evaluate(() => { M.myKickers = [{ num: 10, name: 'Ann Kick' }]; M.mySquad = Array.from({ length: 23 }, (_, i) => ({ num: i + 1, name: i === 9 ? 'Ann Kick' : 'Player ' + (i + 1) })); persistMatch(); renderScoring(); });
-      await expect(page.locator('#goalFor')).toContainText('+ Goal'); await expect(page.locator('#goalAg')).toContainText('+ Goal');
+      await expect(page.locator('#goalFor')).toHaveText('+3'); await expect(page.locator('#goalAg')).toHaveText('+3'); await expect(page.locator('#quickFor')).toHaveText('+5'); await expect(page.locator('#quickAg')).toHaveText('+5');
       await page.locator('#goalAg').click(); await expect(page.locator('#goalPanel')).toBeVisible();
       for (const s of ['#scoreMyName', '#scoreOppName', '#scoreFor', '#scoreAg', '#timerDisp']) expect(await inView(page, s), s).toBe(true);
       expect(await small(page, '#goalPanel')).toEqual([]); expect(await overflowX(page)).toBe(0); await axe(page, 'goal panel'); await shot(page, '02-goal-selection', info, scheme);
       expect(await ui.score(page)).toEqual(['0', '0']);
       await page.keyboard.press('Escape'); await expect(page.locator('#goalPanel')).toBeHidden(); expect(await ui.score(page)).toEqual(['0', '0']);
-      await ui.goal(page, 'against', 'dropgoal'); expect(await ui.score(page)).toEqual(['0', '3']);
+      await ui.goal(page, 'against', 'dropgoal'); expect(await ui.score(page)).toEqual(['0', '3']); await ui.unknown(page, 'kickerGrid'); await expect(page.locator('#scorePanel')).toBeHidden();
       await ui.goal(page, 'for', 'pengoal'); expect(await ui.score(page)).toEqual(['3', '3']); await expect(page.locator('#tlBody')).toContainText('Penalty goal by Ann Kick'); await expect(page.locator('#scorePanel')).toBeHidden();
-      await page.locator('#goalFor').click(); await page.locator('#gpDrop').click(); await expect(page.locator('#scorePanel')).toBeVisible(); await expect(page.locator('#kickerGrid button')).toHaveCount(23); await shot(page, '03-drop-goal-kicker', info, scheme);
+      await page.locator('#goalFor').click(); await page.locator('#gpDrop').click(); await expect(page.locator('#scorePanel')).toBeVisible(); await expect(page.locator('#kickerGrid button')).toHaveCount(25); await shot(page, '03-drop-goal-kicker', info, scheme);
       await page.locator('#spReturn').click(); expect(await page.evaluate(() => M.evs.filter(e => e.type === 'dropgoal' && e.side === 'for').length)).toBe(1);
       await expect(page.locator('#tlEditBadge')).toHaveText('(1)');
     });

@@ -70,15 +70,20 @@ async function startQuick(b, opts = {}) {
 const confirmYes = b => b.$('cfmOk').click();
 // ── scoring through the real inline panel (1.0.2 build 7). Every step is a genuine click; the panel ignores taps for 350 ms after it appears (ghost-tap guard). ──
 const arm = b => b.adv(400);
+/** Timeline Edit → Undo last event (the only permanent undo now). */
+const undoLastEvent = b => { b.click('tlEdit'); b.click('tleUndo'); };
+const undoLastText = b => { b.click('tlEdit'); const t = b.$('tleUndo').textContent; b.click('tleCancel'); return t; };
+/** The single "Unknown" cell of the open number grid (scorer or kicker step). */
+const unk = (b, grid) => { const g = grid ? b.$(grid) : (b.$('scorerGrid').style.display === 'grid' ? b.$('scorerGrid') : b.$('kickerGrid')); g.querySelector('.sc-unk').click(); };
 const panelOpen = b => !b.$('scorePanel').hidden;
 /** + Try → scorer (home asks; opposition only asks when "Record opposition players" is on) → result. conv: 'made'|'missed'|'none'|'later' (Return to match). */
 function scoreTry(b, side, o = {}) {
   b.click(side === 'for' ? 'quickFor' : 'quickAg'); arm(b);
-  if (!b.$('spSkip').hidden && b.$('scorerGrid').style.display === 'grid') { if (o.scorer) playerBtn(b, 'scorerGrid', o.scorer).click(); else b.click('spSkip'); arm(b); }
+  if (b.$('scorerGrid').style.display === 'grid') { if (o.scorer) playerBtn(b, 'scorerGrid', o.scorer).click(); else unk(b, 'scorerGrid'); arm(b); }
   const conv = 'conv' in o ? o.conv : 'later';
   if (conv === 'later') { b.click('spReturn'); return; }
   b.click({ made: 'spMade', missed: 'spMissed', none: 'spNone' }[conv]); arm(b);
-  if (panelOpen(b) && b.$('kickerGrid').style.display === 'grid') { if (o.kicker) playerBtn(b, 'kickerGrid', o.kicker).click(); else b.click('spSkip'); arm(b); }
+  if (panelOpen(b) && b.$('kickerGrid').style.display === 'grid') { if (o.kicker) playerBtn(b, 'kickerGrid', o.kicker).click(); else unk(b, 'kickerGrid'); arm(b); }
 }
 function penTry(b, side) { b.click(side === 'for' ? 'quickFor' : 'quickAg'); arm(b); b.click('spPenTry'); arm(b); }
 /** Penalty / drop goal. Home with several (or no) designated kickers opens the kicker step. */
@@ -86,7 +91,7 @@ function penTry(b, side) { b.click(side === 'for' ? 'quickFor' : 'quickAg'); arm
 function pickGoal(b, side, type) { b.click(side === 'for' ? 'goalFor' : 'goalAg'); arm(b); b.click(type === 'pengoal' ? 'gpPen' : 'gpDrop'); }
 function kick(b, side, type, kicker) {
   pickGoal(b, side, type);
-  if (panelOpen(b)) { arm(b); if (kicker) playerBtn(b, 'kickerGrid', kicker).click(); else b.click('spSkip'); }
+  if (panelOpen(b)) { arm(b); if (kicker) playerBtn(b, 'kickerGrid', kicker).click(); else unk(b, 'kickerGrid'); }
   arm(b);
 }
 
@@ -190,4 +195,4 @@ function fakeNative(perm = 'prompt') {
 }
 const flush = async (n = 6) => { for (let i = 0; i < n; i++) await new Promise(r => setTimeout(r, 5)); };
 
-module.exports = { arm, panelOpen, scoreTry, penTry, kick, pickGoal, makeNet, fakeLib, fakeCapacitor, fakeNative, flush, boot, text, playerBtn, startQuick, confirmYes, signedInSeed, fakeSession, AUTH_KEY, T0, MIN, WWW };
+module.exports = { arm, panelOpen, scoreTry, penTry, kick, pickGoal, unk, undoLastEvent, undoLastText, makeNet, fakeLib, fakeCapacitor, fakeNative, flush, boot, text, playerBtn, startQuick, confirmYes, signedInSeed, fakeSession, AUTH_KEY, T0, MIN, WWW };

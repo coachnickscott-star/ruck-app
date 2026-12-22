@@ -65,7 +65,7 @@ test.describe('wake lock and haptics', () => {
 test('outstanding conversion: pulses at 20/40/55/60 s, silent while paused, scorer-only stays silent, undo clears it', async ({ page, signedIn }) => {
   await installNative(page, 'prompt'); await page.clock.install(); await openHome(page);
   await ui.startMatch(page); await ui.play(page);
-  await page.locator('#quickFor').click(); await page.locator('#spSkip').click(); await page.locator('#spReturn').click();   // scorer skipped, panel set aside
+  await page.locator('#quickFor').click(); await page.locator('#scorerGrid .sc-unk').click(); await page.locator('#spReturn').click();   // scorer skipped, panel set aside
   await expect(page.locator('#outList')).toContainText('Conversion');
   const heavy = async () => (await log(page)).filter(x => x === 'impact:HEAVY').length, long = async () => (await log(page)).filter(x => x === 'vibrate:500').length;
   const before = await heavy();
@@ -77,5 +77,5 @@ test('outstanding conversion: pulses at 20/40/55/60 s, silent while paused, scor
   expect(await long()).toBe(1);
   await expect(page.locator('#outList')).toContainText('Time elapsed');
   await expect(page.locator('#scoreFor')).toHaveText('5');                                           // nothing changed by itself
-  await page.locator('#undoBtn').click(); await expect(page.locator('#outList .out-chip')).toHaveCount(0);
+  await ui.undoLastEvent(page); await expect(page.locator('#outList .out-chip')).toHaveCount(0);
 });

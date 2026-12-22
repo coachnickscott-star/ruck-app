@@ -281,3 +281,24 @@ The scoring overlays (`ovl-who` for scorers, `ovl-conv`, `ovl-kicker`, the `#sco
 ### Not verified by automation (needs a physical iPhone)
 
 Haptic strength and feel; locked-phone notification delivery and sound; the Live Activity and Dynamic Island appearance and taps; the Lock Screen countdown; VoiceOver with a real screen reader; behaviour under Focus, Silent mode and Low Power Mode. See `docs/MATCH_DAY_1.0.2.md` for the device script.
+
+## 1.0.2 Build 9 — final free-tier match-day pass (22 Dec 2026)
+
+| Suite | Result |
+|---|---|
+| Unit / jsdom (`npm test`, no local stack) | **396 passed, 0 failed, 15 skipped** (411) |
+| Unit with the throw-away local staging stack running (`scripts/local-staging/start.sh`, stopped afterwards; nothing hosted touched) | **407 passed, 0 failed, 4 skipped** |
+| Real WebKit end-to-end, iPhone SE 375×667, standard 390×844, Pro Max 430×932, light and dark, incl. axe WCAG AA and 44 pt target checks | **300 passed, 0 failed, 6 skipped** (the 6 are the opt-in before/after capture spec) |
+| `npm run check` (syntax) | pass |
+| Native: Debug simulator build, signature/entitlement check, Release archive signed with the Apple Development certificate | pass (see BUILD_9_REPORT.md) |
+
+**Skipped / blocked, honestly:** 4 tests in `test/auth-real.test.js` need a full `supabase start` auth stack (registration, confirmation, reset and enumeration with a real mail service); only the lightweight cloud-backup staging stack exists here. The auth flows are covered by the mocked suites and were not changed. No physical-device run was possible (haptics, Live Activity, Dynamic Island, lock-screen actions, real call/lock interruptions): see the Build 9 device checks in MATCH_DAY_1.0.2.md.
+
+**Superseded assertions replaced (not weakened):** permanent Undo strip (`#undoBtn`), opposition scorer bypass and the "Record opposition players" setting, the old Try/Penalty goal/Drop goal buttons, Log missed score / Review scores buttons, the separate "Unknown scorer/kicker" button (now one *Unknown* cell in the grid) and name-bearing player buttons. Each now has a test of the new behaviour (`test/build9.test.js`, `e2e/build9.spec.js`, `e2e/final-review.spec.js`, plus the updated match-day/usability/native specs).
+
+**New behaviour covered:** tappable clock (running, paused, cancel, save, with a yellow card, during a pending conversion, no reset); +5/+3 labels only; number-only 5-column grid with Other/Unknown once; scorer correction without restart; opposition without a team sheet (try, conversion, kicker, penalty goal, drop goal, penalty try) surviving reload and history; +3 chooser (cancel awards nothing, event time = first tap, double taps, ghost tap, designated/auto/changed kicker, drop goal never auto-assigned, undo of each type, interrupted kicker recovery for both teams, separate stats); timeline Edit sheet (add, review, undo with event name, outstanding count, no zero badge, chronological order); Undo notice never covers the grid on SE with a yellow card; Undo notice steps aside for sheets; Upgrade-from-older-build test (Y) unchanged and passing.
+
+### Bugs found by the visual review and fixed in this pass
+1. The temporary Undo notice covered the bottom row (21, 22, 23, Other, Unknown) of the number grid on an iPhone SE. Fixed: tighter panel, compact notice while a panel is open, test added.
+2. The Undo notice covered **Cancel** in the Timeline Edit sheet. Fixed: it steps aside while any sheet or dialog is open, test added.
+3. A clock correction could expire or extend a pending conversion window (engine). Fixed and tested.

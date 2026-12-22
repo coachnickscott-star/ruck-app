@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { boot, startQuick, fakeNative, MIN, arm, playerBtn, panelOpen, scoreTry, penTry, kick, pickGoal } = require('./helpers');
+const { boot, startQuick, fakeNative, MIN, arm, playerBtn, panelOpen, scoreTry, penTry, kick, pickGoal, unk, undoLastEvent } = require('./helpers');
 const T = require('../www/js/teams');
 const setup = async cap => {
   const b = await boot({ noSupabase:true, capacitor:cap });
@@ -37,7 +37,7 @@ test('missed score goes before a later try, future entry is rejected and cancell
   assert.equal(b.ev('M.evs[1].ts'),7*MIN); assert.equal(b.ev('M.evs[1].scorer'),14);
   assert.equal(b.$('scoreFor').textContent,'7');
   b.click('tlEdit'); b.click('tleAdd'); b.w.closeOvl('ovl-ev-edit'); assert.equal(b.ev('M.evs.length'),4);
-  b.click('undoBtn');
+  undoLastEvent(b);
   assert.equal(b.$('scoreFor').textContent,'0'); assert.equal(b.$('scoreAg').textContent,'5');
   assert.deepEqual(b.errors,[]);
 });
@@ -81,8 +81,8 @@ test('team try immediately records five and opens the scorer step, then conversi
   assert.equal(b.$('scoreFor').textContent,'5');                                        // saved and shown before anything else
   assert.equal(b.ev('store.getActiveMatch().evs.at(-1).type'),'try');
   assert.ok(!b.$('scorePanel').hidden); assert.equal(b.$('ovl-who').classList.contains('show'),false, 'no full-screen overlay');
-  assert.match(b.$('spTitle').textContent,/Who scored/); assert.equal(b.$('scorerGrid').children.length,23);
-  assert.equal(b.$('spPenTry').hidden,false); assert.equal(b.$('spSkip').hidden,false);
+  assert.match(b.$('spTitle').textContent,/Who scored/); assert.equal(b.$('scorerGrid').children.length,25, '1–23, Other, Unknown');
+  assert.equal(b.$('spPenTry').hidden,false); assert.ok(b.$('scorerGrid').querySelector('.sc-unk'));
   assert.match(b.$('spClock').textContent,/^01:0[0-9]$|^00:5[5-9]$/);
   b.$('scorerGrid').children[13].click();                                              // ghost-tap guard: ignored in the first 350 ms
   assert.equal(b.ev('M.evs.at(-1).scorer'),null);
@@ -102,13 +102,13 @@ test('team try immediately records five and opens the scorer step, then conversi
   assert.equal(b.ev('M.evs.filter(e=>e.type==="conversion").length'),1);
   assert.deepEqual(b.errors,[]);
 });
-test('penalty try is one seven point event and no conversion; opposition kicks are one tap', async () => {
+test('penalty try is one seven point event and no conversion; opposition kicks follow the same two-tap workflow, then the kicker', async () => {
   const b = await setup();
   penTry(b, 'against');
   assert.equal(b.$('scoreAg').textContent,'7'); assert.equal(b.ev('M.evs.at(-1).type'),'penaltytry');
   assert.ok(b.$('scorePanel').hidden); assert.equal(b.ev('M.evs.filter(e=>e.type==="try").length'),0);
-  b.adv(1000); pickGoal(b,'against','pengoal'); assert.equal(b.$('scoreAg').textContent,'10'); assert.ok(b.$('scorePanel').hidden, 'opposition penalty: two taps, nothing asked');
-  b.adv(1000); pickGoal(b,'against','dropgoal'); assert.equal(b.$('scoreAg').textContent,'13'); assert.ok(b.$('scorePanel').hidden);
+  b.adv(1000); pickGoal(b,'against','pengoal'); assert.equal(b.$('scoreAg').textContent,'10'); assert.equal(b.$('scorePanel').dataset.stage,'kicker', 'opposition penalty: same kicker step as the home team'); arm(b); unk(b);
+  b.adv(1000); pickGoal(b,'against','dropgoal'); assert.equal(b.$('scoreAg').textContent,'13'); assert.equal(b.$('scorePanel').dataset.stage,'kicker'); arm(b); unk(b);
   b.adv(1000); pickGoal(b,'for','pengoal'); assert.equal(b.$('scoreFor').textContent,'3');       // recorded first…
   assert.ok(!b.$('scorePanel').hidden); arm(b); b.$('kickerGrid').children[9].click();  // …then the kicker
   assert.equal(b.ev('M.evs.find(e=>e.type==="pengoal"&&e.side==="for").kicker'),10);
@@ -124,7 +124,7 @@ test('interrupted scorer and kicker resume directly without Review Scores; the c
   assert.equal(b.$('scoreFor').textContent,'7'); assert.equal(b.ev('store.getActiveMatch().evs.find(e=>e.type==="try").kickerPending'),true);
   arm(b); b.click('spReturn');                                                          // leave the kicker for later
   assert.match(b.$('outList').textContent,/Kicker/);
-  b.adv(5000); b.$('outList').firstChild.click(); arm(b); b.click('spSkip');
+  b.adv(5000); b.$('outList').firstChild.click(); arm(b); unk(b);
   assert.equal(b.$('outList').children.length,0); assert.equal(b.ev('M.evs.find(e=>e.type==="try").kickerUnknown'),true);
   const n=cap.nlog.length; b.adv(60000); b.tick(); assert.equal(cap.nlog.length,n);
   assert.equal(b.$('scoreFor').textContent,'7'); assert.deepEqual(b.errors,[]);

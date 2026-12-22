@@ -3,7 +3,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path'), fs = require('node:fs');
 const INDEX = path.join(__dirname, '..', 'www', 'index.html');
-const { boot, text, playerBtn, startQuick, confirmYes, signedInSeed, T0, MIN, scoreTry, penTry, kick, panelOpen } = require('./helpers.js');
+const { boot, text, playerBtn, startQuick, confirmYes, signedInSeed, T0, MIN, scoreTry, penTry, kick, panelOpen, unk, undoLastEvent, undoLastText } = require('./helpers.js');
 
 test('returning signed-in coach in airplane mode with NO supabase library: launches straight to home, no network needed', async () => {
   const b = await boot({ noSupabase: true });
@@ -44,8 +44,8 @@ test('undo last event and delete-with-confirmation keep score and timeline consi
   const b = await boot({ noSupabase: true }); await startQuick(b); b.click('mainBtn'); b.adv(MIN);
   scoreTry(b, 'against', { scorer: 3, conv: 'later' })
   assert.equal(text(b, 'scoreAg'), '5'); assert.match(b.$('tlBody').textContent, /conversion\?/);
-  assert.match(b.$('undoBtn').textContent, /Undo last event · Try/);
-  b.click('undoBtn'); assert.equal(text(b, 'scoreAg'), '0'); assert.ok(b.$('undoBtn').disabled);
+  assert.match(undoLastText(b), /Undo last event · Try/);
+  undoLastEvent(b); assert.equal(text(b, 'scoreAg'), '0'); b.click('tlEdit'); assert.ok(b.$('tleUndo').disabled); b.click('tleCancel');
   penTry(b, 'for'); assert.equal(text(b, 'scoreFor'), '7');
   const id = b.ev('M.evs.find(e=>e.type==="penaltytry").id'); b.w.openEvOpts(id); b.w.evOptDelete(); assert.equal(text(b, 'scoreFor'), '7', 'delete needs confirmation');
   confirmYes(b); assert.equal(text(b, 'scoreFor'), '0');
@@ -173,13 +173,14 @@ test('LIVE MATCH POLISH: no "Tap ▶ to begin"; duration kept; ONE status under 
   const css = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'www', 'index.html'), 'utf8');
   assert.match(css, /@media\(prefers-reduced-motion:reduce\)\{#mainBtn\.ready:not\(:disabled\)\{animation:none/, 'reduced motion: no animation');
 });
-test('LIVE MATCH POLISH: undo uses a monochrome SVG icon (no emoji) and keeps the contextual text of the event being undone', async () => {
-  const b = await boot({ noSupabase: true }); await startQuick(b); b.click('mainBtn'); const u = b.$('undoBtn');
-  assert.ok(u.querySelector('svg.undo-ic[aria-hidden="true"]'), 'icon is decorative for screen readers'); assert.ok(!/[↩↶↺⟲]|\p{Extended_Pictographic}/u.test(u.textContent), 'no emoji or arrow glyph in the text');
-  assert.equal(u.querySelector('.undo-tx').textContent, 'Undo last event'); assert.ok(u.disabled);
-  scoreTry(b, 'for', { scorer: 5, conv: 'none' })
-  assert.match(u.querySelector('.undo-tx').textContent, /^Undo last event · Try/); assert.equal(u.textContent.trim(), u.querySelector('.undo-tx').textContent.trim(), 'accessible name is the text alone'); assert.ok(!u.disabled);
-  b.click('undoBtn'); assert.equal(u.querySelector('.undo-tx').textContent, 'Undo last event'); assert.ok(u.disabled);
+test('LIVE MATCH POLISH: there is no permanent Undo strip; Edit → Undo last event names the event it reverses and the temporary Undo score stays the only live undo', async () => {
+  const b = await boot({ noSupabase: true }); await startQuick(b); b.click('mainBtn');
+  assert.equal(b.$('undoBtn'), null, 'no permanent strip above the timeline'); assert.equal(b.w.document.querySelector('.scoring-card'), null);
+  b.click('tlEdit'); assert.equal(b.$('tleUndo').textContent.trim(), 'Undo last event'); assert.ok(b.$('tleUndo').disabled); b.click('tleCancel');
+  scoreTry(b, 'for', { scorer: 5, conv: 'none' });
+  assert.match(undoLastText(b), /^Undo last event · Try/); assert.ok(!/\p{Extended_Pictographic}/u.test(undoLastText(b)), 'no emoji');
+  b.click('tlEdit'); assert.equal(b.$('tleUndo').disabled, false); assert.match(b.$('tleUndo').getAttribute('aria-label'), /^Undo last event: Try/); b.click('tleUndo');
+  b.click('tlEdit'); assert.equal(b.$('tleUndo').textContent.trim(), 'Undo last event'); assert.ok(b.$('tleUndo').disabled);
 });
 
 test('FULL-TIME BUTTONS: Share result · View Stats · View Timeline · Home (no "New Match"); Home confirms the match is saved first, and another match can be started from Home', async () => {

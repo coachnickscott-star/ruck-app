@@ -2,7 +2,7 @@
 // upgrade from an older build, settings, and the state handed to the Live Activity.
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { boot, startQuick, fakeNative, MIN, arm, playerBtn, scoreTry, penTry, kick, pickGoal, confirmYes, T0 } = require('./helpers');
+const { boot, startQuick, fakeNative, MIN, arm, playerBtn, scoreTry, penTry, kick, pickGoal, confirmYes, T0, unk, undoLastText } = require('./helpers');
 
 const setup = async (cap, opts) => { const b = await boot(Object.assign({ noSupabase: true, capacitor: cap }, opts || {})); await startQuick(b); b.click('mainBtn'); b.adv(12 * MIN); b.tick(); return b; };
 const tryId = b => b.ev('M.evs.find(e => e.type === "try").id');
@@ -24,7 +24,7 @@ test('U: full time with incomplete details — the match saves normally, details
   scoreTry(b, 'for', { scorer: 7, conv: 'later' }); b.w.finishMatch();
   assert.equal(b.ev('store.getHistory().length'), 1); assert.equal(b.ev('store.getHistory()[0].scFor'), 5);
   assert.equal(b.$('outList').children.length, 1, 'still one tap away at full time');
-  b.$('outList').firstChild.click(); arm(b); b.click('spMade'); arm(b); b.click('spSkip');
+  b.$('outList').firstChild.click(); arm(b); b.click('spMade'); arm(b); unk(b);
   assert.equal(b.ev('store.getHistory()[0].scFor'), 7, 'the correction is written to the saved record'); assert.equal(b.ev('store.getHistory().length'), 1);
   assert.deepEqual(b.errors, []);
 });
@@ -90,27 +90,28 @@ test('Z: with haptics OFF and no notification permission nothing vibrates, nothi
   assert.ok(!cap.nlog.slice(n).some(x => /^(impact|notification|vibrate)/.test(x)), 'no haptic of any kind'); assert.equal(cap.pending.size, 0);
 });
 
-test('"Record opposition players": default OFF, remembered, applies to the open match at once, and never turns omitted details into "incomplete"', async () => {
-  const b = await setup(); assert.equal(b.ev('S.settings.recordOpp === true'), false); assert.equal(b.$('setRecordOpp').checked, false);
-  scoreTry(b, 'against', { conv: 'made' }); assert.equal(b.$('scoreAg').textContent, '7'); assert.equal(b.$('outList').children.length, 0); assert.equal(b.$('tlEditBadge').hidden, true);
-  b.w.onToggleRecordOpp(true); assert.equal(b.ev('S.settings.recordOpp'), true); assert.equal(b.ev('M.recordOpp'), true);
-  b.adv(2000); b.click('quickAg'); assert.match(b.$('spTitle').textContent, /Who scored/); arm(b); b.click('spSkip'); arm(b); b.click('spMissed'); arm(b);
-  assert.equal(b.$('scorePanel').hidden, false, 'result recorded first, then the kicker is asked'); b.click('spSkip');
+test('opposition scoring is identical to the home workflow: no setting, shirt number asked, Unknown is a complete answer and never nags', async () => {
+  const b = await setup(); assert.equal(b.$('setRecordOpp'), null, 'the "Record opposition players" setting is retired');
+  b.click('quickAg'); assert.match(b.$('spTitle').textContent, /Who scored/); assert.equal(b.$('scorerGrid').children.length, 25, 'default 1–23 grid, Other, Unknown (no team sheet needed)');
+  arm(b); playerBtn(b, 'scorerGrid', 14).click(); assert.equal(b.ev('M.evs.at(-1).scorer'), 14); assert.equal(b.ev('M.evs.at(-1).scorerName'), '');
+  arm(b); b.click('spMissed'); arm(b); assert.equal(b.$('scorePanel').hidden, false, 'result recorded first, then the kicker is asked'); unk(b);
   assert.equal(b.$('outList').children.length, 0, 'an explicit "unknown" is a complete answer');
+  b.adv(2000); b.click('quickAg'); arm(b); unk(b); arm(b); b.click('spNone'); assert.equal(b.$('outList').children.length, 0); assert.equal(b.$('tlEditBadge').hidden, true);
+  assert.match(b.$('tlBody').textContent, /Try by #14/);
 });
 
 test('a double tap on + Try is one try; the panel ignores a ghost tap in its first moments; legitimate successive scores are not slowed', async () => {
   const b = await setup();
   b.click('quickFor'); b.click('quickFor'); assert.equal(b.ev('M.evs.filter(e=>e.type==="try").length'), 1);
-  b.$('spSkip').click(); assert.match(b.$('spTitle').textContent, /Who scored/, 'ghost tap on Skip ignored'); arm(b); b.$('spSkip').click(); assert.match(b.$('spTitle').textContent, /conversion/);
+  unk(b); assert.match(b.$('spTitle').textContent, /Who scored/, 'ghost tap on Skip ignored'); arm(b); unk(b); assert.match(b.$('spTitle').textContent, /conversion/);
   arm(b); b.click('spNone'); pickGoal(b,'against','pengoal'); assert.equal(b.$('scoreAg').textContent, '3', 'the other team can score straight away');
-  b.adv(300); pickGoal(b,'against','dropgoal'); assert.equal(b.$('scoreAg').textContent, '6');
+  arm(b); unk(b); b.adv(300); pickGoal(b,'against','dropgoal'); assert.equal(b.$('scoreAg').textContent, '6');
 });
 
 test('the temporary UNDO says what it reverses: a whole sequence, or one event, and the permanent Undo is unchanged', async () => {
-  const b = await setup(); pickGoal(b,'against','pengoal'); assert.match(b.$('undoBarT').textContent, /Penalty goal · Blues \+3/);
+  const b = await setup(); pickGoal(b,'against','pengoal'); assert.match(b.$('undoBarT').textContent, /Penalty goal · Blues \+3/); arm(b); unk(b);
   scoreTry(b, 'for', { scorer: 4, conv: 'made', kicker: 10 }); assert.match(b.$('undoBarT').textContent, /\+7 · try \+ conversion/);
-  assert.match(b.$('undoBtn').textContent, /Undo last event · Conversion/, 'permanent undo = the single last event');
+  assert.match(undoLastText(b), /Undo last event · Conversion/, 'Undo last event (in Edit) = the single last event');
   b.click('undoBarB'); assert.equal(b.$('scoreFor').textContent, '0'); assert.equal(b.$('scoreAg').textContent, '3'); assert.ok(b.$('undoBar').hidden);
   assert.equal(b.ev('M.evs.filter(e=>e.type==="pengoal").length'), 1);
 });
@@ -148,7 +149,7 @@ for (const [button, goalType] of [['penFor', 'pengoal'], ['dropFor', 'dropgoal']
   });
 }
 test('Build 8: unknown kicker is complete; changing scorer preserves points and original deadline', async () => {
-  const b = await setup(); pickGoal(b,'for','pengoal'); arm(b); b.click('spSkip');
+  const b = await setup(); pickGoal(b,'for','pengoal'); arm(b); unk(b);
   assert.equal(b.ev('M.evs.at(-1).kickerUnknown'), true);
   assert.equal(b.$('outList').children.length,0);
   b.click('quickFor'); arm(b); playerBtn(b,'scorerGrid',4).click();
