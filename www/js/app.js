@@ -1223,7 +1223,8 @@ function needsReview(e) { return !!E.stepOf(e); }
 function openPanel(id, kind, forced) {
   if (!M || !findEv(id)) return;
   PNL.id = id; PNL.kind = kind || 'try'; PNL.kickerSel = undefined; PNL.forced = forced || null; PNL.sig = ''; rearm();
-  const ev = findEv(id); if (ev.deferred) { E.deferStep(M, id, false); persistMatch(); }
+  const ev = findEv(id); if (ev.type === 'pengoal' || ev.type === 'dropgoal') PNL.kind = 'kick';
+  if (ev.deferred) { E.deferStep(M, id, false); persistMatch(); }
   renderScoring();
   const pg = $('pg-match'); if (pg && pg.scrollTo) { try { pg.scrollTo(0, 0); } catch (e) { pg.scrollTop = 0; } }
 }
@@ -1263,6 +1264,9 @@ function renderPanel() {
     : stage === 'kicker' ? (isTry ? team + ' · Who kicked it?' : team + ' ' + (ev.type === 'dropgoal' ? 'drop goal' : 'penalty goal') + ' · Who kicked it?') : team + ' conversion';
   gset('spTitle', 'textContent', title);
   gset('spSub', 'textContent', stage === 'kicker' && isTry ? 'Result saved: ' + ({ made: 'successful', missed: 'missed' }[ev.conv] || '') : '');
+  const scorer = $('spChangeScorer');
+  scorer.hidden = !(stage === 'conversion' && ask && isTry && conv);
+  scorer.textContent = (ev.scorer ? 'Scorer #' + ev.scorer : 'Unknown scorer') + ' · Change';
   const grids = { scorerGrid: stage === 'scorer', kickerGrid: stage === 'kicker' || stage === 'pick-kicker' };
   Object.keys(grids).forEach(id => { const g = $(id); g.style.display = grids[id] ? 'grid' : 'none'; if (!grids[id]) g.innerHTML = ''; });
   if (stage === 'scorer') buildPlayerGrid('scorerGrid', squadFor(side), n => { if (panelGuard()) panelPickScorer(n); });
@@ -1280,7 +1284,7 @@ function renderPanel() {
   const showPen = (stage === 'scorer') || (stage === 'conversion' && conv && !ask);
   $('spPenTry').hidden = !showPen || !isTry;
   $('spSkip').hidden = !(stage === 'scorer' || stage === 'kicker');
-  gset('spSkip', 'textContent', stage === 'scorer' ? 'Skip scorer' : 'Skip kicker');
+  gset('spSkip', 'textContent', stage === 'scorer' ? 'Unknown scorer' : 'Unknown kicker');
   $('spClock').style.display = isTry && conv && (stage === 'scorer' || stage === 'conversion') ? '' : 'none'; $('spBarWrap').style.display = $('spClock').style.display;
   _clockSig = '';
   const h = $('spTitle'); h.tabIndex = -1; try { h.focus({ preventScroll: true }); } catch (e) { /* ignore */ }   // VoiceOver reads the new step; keyboard users land inside the panel
@@ -1295,14 +1299,19 @@ function buildKickerGrid(side, ev) {
     more.onclick = () => { if (!panelGuard()) return; buildPlayerGrid('kickerGrid', sq.length ? sq : null, onPick); }; g.appendChild(more);
   }
 }
+function panelChangeScorer() {
+  const ev = findEv(PNL.id);
+  if (!ev || ev.type !== 'try' || ev.conv !== 'pending' || !panelGuard()) return;
+  PNL.forced = 'scorer'; PNL.sig = ''; rearm(); renderPanel();
+}
 function panelPickScorer(n) {
   const ev = findEv(PNL.id); if (!ev) return;
-  E.setScorer(M, ev.id, n, Date.now()); rearm(); afterChange(); persistFinishedEdit(); NATIVE.haptic.light(); advancePanel(ev);
+  PNL.forced = null; E.setScorer(M, ev.id, n, Date.now()); rearm(); afterChange(); persistFinishedEdit(); NATIVE.haptic.light(); advancePanel(ev);
 }
 function panelSkip() {
   const ev = findEv(PNL.id); if (!ev || !panelGuard()) return;
   const stage = panelStage(ev);
-  if (stage === 'scorer') E.setScorer(M, ev.id, null, Date.now()); else if (stage === 'kicker') { if (PNL.kind === 'kick') { closePanel(); return; } E.setKicker(M, ev.id, null, Date.now()); }
+  if (stage === 'scorer') { PNL.forced = null; E.setScorer(M, ev.id, null, Date.now()); } else if (stage === 'kicker') { if (PNL.kind === 'kick') { delete ev.kickerPending; delete ev.deferred; ev.kickerUnknown = true; afterChange(); persistFinishedEdit(); closePanel(); return; } E.setKicker(M, ev.id, null, Date.now()); }
   rearm(); afterChange(); persistFinishedEdit(); advancePanel(ev);
 }
 function panelPickKicker(n) {
@@ -1335,7 +1344,7 @@ function panelPenaltyTry() {
 function panelReturn() {
   const ev = findEv(PNL.id); if (!ev) { closePanel(false); return; }
   if (!panelGuard()) return;
-  if (PNL.kind === 'try') { E.deferStep(M, ev.id); persistMatch(); }
+  if (E.deferStep(M, ev.id).ok) persistMatch();
   closePanel(false); syncTouchline();
 }
 /** After a lock / call / relaunch / Lock Screen tap: reopen the newest unfinished try that was NOT deliberately set aside. */
@@ -1397,7 +1406,7 @@ function conversionReminders(now) {
 // ── temporary undo ──
 function showUndoBar(label, id, kind) {
   _undo = { id, kind, until: Date.now() + UNDO_MS };
-  gset('undoBarT', 'textContent', label); const b = $('undoBarB'); if (b) b.setAttribute('aria-label', 'Undo: ' + label); $('undoBar').hidden = false;
+  gset('undoBarT', 'textContent', label); const b = $('undoBarB'); if (b) b.setAttribute('aria-label', 'Undo score · ' + label); $('undoBar').hidden = false;
   clearTimeout(_undoT); _undoT = setTimeout(hideUndoBar, UNDO_MS); const pg = $('pg-match'); if (pg) pg.classList.add('has-undo');
 }
 function hideUndoBar() { _undo = null; clearTimeout(_undoT); const b = $('undoBar'); if (b) b.hidden = true; const pg = $('pg-match'); if (pg) pg.classList.remove('has-undo'); }
@@ -1420,6 +1429,7 @@ function quickKick(side, type) {
   if (!canScore() || S._recovering || PNL.id || !tapOk(type + side)) return;
   const kicker = askPlayers(side) ? E.autoKicker(M, side) : null;
   const r = E.recordKick(M, { side, type, kicker }, Date.now(), U.newId('op')); if (!r.ok || r.duplicate) return;
+  if (askPlayers(side) && !kicker) r.event.kickerPending = true;
   afterChange(); NATIVE.haptic.success();
   const label = (type === 'pengoal' ? 'Penalty goal' : 'Drop goal') + ' · ' + sideName(side) + ' +3';
   showUndoBar(label, r.event.id, 'event');
@@ -1429,13 +1439,13 @@ function quickKick(side, type) {
 function reviewScores() {
   if (!M) return;
   const list = $('scoreChecks'); list.textContent = '';
-  const tries = M.evs.filter(e => e.type === 'try').sort((a,b) => Number(needsReview(b)) - Number(needsReview(a)));
+  const tries = M.evs.filter(e => e.type === 'try' || needsReview(e)).sort((a,b) => Number(needsReview(b)) - Number(needsReview(a)));
   if (!tries.length) list.textContent = 'No tries recorded yet.';
   for (const t of tries) {
     const b = document.createElement('button'); b.className = 'score-action';
     const who = t.scorer ? '#' + t.scorer : t.side === 'for' && !t.scorerUnknown ? 'Add scorer' : 'Unknown';
     const result = t.kickerPending ? 'Add kicker' : { made:'Converted', missed:'Missed', none:'No attempt', pending:'Add conversion' }[t.conv];
-    b.textContent = [fmtMs(t.ts), sideName(t.side), who, result].join(' · ');
+    b.textContent = [fmtMs(t.ts), sideName(t.side), t.type === 'try' ? who : t.type === 'dropgoal' ? 'Drop goal' : 'Penalty goal', result].join(' · ');
     b.onclick = () => { closeOvl('ovl-checks'); evEditOpen(t.id); };
     list.appendChild(b);
   }
@@ -1459,7 +1469,7 @@ function renderTl() {
   const b = $('tlBody'); if (!b || !M) return; b.innerHTML = M.evs.length ? tlRows(M.evs, true) : '<div class="tl-empty">No events yet</div>'; }
 function updUndo() {
   const b = $('undoBtn'); if (!b || !M) return; const e = E.lastUndoable(M);
-  b.disabled = !e || M.phase === 'fulltime'; const tx = b.querySelector('.undo-tx'); if (tx) tx.textContent = e ? 'Undo: ' + evLabel(e) : 'Undo last event';
+  b.disabled = !e || M.phase === 'fulltime'; const tx = b.querySelector('.undo-tx'); if (tx) tx.textContent = e ? 'Undo last event · ' + evLabel(e) : 'Undo last event';
 }
 function afterChange() { if (_undo && !findEv(_undo.id)) hideUndoBar(); persistMatch(); updScore(); renderTl(); updUndo(); renderCards(true); scheduleCardAlerts(); if (M && M.phase === 'fulltime') gset('ftScore', 'textContent', scoreLine()); announce(scoreLine()); }
 
@@ -1985,7 +1995,7 @@ const MARKUP_ACTIONS = {
   deleteTeam,
   editTeamFromOptions,
   quickTry, quickKick, reviewScores, addMissedScore, unknownScorer,
-  panelResolve, panelPenaltyTry, panelSkip, panelReturn, panelChangeKicker, undoFromBar, openOutstanding, onToggleRecordOpp,
+  panelResolve, panelPenaltyTry, panelSkip, panelReturn, panelChangeScorer, panelChangeKicker, undoFromBar, openOutstanding, onToggleRecordOpp,
   evOptConv,
   evOptDelete,
   evOptEdit,

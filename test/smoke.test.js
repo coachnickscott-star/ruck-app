@@ -44,7 +44,7 @@ test('undo last event and delete-with-confirmation keep score and timeline consi
   const b = await boot({ noSupabase: true }); await startQuick(b); b.click('mainBtn'); b.adv(MIN);
   scoreTry(b, 'against', { scorer: 3, conv: 'later' })
   assert.equal(text(b, 'scoreAg'), '5'); assert.match(b.$('tlBody').textContent, /conversion\?/);
-  assert.match(b.$('undoBtn').textContent, /Undo: Try/);
+  assert.match(b.$('undoBtn').textContent, /Undo last event · Try/);
   b.click('undoBtn'); assert.equal(text(b, 'scoreAg'), '0'); assert.ok(b.$('undoBtn').disabled);
   penTry(b, 'for'); assert.equal(text(b, 'scoreFor'), '7');
   const id = b.ev('M.evs.find(e=>e.type==="penaltytry").id'); b.w.openEvOpts(id); b.w.evOptDelete(); assert.equal(text(b, 'scoreFor'), '7', 'delete needs confirmation');
@@ -178,7 +178,7 @@ test('LIVE MATCH POLISH: undo uses a monochrome SVG icon (no emoji) and keeps th
   assert.ok(u.querySelector('svg.undo-ic[aria-hidden="true"]'), 'icon is decorative for screen readers'); assert.ok(!/[↩↶↺⟲]|\p{Extended_Pictographic}/u.test(u.textContent), 'no emoji or arrow glyph in the text');
   assert.equal(u.querySelector('.undo-tx').textContent, 'Undo last event'); assert.ok(u.disabled);
   scoreTry(b, 'for', { scorer: 5, conv: 'none' })
-  assert.match(u.querySelector('.undo-tx').textContent, /^Undo: Try/); assert.equal(u.textContent.trim(), u.querySelector('.undo-tx').textContent.trim(), 'accessible name is the text alone'); assert.ok(!u.disabled);
+  assert.match(u.querySelector('.undo-tx').textContent, /^Undo last event · Try/); assert.equal(u.textContent.trim(), u.querySelector('.undo-tx').textContent.trim(), 'accessible name is the text alone'); assert.ok(!u.disabled);
   b.click('undoBtn'); assert.equal(u.querySelector('.undo-tx').textContent, 'Undo last event'); assert.ok(u.disabled);
 });
 

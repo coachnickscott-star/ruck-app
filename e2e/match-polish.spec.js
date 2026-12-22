@@ -22,9 +22,9 @@ test.describe('live match polish', () => {
 
   test('undo shows a clean SVG icon with the contextual text; the button is still ≥44pt and its name is just the text', async ({ page }) => {
     await ui.startMatch(page); await ui.play(page); await expect(page.locator('#undoBtn svg.undo-ic')).toBeVisible();
-    await ui.tryScore(page, 'for', 4, 'none'); await expect(page.locator('#undoBtn .undo-tx')).toHaveText(/^Undo: Try/);
+    await ui.tryScore(page, 'for', 4, 'none'); await expect(page.locator('#undoBtn .undo-tx')).toHaveText(/^Undo last event · Try/);
     const box = await page.locator('#undoBtn').boundingBox(); expect(box.height).toBeGreaterThanOrEqual(44);
-    expect((await page.locator('#undoBtn').innerText()).trim()).toMatch(/^Undo: Try/);
+    expect((await page.locator('#undoBtn').innerText()).trim()).toMatch(/^Undo last event · Try/);
     await page.locator('#undoBtn').click(); await expect(page.locator('#undoBtn .undo-tx')).toHaveText('Undo last event');
   });
 });

@@ -110,7 +110,7 @@ test('a double tap on + Try is one try; the panel ignores a ghost tap in its fir
 test('the temporary UNDO says what it reverses: a whole sequence, or one event, and the permanent Undo is unchanged', async () => {
   const b = await setup(); b.click('penAg'); assert.match(b.$('undoBarT').textContent, /Penalty goal · Blues \+3/);
   scoreTry(b, 'for', { scorer: 4, conv: 'made', kicker: 10 }); assert.match(b.$('undoBarT').textContent, /\+7 · try \+ conversion/);
-  assert.match(b.$('undoBtn').textContent, /Undo: Conversion/, 'permanent undo = the single last event');
+  assert.match(b.$('undoBtn').textContent, /Undo last event · Conversion/, 'permanent undo = the single last event');
   b.click('undoBarB'); assert.equal(b.$('scoreFor').textContent, '0'); assert.equal(b.$('scoreAg').textContent, '3'); assert.ok(b.$('undoBar').hidden);
   assert.equal(b.ev('M.evs.filter(e=>e.type==="pengoal").length'), 1);
 });
@@ -119,4 +119,43 @@ test('penalty try via the panel cancels reminders and leaves nothing outstanding
   const cap = fakeNative(), b = await setup(cap); penTry(b, 'for');
   assert.equal(b.$('scoreFor').textContent, '7'); assert.equal(b.$('outList').children.length, 0); assert.ok(b.$('scorePanel').hidden);
   b.click('undoBarB'); assert.equal(b.$('scoreFor').textContent, '0'); assert.equal(b.ev('M.evs.filter(e=>e.type!=="sys").length'), 0);
+});
+
+test('Build 8: returning after three minutes never replays the final pulse', async () => {
+  const cap = fakeNative(), b = await setup(cap);
+  b.click('quickAg'); arm(b); b.click('spReturn');
+  const n = cap.nlog.length;
+  b.adv(180000); b.w.onVisible(); b.tick();
+  assert.equal(cap.nlog.slice(n).filter(x => /vibrate|impact:|notification:/.test(x)).length, 0);
+  assert.equal(b.ev('M.evs.at(-1).conv'), 'pending');
+  assert.equal(b.$('scoreAg').textContent, '5');
+});
+for (const button of ['penFor', 'dropFor']) {
+  test('Build 8: ' + button + ' survives interruption, explicit return and selection', async () => {
+    const b = await setup(); b.click(button);
+    const reload = async page => boot({ noSupabase:true, seed:page.store(), now:page.w.__now + 1000 });
+    const c = await reload(b);
+    assert.equal(c.$('scorePanel').dataset.stage, 'kicker');
+    arm(c); c.click('spReturn');
+    const d = await reload(c);
+    assert.ok(d.$('scorePanel').hidden);
+    assert.equal(d.$('outList').children.length, 1);
+    d.$('outList').firstChild.click(); arm(d); playerBtn(d,'kickerGrid',10).click();
+    assert.equal(d.ev('M.evs.at(-1).kicker'), 10);
+    assert.equal(d.$('scoreFor').textContent, '3');
+    assert.equal(d.$('outList').children.length, 0);
+    assert.deepEqual(d.errors, []);
+  });
+}
+test('Build 8: unknown kicker is complete; changing scorer preserves points and original deadline', async () => {
+  const b = await setup(); b.click('penFor'); arm(b); b.click('spSkip');
+  assert.equal(b.ev('M.evs.at(-1).kickerUnknown'), true);
+  assert.equal(b.$('outList').children.length,0);
+  b.click('quickFor'); arm(b); playerBtn(b,'scorerGrid',4).click();
+  assert.match(b.$('spChangeScorer').textContent,/#4/);
+  b.adv(15000); b.click('spChangeScorer'); arm(b); playerBtn(b,'scorerGrid',14).click();
+  assert.equal(b.ev('M.evs.at(-1).scorer'),14);
+  assert.equal(b.$('scoreFor').textContent,'8');
+  assert.equal(b.$('spClock').textContent,'00:45');
+  assert.deepEqual(b.errors,[]);
 });

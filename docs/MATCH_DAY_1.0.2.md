@@ -1,4 +1,4 @@
-# RugbyCoach.AI 1.0.2 · build 7 — match-day scoring
+# RugbyCoach.AI 1.0.2 · build 8 — match-day scoring
 
 This is the final free-tier usability release. Set-piece analysis, AI, payments and other Pro features are out of scope and live on later branches.
 Design rule: *the coach should never miss the next phase of play because they are recording the previous one.*
@@ -7,12 +7,12 @@ Design rule: *the coach should never miss the next phase of play because they ar
 
 * **Normal screen** — both teams side by side, symmetrical: **+ Try** (56 pt), **+ Penalty goal** (48 pt), **+ Drop goal** (44 pt, least prominent, outlined not filled).
 * **Scoring never covers the scoreboard.** Tapping + Try replaces the scoring buttons with an inline panel. Team names, score, match clock, half and yellow-card timers stay on screen (the clock card collapses to one row). No full-screen overlay is used for scoring. (Yellow cards still use a sheet; they are not a score.)
-* **Try** → five points are saved and shown at once → panel opens on **Who scored?** (shirts 1–23, saved names where known; *Penalty try +7*, *Skip scorer*, *Return to match*) → **conversion** (team, countdown, kicker, *Successful +2*, *Missed*, *No attempt*, *Penalty try* for the opposition, *Return to match*) → **kicker** only if one is still missing.
+* **Try** → five points are saved and shown at once → panel opens on **Who scored?** (shirts 1–23, saved names where known; *Penalty try +7*, *Unknown scorer*, *Return to match*) → **conversion** (team, countdown, kicker, *Successful +2*, *Missed*, *No attempt*, *Penalty try* for the opposition, *Return to match*) → **kicker** only if one is still missing.
 * **Single designated kicker** is pre-selected ("Kicker: Ann Kick · Change"). Several designated kickers appear as chips; none selected → the result is saved first and the kicker is asked afterwards.
 * **Penalty try** *replaces* the 5-point try with one 7-point event. No scorer, no conversion, no reminders, never 5 + 7. Undo reverses all of it.
 * **Opposition** (default): try = 5 + conversion step only; successful +2; missed completes it; penalty goal / drop goal = **one tap, 3 points**. No opposition player or kicker is asked and omitting them is never "incomplete". Settings ▸ **Record opposition players** (default **off**) switches the full workflow on for both teams. Opposition details can still be edited later from the timeline.
 * **Return to match** sets the step aside *deliberately*. It stays in a compact outstanding strip, e.g. **Windsor · Conversion · 34s**, one tap from finishing, and is **never reopened by itself**. Several outstanding events are listed separately (three shown, then "+N more · Review scores").
-* **Temporary UNDO bar** (≈ 8 s): "Try recorded · Windsor +5 — UNDO". It reverses the **whole sequence** it names ("Windsor +7 · try + conversion") or the single event ("Penalty goal · Chinnor +3"). The permanent **Undo** button is unchanged and reverses **one** event; the timeline editor is unchanged.
+* **Temporary UNDO bar** (≈ 8 s): "Try recorded · Windsor +5 — UNDO SCORE". It reverses the **whole sequence** it names ("Windsor +7 · try + conversion") or the single event ("Penalty goal · Chinnor +3"). The permanent **Undo last event** button is separate and reverses **one** event; the timeline editor is unchanged.
 * Review Scores is no longer part of ordinary scoring. It remains available.
 
 ### Measured interaction counts (automated, `e2e/match-day.spec.js`)
@@ -26,7 +26,7 @@ Design rule: *the coach should never miss the next phase of play because they ar
 
 ## Interruption recovery
 
-Every step is derived from fields saved on the try itself (`scorerStepPending`, `conv`, `kickerPending`, `scorerUnknown`, `kickerUnknown`, `deferred`), written on every change. Locking the phone, a call, switching app, a force-quit or losing connectivity cannot lose progress. On return (`visibilitychange`, relaunch, Lock Screen tap) the newest unfinished try that was **not** deliberately set aside reopens at the step it stopped on, keeping its original timestamp and conversion deadline. Explicit *Skip* answers are recorded as unknown and are complete. Older builds' records are read unchanged (no migration).
+Every step is derived from fields saved on the scoring event (`scorerStepPending`, `conv`, `kickerPending`, `scorerUnknown`, `kickerUnknown`, `deferred`), written on every change. Locking the phone, a call, switching app, a force-quit or losing connectivity cannot lose progress. On return (`visibilitychange`, relaunch, Lock Screen tap) the newest unfinished score that was **not** deliberately set aside reopens at the step it stopped on, keeping its original timestamp and conversion deadline. Explicit *Unknown* answers are recorded as unknown and are complete. Older builds' records are read unchanged (no migration).
 
 ## The conversion countdown — World Rugby Law 8.8(c)
 
@@ -76,7 +76,7 @@ Verified on 22 Dec 2026 against World Rugby Passport, Law 8: *"Takes the kick wi
 
 ## iPhone release checks (physical device — not covered by automation)
 
-Use the App scheme, 1.0.2 (7), both targets signed by the same team; extension bundle id `ai.rugbycoach.app.Touchline`.
+Use the App scheme, 1.0.2 (8), both targets signed by the same team; extension bundle id `ai.rugbycoach.app.Touchline`.
 
 1. **Upgrade** a device that has Build 4/6 with saved teams, a default sheet and history: everything is still there; an in-progress Build 6 match restores.
 2. **Haptic feel** (the only way to judge it): start a match, + Try, *Return to match*, and hold the phone. Feel a single strong pulse at 20 s, a double at 40 s, three at 55 s and a long buzz at 60 s. Pause the clock: nothing. Compare with `__RC_REMINDER='every10'` if wanted. Repeat with System Haptics off, Silent mode on, and a Focus mode.
@@ -86,3 +86,11 @@ Use the App scheme, 1.0.2 (7), both targets signed by the same team; extension b
 6. **One-handed, outdoors**: record a converted try in three taps; an opposition penalty in one; a penalty try in two; undo from the bar; correct a score from five minutes ago.
 7. **Interruptions**: take a phone call mid-conversion; swipe the app away mid-scorer; airplane mode for a whole half.
 8. **Sign-in, backup, deletion** behave as in 1.0.1 (see the acceptance checklist).
+
+
+## Build 8 regression checks
+
+* On the lock screen let the conversion reach zero. While the buttons are still displayed, try Successful, Missed and Later on separate tries. Each action should clear its own prompt. Only Successful adds two. If the activity has already refreshed, finish the outstanding kick in the app.
+* Return after three minutes. No expired pulse should replay. The pending conversion is still editable.
+* Record a penalty or drop goal without a designated kicker. Interrupt and relaunch to recover the picker. Return to match leaves an outstanding kicker. Unknown kicker clears it. Verify three points exactly once.
+* Change the scorer from the conversion step. Confirm the points, selected kicker and countdown are preserved. Check the small-screen layout and both undo labels.

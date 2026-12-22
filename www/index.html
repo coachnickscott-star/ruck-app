@@ -627,7 +627,7 @@ body.launching #app,body.launching .page,body.launching #pg-auth,body.launching 
 .out-chip.elapsed .oc-r{color:var(--red)}
 .undo-bar{position:fixed;left:12px;right:12px;bottom:calc(var(--safe) + 12px);z-index:9000;display:flex;align-items:center;justify-content:space-between;gap:8px;background:#1c1c1e;color:#fff;border-radius:14px;padding:4px 4px 4px 16px;box-shadow:0 6px 24px rgba(0,0,0,.35);max-width:480px;margin:0 auto}
 .undo-bar-t{font-size:14px;font-weight:600;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.undo-bar-b{min-width:76px;min-height:48px;border:0;border-radius:10px;background:#fff;color:#0a0a0a;font:800 14px -apple-system,system-ui,sans-serif;letter-spacing:.5px;text-transform:uppercase;cursor:pointer}
+.undo-bar-b{flex-shrink:0;padding:0 10px;min-width:76px;min-height:48px;border:0;border-radius:10px;background:#fff;color:#0a0a0a;font:800 14px -apple-system,system-ui,sans-serif;letter-spacing:.5px;text-transform:uppercase;cursor:pointer}
 /* while a scoring panel is open the scoreboard stays on screen: the clock card collapses to one row */
 #pg-match.scoring > .timer-card{display:grid;grid-template-columns:1fr auto;grid-template-areas:"clk ctl" "lbl ctl";align-items:center;column-gap:10px;padding:6px 12px;margin-top:6px;text-align:left}
 #pg-match.scoring .timer-big{grid-area:clk;font-size:40px;letter-spacing:-2px}
@@ -1077,6 +1077,7 @@ body.launching #app,body.launching .page,body.launching #pg-auth,body.launching 
       </div>
       <div class="sp-bar" id="spBarWrap" aria-hidden="true"><i id="spBar"></i></div>
       <div class="sp-sub" id="spSub"></div>
+      <button class="sp-link" id="spChangeScorer" data-click="panelChangeScorer" hidden></button>
       <div class="sp-kicker" id="spKicker" hidden>
         <span class="sp-kicker-t" id="spKickerT"></span>
         <button class="sp-link" id="spKickerChange" data-click="panelChangeKicker">Change</button>
@@ -1091,7 +1092,7 @@ body.launching #app,body.launching .page,body.launching #pg-auth,body.launching 
       </div>
       <div class="sp-foot">
         <button class="sp-btn sp-pen" id="spPenTry" data-click="panelPenaltyTry" hidden>Penalty try <span>+7</span></button>
-        <button class="sp-btn sp-skip" id="spSkip" data-click="panelSkip" hidden>Skip scorer</button>
+        <button class="sp-btn sp-skip" id="spSkip" data-click="panelSkip" hidden>Unknown scorer</button>
         <button class="sp-btn sp-back" id="spReturn" data-click="panelReturn">Return to match</button>
       </div>
     </section>
@@ -1346,7 +1347,7 @@ body.launching #app,body.launching .page,body.launching #pg-auth,body.launching 
       </div>
       <div class="scorer-grid" id="whoGrid"></div>
       <button class="sc-confirm" id="whoConfirmBtn" data-click="confirmWho" style="display:none">Confirm</button>
-      <button class="sc-skip" id="whoSkipBtn" data-click="confirmWho" data-args='[true]' style="display:none">Skip scorer</button>
+      <button class="sc-skip" id="whoSkipBtn" data-click="confirmWho" data-args='[true]' style="display:none">Unknown scorer</button>
       <button class="sc-back" id="whoClose" data-click="closeOvl" data-args='["ovl-who"]'>← Back</button>
     </div>
   </div>
@@ -1494,7 +1495,7 @@ body.launching #app,body.launching .page,body.launching #pg-auth,body.launching 
 <input type="file" id="sheetFileInput" accept=".pdf,.docx,.txt" style="display:none" data-change="handleSheetFileUpload" data-args='["$event"]'>
 <input type="file" id="backupFileInput" accept=".json,application/json" style="display:none" data-change="importBackupFile" data-args='["$event"]'>
 <input type="file" id="fixtureFileInput" accept=".ics" style="display:none" data-change="handleFixtureFileUpload" data-args='["$event"]'>
-  <div class="undo-bar" id="undoBar" hidden role="status" aria-live="polite"><span class="undo-bar-t" id="undoBarT"></span><button class="undo-bar-b" id="undoBarB" data-click="undoFromBar">Undo</button></div>
+  <div class="undo-bar" id="undoBar" hidden role="status" aria-live="polite"><span class="undo-bar-t" id="undoBarT"></span><button class="undo-bar-b" id="undoBarB" data-click="undoFromBar">Undo score</button></div>
 
 <script src="vendor/supabase.js"></script>
 <script src="js/util.js"></script>

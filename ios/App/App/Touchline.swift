@@ -144,11 +144,12 @@ final class MatchCoordinator {
         guard s.running || s.phase == "paused" else { return }
         let now = Date().timeIntervalSince1970 * 1000, id = UUID().uuidString
         let ts = s.clock + (s.running ? max(0, now - s.time) : 0)
-        // A conversion that has used its 60 seconds of playing time never blocks the next score: it stays in the app's outstanding list.
-        let running = s.running
-        s.pending.removeAll { running ? ($0.end > 0 && $0.end <= now) : $0.left <= 0 }
+        // Expiry is a reminder, not an outcome. A still-displayed result or Later
+        // must reach its original try even after the countdown reaches zero.
         var side = target
         if kind == "try" {
+            let running = s.running
+            s.pending.removeAll { running ? ($0.end > 0 && $0.end <= now) : $0.left <= 0 }
             guard side == "for" || side == "against", s.current == nil else { return }
             if let last = lastTry[side], now - last < 2000 { return }          // an accidental double tap is one try
             lastTry[side] = now

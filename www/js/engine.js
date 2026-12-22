@@ -385,9 +385,10 @@
   function findTry(s, id) { return s.evs.find(function (e) { return e.id === id && e.type === 'try'; }) || null; }
   /** Milliseconds of playing time left to take the conversion. Pauses with the clock; never negative. */
   function convRemainingMs(s, t, now) { return Math.max(0, (t.played || 0) + CONV_WINDOW_MS - played(s, now)); }
-  function convElapsedMs(s, t, now) { return CONV_WINDOW_MS - convRemainingMs(s, t, now); }
+  function convElapsedMs(s, t, now) { return Math.max(0, played(s, now) - (t.played || 0)); }
   /** Which step of the workflow a try is waiting on: 'scorer' | 'conversion' | 'kicker' | null (complete). */
   function stepOf(t) {
+    if (t && (t.type === 'pengoal' || t.type === 'dropgoal')) return t.kickerPending && !t.kicker ? 'kicker' : null;
     if (!t || t.type !== 'try') return null;
     if (t.scorerStepPending) return 'scorer';
     if (t.conv === 'pending') return 'conversion';
@@ -395,7 +396,7 @@
     if (t.side === 'for' && !t.scorer && !t.scorerUnknown) return 'scorer';   // older builds / a Lock Screen try
     return null;
   }
-  /** Every unfinished try, newest first. */
+  /** Every unfinished score, newest first. */
   function outstanding(s, now) {
     var out = [];
     s.evs.forEach(function (t, i) {
@@ -460,7 +461,7 @@
   }
   /** The coach dismissed the panel on purpose: remember it, do not reopen it by itself. */
   function deferStep(s, id, on) {
-    var t = findTry(s, id); if (!t || !stepOf(t)) return { ok: false, reason: 'nothing-outstanding' };
+    var t = s.evs.find(function (e) { return e.id === id; }); if (!t || !stepOf(t)) return { ok: false, reason: 'nothing-outstanding' };
     if (on === false) delete t.deferred; else t.deferred = true;
     return { ok: true };
   }
