@@ -10,7 +10,7 @@ test.describe('setup and scoring', () => {
     await ui.play(page);
     await ui.tryScore(page, 'for', 4, 'made', 10); expect(await ui.score(page)).toEqual(['7', '0']);
     await ui.penaltyGoal(page, 'against', 2); expect(await ui.score(page)).toEqual(['7', '3']);
-    await page.locator('#quickAg').click(); await page.locator('#whoPenaltyTry').click(); expect(await ui.score(page)).toEqual(['7', '10']);
+    await page.locator('#quickAg').click(); await page.locator('#spPenTry').click(); expect(await ui.score(page)).toEqual(['7', '10']);
     await expect(page.locator('#tlBody .tl-row')).toHaveCount(5);   // kick-off, try, conversion, penalty goal, penalty try
     await expect(page.locator('#tlBody')).toContainText('Conversion by #10');
   });
@@ -19,7 +19,7 @@ test.describe('setup and scoring', () => {
     await ui.tryScore(page, 'for', 4, 'missed', 10); expect(await ui.score(page)).toEqual(['5', '0']);
     await ui.tryScore(page, 'for', 5, 'later'); await expect(page.locator('#tlBody .tl-pend')).toHaveCount(1);
     await page.locator('#tlBody .tl-pend').locator('xpath=ancestor::div[contains(@class,"tl-row")]').click();
-    await page.locator('#evOptConv').click(); await page.locator('#ovl-conv [data-click="resolveConv"][data-args="[true]"]').click(); await ui.pickPlayer(page, 'kickerGrid', 10);
+    await page.locator('#evOptConv').click(); await page.locator('#spMade').click(); await ui.pickPlayer(page, 'kickerGrid', 10);
     expect(await ui.score(page)).toEqual(['12', '0']);
   });
   test('undo removes the last event', async ({ page }) => {

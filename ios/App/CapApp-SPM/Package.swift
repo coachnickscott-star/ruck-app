@@ -12,11 +12,11 @@ let package = Package(
     ],
     dependencies: [
         .package(url: "https://github.com/ionic-team/capacitor-swift-pm.git", exact: "8.3.0"),
-        .package(name: "AparajitaCapacitorSecureStorage", path: "../../../node_modules/@aparajita/capacitor-secure-storage"),
-        .package(name: "CapacitorCommunityKeepAwake", path: "../../../node_modules/@capacitor-community/keep-awake"),
-        .package(name: "CapacitorApp", path: "../../../node_modules/@capacitor/app"),
-        .package(name: "CapacitorHaptics", path: "../../../node_modules/@capacitor/haptics"),
-        .package(name: "CapacitorLocalNotifications", path: "../../../node_modules/@capacitor/local-notifications")
+        .package(name: "AparajitaCapacitorSecureStorage", path: "../../../../../../../../Projects/ruck-app/node_modules/@aparajita/capacitor-secure-storage"),
+        .package(name: "CapacitorCommunityKeepAwake", path: "../../../../../../../../Projects/ruck-app/node_modules/@capacitor-community/keep-awake"),
+        .package(name: "CapacitorApp", path: "../../../../../../../../Projects/ruck-app/node_modules/@capacitor/app"),
+        .package(name: "CapacitorHaptics", path: "../../../../../../../../Projects/ruck-app/node_modules/@capacitor/haptics"),
+        .package(name: "CapacitorLocalNotifications", path: "../../../../../../../../Projects/ruck-app/node_modules/@capacitor/local-notifications")
     ],
     targets: [
         .target(

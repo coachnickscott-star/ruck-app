@@ -135,17 +135,18 @@ const ui = {
   async pause(page) { await page.locator('#mainBtn').click(); await base.expect(page.locator('#mainBtn')).toHaveAttribute('aria-label', 'Resume clock'); },
   async pickTeam(page, side) { await page.locator(side === 'for' ? '#tpFor' : '#tpAg').click(); },
   async pickPlayer(page, grid, n) { await page.locator(`#${grid} button`).filter({ has: page.locator(`.sc-n:text-is("${n}")`) }).first().click(); },   // works with or without player names (aria-label "Number 4 Ann")
-  /** Try (+5) by player n; conv = 'made' | 'missed' | 'none' | 'later'. */
+  /** Try (+5): scorer (home only; the opposition is not asked unless "Record opposition players" is on) → result. conv = 'made' | 'missed' | 'none' | 'later'. */
   async tryScore(page, side, n, conv = 'none', kicker = 10) {
-    await page.locator(side === 'for' ? '#quickFor' : '#quickAg').click(); await ui.pickPlayer(page, 'scorerGrid', n);
-    await base.expect(page.locator('#ovl-conv')).toHaveClass(/show/);
-    if (conv === 'made') { await page.locator('#ovl-conv [data-click="resolveConv"][data-args="[true]"]').click(); await ui.pickPlayer(page, 'kickerGrid', kicker); }
-    else if (conv === 'missed') { await page.locator('#ovl-conv [data-click="resolveConv"][data-args="[false]"]').click(); await ui.pickPlayer(page, 'kickerGrid', kicker); }
-    else if (conv === 'none') await page.locator('#ovl-conv [data-click="resolveConv"][data-args="[null]"]').click();
-    else await page.locator('#ovl-conv [data-click="resolveConv"][data-args="[\\"later\\"]"]').first().click();
+    await page.locator(side === 'for' ? '#quickFor' : '#quickAg').click();
+    await base.expect(page.locator('#scorePanel')).toBeVisible();
+    if (await page.locator('#scorerGrid').isVisible()) await ui.pickPlayer(page, 'scorerGrid', n);
+    if (conv === 'later') { await page.locator('#spReturn').click(); await base.expect(page.locator('#scorePanel')).toBeHidden(); return; }
+    await page.locator({ made: '#spMade', missed: '#spMissed', none: '#spNone' }[conv]).click();
+    if (conv !== 'none' && await page.locator('#kickerGrid').isVisible()) await ui.pickPlayer(page, 'kickerGrid', kicker);
+    await base.expect(page.locator('#scorePanel')).toBeHidden();
   },
-  async penaltyGoal(page, side, kicker) { await page.locator(side === 'for' ? '#penFor' : '#penAg').click(); await ui.pickPlayer(page, 'kickerGrid', kicker); },
-  async yellowCard(page, side, n) { await page.locator('#ycBtn').click(); await ui.pickTeam(page, side); await ui.pickPlayer(page, 'scorerGrid', n); },
+  async penaltyGoal(page, side, kicker) { await page.locator(side === 'for' ? '#penFor' : '#penAg').click(); if (await page.locator('#kickerGrid').isVisible()) await ui.pickPlayer(page, 'kickerGrid', kicker); },
+  async yellowCard(page, side, n) { await page.locator('#ycBtn').click(); await ui.pickTeam(page, side); await ui.pickPlayer(page, 'whoGrid', n); },
   async score(page) { return [await page.locator('#scoreFor').innerText(), await page.locator('#scoreAg').innerText()]; },
   async confirm(page) { await page.locator('#cfmOk').click(); },
   async halfTime(page) { await page.locator('#halfBtn').click(); await ui.confirm(page); await base.expect(page.locator('#htBanner')).toHaveClass(/show/); },

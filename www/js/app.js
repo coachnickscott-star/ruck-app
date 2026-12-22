@@ -1208,15 +1208,16 @@ function tlRows(evs, editable) {
 const PNL = { id: null, kind: 'try', armedUntil: 0, touchedAt: 0, kickerSel: undefined, forced: null, sig: '' };
 const _fired = {}, _lastTap = {};
 let _undo = null, _undoT = null, _clockSig = '', _chipSig = '';
-const ARM_MS = 350, UNDO_MS = 8000;
+const UNDO_MS = 8000;
+const armMs = () => (typeof window.__RC_GUARD_MS === 'number' ? window.__RC_GUARD_MS : 350);   // __RC_GUARD_MS: test hook shared with a11y.js (automation taps faster than a thumb)
 function askPlayers(side) { return side === 'for' || !!(M && M.recordOpp); }
 function reminderPattern() { return (window.__RC_REMINDER === 'every10' || S.settings.reminderPattern === 'every10') ? 'every10' : 'escalating'; }
 function findEv(id) { return M && id ? M.evs.find(e => e.id === id) || null : null; }
 function squadFor(side) { return (side === 'for' ? M.mySquad : M.oppSquad) || []; }
-function tapOk(key, ms) { const now = Date.now(); if (now - (_lastTap[key] || 0) < (ms || 600)) return false; _lastTap[key] = now; return true; }
+function tapOk(key) { const now = Date.now(), ms = typeof window.__RC_GUARD_MS === 'number' ? Math.min(600, window.__RC_GUARD_MS * 1.5) : 600; if (ms && now - (_lastTap[key] || 0) < ms) return false; _lastTap[key] = now; return true; }
 /** Taps on a panel that has just appeared are ignored for a moment, so the second half of a double tap on "+ Try" can never land on a scorer. */
-function panelGuard() { const now = Date.now(); if (now < PNL.armedUntil) return false; PNL.touchedAt = now; return true; }
-function rearm() { PNL.armedUntil = Date.now() + ARM_MS; PNL.touchedAt = Date.now(); }
+function panelGuard() { const now = Date.now(); if (armMs() && now < PNL.armedUntil) return false; PNL.touchedAt = now; return true; }
+function rearm() { PNL.armedUntil = Date.now() + armMs(); PNL.touchedAt = Date.now(); }
 function needsReview(e) { return !!E.stepOf(e); }
 
 function openPanel(id, kind, forced) {
@@ -1226,11 +1227,11 @@ function openPanel(id, kind, forced) {
   renderScoring();
   const pg = $('pg-match'); if (pg && pg.scrollTo) { try { pg.scrollTo(0, 0); } catch (e) { pg.scrollTop = 0; } }
 }
-function closePanel(after) {
+function closePanel(resume) {
   const was = PNL.id; PNL.id = null; PNL.forced = null; PNL.kickerSel = undefined; PNL.sig = '';
   renderScoring();
-  if (was && after !== false) { const ev = findEv(was); const b = ev && $(ev.side === 'for' ? 'quickFor' : 'quickAg'); if (b && !b.disabled && b.focus) { try { b.focus({ preventScroll: true }); } catch (e) { /* ignore */ } } }
-  if (after !== false) resumeWorkflow();
+  if (was) { const ev = findEv(was); const b = ev && $(ev.side === 'for' ? 'quickFor' : 'quickAg'); if (b && !b.disabled && b.focus) { try { b.focus({ preventScroll: true }); } catch (e) { /* ignore */ } } }
+  if (resume !== false) resumeWorkflow();
 }
 function panelStage(ev) {
   if (!ev) return null;
@@ -1255,7 +1256,7 @@ function renderPanel() {
   const side = ev.side, team = sideName(side), isTry = PNL.kind === 'try', ask = askPlayers(side);
   const designated = E.designatedKickers(M, side), auto = E.autoKicker(M, side);
   const sig = [ev.id, stage, ev.conv, ev.scorer, ev.kickerPending, PNL.kickerSel, ask, designated.length].join('|');
-  el.hidden = false; page.classList.add('scoring');
+  el.hidden = false; el.dataset.stage = stage; page.classList.add('scoring');
   if (sig === PNL.sig) return; PNL.sig = sig;
   const conv = ev.conv === 'pending';
   const title = stage === 'scorer' ? team + ' try · Who scored?' : stage === 'pick-kicker' ? team + ' · Who kicks?'
@@ -1282,6 +1283,7 @@ function renderPanel() {
   gset('spSkip', 'textContent', stage === 'scorer' ? 'Skip scorer' : 'Skip kicker');
   $('spClock').style.display = isTry && conv && (stage === 'scorer' || stage === 'conversion') ? '' : 'none'; $('spBarWrap').style.display = $('spClock').style.display;
   _clockSig = '';
+  const h = $('spTitle'); h.tabIndex = -1; try { h.focus({ preventScroll: true }); } catch (e) { /* ignore */ }   // VoiceOver reads the new step; keyboard users land inside the panel
   announce(title);
 }
 function buildKickerGrid(side, ev) {
@@ -1396,9 +1398,9 @@ function conversionReminders(now) {
 function showUndoBar(label, id, kind) {
   _undo = { id, kind, until: Date.now() + UNDO_MS };
   gset('undoBarT', 'textContent', label); const b = $('undoBarB'); if (b) b.setAttribute('aria-label', 'Undo: ' + label); $('undoBar').hidden = false;
-  clearTimeout(_undoT); _undoT = setTimeout(hideUndoBar, UNDO_MS);
+  clearTimeout(_undoT); _undoT = setTimeout(hideUndoBar, UNDO_MS); const pg = $('pg-match'); if (pg) pg.classList.add('has-undo');
 }
-function hideUndoBar() { _undo = null; clearTimeout(_undoT); const b = $('undoBar'); if (b) b.hidden = true; }
+function hideUndoBar() { _undo = null; clearTimeout(_undoT); const b = $('undoBar'); if (b) b.hidden = true; const pg = $('pg-match'); if (pg) pg.classList.remove('has-undo'); }
 function undoFromBar() {
   const u = _undo; if (!u || !M) return; hideUndoBar();
   const r = u.kind === 'seq' ? E.undoSequence(M, u.id) : E.removeEvent(M, u.id); if (!r.ok) return;
@@ -2060,6 +2062,7 @@ document.addEventListener('change', e => dispatchMarkup('change', e));
 document.addEventListener('submit', e => dispatchMarkup('submit', e));
 // role="button" elements that are not real buttons must work from the keyboard / VoiceOver activation too
 document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && PNL.id && !document.querySelector('.ovl.show, .dlg.show')) { e.preventDefault(); panelReturn(); return; }
   if ((e.key !== 'Enter' && e.key !== ' ') || !e.target.matches) return;
   if (e.target.matches('[role="button"][tabindex]:not(button)')) { e.preventDefault(); e.target.click(); }
 });

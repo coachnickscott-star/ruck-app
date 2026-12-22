@@ -591,9 +591,9 @@ body.launching #app,body.launching .page,body.launching #pg-auth,body.launching 
 .sp-sub{font-size:13px;color:var(--lbl3)}.sp-sub:empty{display:none}
 .sp-kicker{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:14px;font-weight:600;padding:2px 0}
 .sp-kicker-t{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.sp-link{min-width:64px;min-height:44px;background:none;border:none;color:var(--blue);font:600 14px inherit;font-family:inherit;cursor:pointer}
+.sp-link{min-width:64px;min-height:44px;background:none;border:none;color:var(--blue);font:600 14px -apple-system,system-ui,sans-serif;cursor:pointer}
 .sp-chips{display:flex;flex-wrap:wrap;gap:6px;margin:2px 0 4px}
-.sp-chips button{min-height:44px;padding:0 14px;border-radius:22px;border:1.5px solid var(--sep);background:var(--fill);font:600 14px inherit;font-family:inherit;cursor:pointer;color:var(--lbl)}
+.sp-chips button{min-height:44px;padding:0 14px;border-radius:22px;border:1.5px solid var(--sep);background:var(--fill);font:600 14px -apple-system,system-ui,sans-serif;cursor:pointer;color:var(--lbl)}
 .sp-chips button.sel{background:var(--blue);color:var(--on-accent);border-color:var(--blue)}
 .sp-grid{grid-template-columns:repeat(6,1fr);gap:5px;padding:4px 0}
 .sp-grid .sc-btn{min-height:48px;padding:5px 2px}
@@ -601,22 +601,33 @@ body.launching #app,body.launching .page,body.launching #pg-auth,body.launching 
 .sp-grid .sp-more{grid-column:1/-1;min-height:44px;font-weight:600}
 .sp-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:6px 0 4px}
 .sp-btn{min-height:56px;border:0;border-radius:12px;font:700 16px -apple-system,system-ui;cursor:pointer;background:var(--fill);color:var(--lbl);width:100%}
-.sp-btn span{font-weight:600;opacity:.85}
-.sp-ok{background:var(--green);color:#fff}
+.sp-btn span{font-weight:700}
+.sp-ok{background:#146c2e;color:#fff}
 .sp-miss{background:var(--fill2);color:var(--lbl)}
 .sp-none{grid-column:1/-1;min-height:48px;font-size:14px;font-weight:600;background:var(--fill);color:var(--lbl2)}
-.sp-pen{margin-top:6px;min-height:48px;font-size:15px;background:var(--fill);color:var(--lbl);border:1.5px solid var(--sep)}
-.sp-skip{margin-top:6px;min-height:44px;font-size:14px;font-weight:600;background:transparent;color:var(--lbl3)}
-.sp-back{margin-top:2px;min-height:44px;font-size:14px;font-weight:600;background:transparent;color:var(--blue)}
+.sp-pen{min-height:48px;font-size:14px;background:var(--fill);color:var(--lbl);border:1.5px solid var(--sep)}
+.sp-foot{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:6px;margin:4px 0}
+.sp-foot .sp-btn{padding:4px 6px;line-height:1.15;font-size:14px}
+#scorePanel{display:flex;flex-direction:column}
+#scorePanel[hidden]{display:none}
+#scorePanel>*{order:5}
+#scorePanel>.sp-actions{order:7}
+#scorePanel>.sp-grid{order:8}
+#scorePanel>.sp-foot{order:9}
+/* scorer / kicker steps: the three actions sit ABOVE the 23-player grid so they are always on the first screen, even on an iPhone SE */
+#scorePanel[data-stage="scorer"]>.sp-foot,#scorePanel[data-stage="kicker"]>.sp-foot,#scorePanel[data-stage="pick-kicker"]>.sp-foot{order:6}
+.sp-skip{min-height:48px;font-size:14px;font-weight:600;background:var(--fill);color:var(--lbl2)}
+.sp-back{min-height:48px;font-size:14px;font-weight:600;background:transparent;color:var(--blue)}
+#pg-match.has-undo{padding-bottom:calc(var(--safe) + 84px)}
 .out-list{display:flex;flex-direction:column;gap:6px;margin:0 12px 6px;flex-shrink:0}
 .out-list:empty{display:none}
-.out-chip{min-height:44px;border:1.5px solid var(--orange);border-radius:12px;background:var(--card);color:var(--lbl);font:700 14px inherit;font-family:inherit;cursor:pointer;padding:0 12px;text-align:left;display:flex;justify-content:space-between;gap:8px;align-items:center}
+.out-chip{min-height:44px;border:1.5px solid var(--orange);border-radius:12px;background:var(--card);color:var(--lbl);font:700 14px -apple-system,system-ui,sans-serif;cursor:pointer;padding:0 12px;text-align:left;display:flex;justify-content:space-between;gap:8px;align-items:center}
 .out-chip .oc-t{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .out-chip .oc-r{font-variant-numeric:tabular-nums;white-space:nowrap;color:var(--orange)}
 .out-chip.elapsed .oc-r{color:var(--red)}
 .undo-bar{position:fixed;left:12px;right:12px;bottom:calc(var(--safe) + 12px);z-index:9000;display:flex;align-items:center;justify-content:space-between;gap:8px;background:#1c1c1e;color:#fff;border-radius:14px;padding:4px 4px 4px 16px;box-shadow:0 6px 24px rgba(0,0,0,.35);max-width:480px;margin:0 auto}
 .undo-bar-t{font-size:14px;font-weight:600;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.undo-bar-b{min-width:76px;min-height:48px;border:0;border-radius:10px;background:#fff;color:#0a0a0a;font:800 14px inherit;font-family:inherit;letter-spacing:.5px;text-transform:uppercase;cursor:pointer}
+.undo-bar-b{min-width:76px;min-height:48px;border:0;border-radius:10px;background:#fff;color:#0a0a0a;font:800 14px -apple-system,system-ui,sans-serif;letter-spacing:.5px;text-transform:uppercase;cursor:pointer}
 /* while a scoring panel is open the scoreboard stays on screen: the clock card collapses to one row */
 #pg-match.scoring > .timer-card{display:grid;grid-template-columns:1fr auto;grid-template-areas:"clk ctl" "lbl ctl";align-items:center;column-gap:10px;padding:6px 12px;margin-top:6px;text-align:left}
 #pg-match.scoring .timer-big{grid-area:clk;font-size:40px;letter-spacing:-2px}
@@ -1078,9 +1089,11 @@ body.launching #app,body.launching .page,body.launching #pg-auth,body.launching 
         <button class="sp-btn sp-miss" id="spMissed" data-click="panelResolve" data-args='["missed"]'>Missed</button>
         <button class="sp-btn sp-none" id="spNone" data-click="panelResolve" data-args='["none"]'>No attempt</button>
       </div>
-      <button class="sp-btn sp-pen" id="spPenTry" data-click="panelPenaltyTry" hidden>Penalty try <span>+7</span></button>
-      <button class="sp-btn sp-skip" id="spSkip" data-click="panelSkip" hidden>Skip scorer</button>
-      <button class="sp-btn sp-back" id="spReturn" data-click="panelReturn">Return to match</button>
+      <div class="sp-foot">
+        <button class="sp-btn sp-pen" id="spPenTry" data-click="panelPenaltyTry" hidden>Penalty try <span>+7</span></button>
+        <button class="sp-btn sp-skip" id="spSkip" data-click="panelSkip" hidden>Skip scorer</button>
+        <button class="sp-btn sp-back" id="spReturn" data-click="panelReturn">Return to match</button>
+      </div>
     </section>
     <div class="out-list" id="outList" role="group" aria-label="Unfinished scores"></div>
     <div class="match-tools" id="matchTools" style="display:none">

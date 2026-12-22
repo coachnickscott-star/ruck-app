@@ -5,17 +5,23 @@ import AppIntents
 @available(iOS 17.0, *)
 struct MatchActivity: ActivityAttributes {
     let id: String
+    /// A conversion still inside its 60 seconds of PLAYING time. `end` is the wall-clock deadline while the match clock is
+    /// running (0 when paused); `left` is the time remaining when the snapshot was taken. Both come from the app's engine,
+    /// so the Lock Screen countdown and the in-app countdown can never disagree.
     struct Pending: Codable, Hashable {
         var id, side: String
-        var time: Double
+        var time, left, end: Double
     }
     struct ContentState: Codable, Hashable {
         var id, home, away, phase, cardLabel: String
-        var left, right, half, scorers: Int
+        var left, right, half, cards: Int
         var time, clock, display, card: Double
         var down, alerts: Bool
         var pending: [Pending]
+        var reminders: [Int]
         var ack: [String]
+        /// The newest conversion that is still open (older ones never block a new score).
+        var current: Pending? { pending.max(by: { $0.time < $1.time }) }
         var running: Bool { phase == "running" }
         var anchor: Date { Date(timeIntervalSince1970: time / 1000) }
     }

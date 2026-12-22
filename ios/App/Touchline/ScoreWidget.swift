@@ -16,24 +16,42 @@ struct ScoreWidget: Widget {
             } compactLeading: {
                 Text("\(s.left)–\(s.right)").monospacedDigit()
             } compactTrailing: {
-                if s.pending.isEmpty { LiveTime(state:s).frame(width:58) }
-                else { Text("Kick?").foregroundStyle(.orange) }
+                // While a conversion is open the island shows its remaining time, not a bare "Kick?".
+                if let p = s.current { ConversionTime(state: s, pending: p).frame(width: 44).foregroundStyle(.orange) }
+                else { LiveTime(state: s).frame(width: 58) }
             } minimal: {
-                Text("\(s.left)–\(s.right)").minimumScaleFactor(0.6)
+                if let p = s.current { ConversionTime(state: s, pending: p).minimumScaleFactor(0.5).foregroundStyle(.orange) }
+                else { Text("\(s.left)–\(s.right)").minimumScaleFactor(0.6) }
             }
         }
     }
 }
 
+/// Match clock. Native time-based rendering: iOS draws the ticking digits, so the app does not update the activity every second.
 struct LiveTime: View {
     let state: MatchActivity.ContentState
     var body: some View {
         let origin = state.anchor.addingTimeInterval((state.down ? 1 : -1) * state.display / 1000)
         if state.running {
-            Text(origin, style:.timer).monospacedDigit().multilineTextAlignment(.center)
+            Text(origin, style: .timer).monospacedDigit().multilineTextAlignment(.center)
         } else {
             let t = Int(abs(state.display) / 1000)
-            Text(String(format:"%02d:%02d", t/60, t%60)).monospacedDigit()
+            Text(String(format: "%02d:%02d", t / 60, t % 60)).monospacedDigit()
+        }
+    }
+}
+
+/// Remaining conversion time. Counts down natively while the match clock runs; frozen (and unchanged) while it is paused.
+struct ConversionTime: View {
+    let state: MatchActivity.ContentState
+    let pending: MatchActivity.Pending
+    var body: some View {
+        if state.running && pending.end > 0 {
+            Text(timerInterval: state.anchor...Date(timeIntervalSince1970: pending.end / 1000), pauseTime: nil, countsDown: true, showsHours: false)
+                .monospacedDigit().multilineTextAlignment(.center)
+        } else {
+            let t = Int((max(0, pending.left) / 1000).rounded(.up))
+            Text(String(format: "%02d:%02d", t / 60, t % 60)).monospacedDigit()
         }
     }
 }
@@ -42,40 +60,52 @@ struct MatchPanel: View {
     let state: MatchActivity.ContentState
     var body: some View {
         let s = state
-        VStack(spacing: 7) {
-            HStack {
-                Text(s.home).frame(maxWidth:.infinity,alignment:.leading)
-                Text("\(s.left) – \(s.right)").font(.title2.bold()).monospacedDigit()
-                Text(s.away).frame(maxWidth:.infinity,alignment:.trailing)
-            }.font(.subheadline.bold()).lineLimit(1).minimumScaleFactor(0.7)
-            HStack {
-                Text(s.running ? (s.half == 1 ? "1st half" : "2nd half") : (s.phase == "halftime" ? "Half time" : "Paused"))
-                LiveTime(state:s).frame(width:72)
-                if s.card > 0 {
-                    Text("🟨 " + s.cardLabel).lineLimit(1)
-                    if s.running {
-                        Text(timerInterval:s.anchor...s.anchor.addingTimeInterval(s.card/1000),countsDown:true).frame(width:55)
-                    }
-                }
-                if s.scorers > 0 { Text("Scorer ×\(s.scorers)").foregroundStyle(.orange) }
+        VStack(spacing: 6) {
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                Text(s.home).frame(maxWidth: .infinity, alignment: .leading).lineLimit(1).minimumScaleFactor(0.6)
+                Text("\(s.left) – \(s.right)").font(.title2.bold()).monospacedDigit().lineLimit(1).fixedSize()
+                Text(s.away).frame(maxWidth: .infinity, alignment: .trailing).lineLimit(1).minimumScaleFactor(0.6)
+            }.font(.subheadline.bold())
+            HStack(spacing: 8) {
+                Text(period(s)).lineLimit(1)
+                LiveTime(state: s).frame(minWidth: 52)
             }.font(.caption)
+            if s.card > 0 {
+                HStack(spacing: 6) {
+                    Text("YC " + s.cardLabel).lineLimit(1)
+                    if s.running { Text(timerInterval: s.anchor...s.anchor.addingTimeInterval(s.card / 1000), pauseTime: nil, countsDown: true, showsHours: false).monospacedDigit() }
+                    else { let t = Int((s.card / 1000).rounded(.up)); Text(String(format: "%02d:%02d", t / 60, t % 60)).monospacedDigit() }
+                    if s.cards > 1 { Text("+\(s.cards - 1)").foregroundStyle(.secondary) }
+                }.font(.caption.bold()).foregroundStyle(.yellow)
+            }
             if s.running || s.phase == "paused" {
-                HStack {
-                    if let p = s.pending.first {
-                        Text("Kick · " + (p.side == "for" ? s.home : s.away)).lineLimit(1)
-                        action("Made", "made", p.id)
-                        action("Missed", "missed", p.id)
-                    } else {
-                        action("+ Try", "try", "for")
-                        action("+ Try", "try", "against")
-                    }
-                }.buttonStyle(.borderedProminent).tint(.blue)
+                if let p = s.current { conversion(s, p) } else {
+                    HStack(spacing: 10) {
+                        action("+ Try", "Try for " + s.home, "try", "for")
+                        action("+ Try", "Try for " + s.away, "try", "against")
+                    }.buttonStyle(.borderedProminent).tint(.blue)
+                }
             }
         }.foregroundStyle(.white).padding(12)
     }
-    func action(_ text:String, _ kind:String, _ target:String) -> some View {
-        Button(intent:MatchTap(state.id,kind,target)) {
-            Text(text).font(.subheadline.bold()).frame(maxWidth:.infinity,minHeight:30)
-        }.accessibilityLabel(kind == "try" ? "Try for " + (target == "for" ? state.home : state.away) : text)
+    func period(_ s: MatchActivity.ContentState) -> String {
+        s.running ? (s.half == 1 ? "1st half" : "2nd half") : (s.phase == "halftime" ? "Half time" : "Paused · " + (s.half == 1 ? "1st half" : "2nd half"))
+    }
+    @ViewBuilder func conversion(_ s: MatchActivity.ContentState, _ p: MatchActivity.Pending) -> some View {
+        let team = p.side == "for" ? s.home : s.away
+        HStack(spacing: 6) {
+            Text(team + " conversion").lineLimit(1).minimumScaleFactor(0.7)
+            ConversionTime(state: s, pending: p).foregroundStyle(.orange)
+        }.font(.subheadline.bold())
+        HStack(spacing: 8) {
+            action("Successful", "Successful conversion for " + team, "made", p.id).tint(.green)
+            action("Missed", "Missed conversion for " + team, "missed", p.id).tint(.blue)
+            action("Later", "Decide later for " + team, "later", p.id).tint(.gray).frame(maxWidth: 76)
+        }.buttonStyle(.borderedProminent)
+    }
+    func action(_ text: String, _ label: String, _ kind: String, _ target: String) -> some View {
+        Button(intent: MatchTap(state.id, kind, target)) {
+            Text(text).font(.subheadline.bold()).frame(maxWidth: .infinity, minHeight: 32).lineLimit(1).minimumScaleFactor(0.7)
+        }.accessibilityLabel(label)
     }
 }
