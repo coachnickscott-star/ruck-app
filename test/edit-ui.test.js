@@ -1,11 +1,11 @@
 // Editing events through the real UI (jsdom): dialog flow, score/timeline/history consistency, undo + delete preserved.
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { boot, startQuick, playerBtn, confirmYes, flush, MIN } = require('./helpers.js');
+const { boot, startQuick, playerBtn, confirmYes, flush, MIN, scoreTry: panelTry } = require('./helpers.js');
 
+// These tests exercise editing of recorded scorers and kickers for BOTH teams, so the opposition workflow is switched on ("Record opposition players").
 async function scoreTry(b, side, num, conv, kicker) {
-  b.w.beginScore('try'); b.w.setWhoTeam(side); playerBtn(b, 'scorerGrid', num).click();
-  if (conv === 'made' || conv === 'missed') { b.w.resolveConv(conv === 'made'); playerBtn(b, 'kickerGrid', kicker).click(); } else b.w.resolveConv(conv === 'none' ? null : 'later');
+  b.ev('M.recordOpp = true'); panelTry(b, side, { scorer: num, conv: conv || 'later', kicker });
 }
 const rowFor = (b, i) => b.w.document.querySelectorAll('#tlBody .tl-row')[i];
 const tryId = b => b.ev("M.evs.find(e => e.type === 'try').id");
@@ -41,7 +41,7 @@ test('minute edit validates; future minutes and blanks are refused with a messag
   assert.ok(!b.$('ovl-ev-edit').classList.contains('show'));
 });
 test('yellow card edit: only team/player are offered, the live timer keeps its expiry', async () => {
-  const b = await boot({ noSupabase: true }); await startQuick(b); b.click('mainBtn'); b.w.handleYC(); b.w.setWhoTeam('for'); playerBtn(b, 'scorerGrid', 4).click();
+  const b = await boot({ noSupabase: true }); await startQuick(b); b.click('mainBtn'); b.w.handleYC(); b.w.setWhoTeam('for'); playerBtn(b, 'whoGrid', 4).click();
   const exp = b.ev('M.cards[0].expiresAtPlayedMs'); const evId = b.ev("M.evs.find(e => e.type === 'yc').id"); openEdit(b, evId);
   assert.equal(b.$('edTypeRow').style.display, 'none'); assert.equal(b.$('edMinRow').style.display, 'none'); assert.equal(b.$('edPlayerLbl').textContent, 'Player carded');
   b.$('edTeamAg').click(); b.$('edPlayer').value = '9'; b.$('edSave').click();

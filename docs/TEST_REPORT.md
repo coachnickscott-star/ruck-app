@@ -231,3 +231,74 @@ Environment: local throw-away stack (real PostgreSQL 17 + real PostgREST 16 with
 
 ## Native sign-in persistence (19 Dec 2026)
 Cause: unsigned simulator builds -> Keychain writes refused (OSStatus -34018, errSecMissingEntitlement). Fixed by building ad-hoc signed (`npm run ios:sim:build`, verified by `scripts/verify-ios-sim-build.js`); adapter now records a leak-free diagnostic. New tests: `test/session.test.js` +4, `test/ios-signing.test.js` 5. Results (debug tree, `RC_EXPECT_BACKUP=1`, Docker stack down so 15 live tests skipped): 335 tests, 320 pass, 0 fail; browser 222/222 backup-off and 222/222 backup-on. Native: synthetic session survived force quit, simulator reboot and offline relaunch on the signed build. Full write-up: `NATIVE_AUTH_PERSISTENCE.md`.
+
+---
+
+## 1.0.2 build 7 — match-day scoring (22 Dec 2026)
+
+Branch `feature/free-tier-match-day-ux`, baseline checkpoint tag `checkpoint/1.0.2-build-6` (commit `8e0ad2b`).
+
+| Suite | Result |
+|---|---|
+| JavaScript syntax (`node --check`, every `www/js/*.js`) | pass |
+| Unit + jsdom (`npm test`) incl. 20 engine workflow tests (`scoring-flow`) and 11 UI-level scenario tests (`scoring-ui`) | **380 / 380 pass, 0 skipped** (with the local Docker Supabase stack running; 365 pass + 15 skipped without it) |
+| Same, backup-enabled source tree (`npm run test:backup-tree`) | **380 / 380 pass** |
+| Live local Docker Supabase (15 tests: real Auth, backup, isolation, offline sync, deletion, rollback) | pass; stack stopped and its env file removed afterwards |
+| Playwright WebKit, iPhone SE 375×667 · 390×844 · Pro Max 430×932, light + dark, axe WCAG AA, 44 pt target scan | **261 / 261 pass** with backup ON and 261 / 261 with backup OFF |
+| iOS Simulator build (`scripts/build-ios-sim.sh`: app + Live Activity extension) | builds; signed; verified |
+| Signed Release archive (`RugbyCoachAI-1.0.2-b7.xcarchive`) | succeeds; both targets **1.0.2 (7)**, team `5JQZM2VX8T`, signature valid, Keychain access group in the profile |
+| Native smoke launch on an iPhone 17e simulator | launches to the sign-in gate |
+
+### Scenarios A–Z
+
+| | Covered by |
+|---|---|
+| A home try + scorer + successful conversion · B missed · C no attempt · D penalty try | `scoring-flow`, `scoring-ui`, `match-day.spec` |
+| E opposition try + conversion · F opposition penalty try · G penalty / drop goals both teams | `scoring-flow`, `match-day.spec` (1-tap counts) |
+| H/I/J lock after try / scorer / result | `match-day.spec` (3 viewports) |
+| K unlock after the deadline · L pause during countdown · M long pause | `match-day.spec`, `scoring-flow` |
+| N force-quit and restore · deliberate set-aside not reopened | `match-day.spec`, `scoring-ui` |
+| O late-entered score (no fresh countdown) · P undo converted try | `scoring-flow`, `match-day.spec`, `match-day.test` |
+| Q two quick scores / double tap · R multiple outstanding · S simultaneous yellow cards | `scoring-ui`, `match-day.spec` |
+| T half-time unresolved · U full-time incomplete | `scoring-ui` |
+| V entire match offline | all jsdom/e2e match tests run with no network; `offline:` smoke test |
+| W Lock Screen then in-app correction · X repeated taps / duplicate prevention | `scoring-ui` (+ native logic by inspection) |
+| Y upgrade from an older build | `scoring-ui` (history byte-identical; Build 6 live match restored) |
+| Z haptics and notifications disabled | `scoring-ui`, `native.test` |
+
+### Superseded tests (changed on purpose, not weakened)
+
+The scoring overlays (`ovl-who` for scorers, `ovl-conv`, `ovl-kicker`, the `#scoreTask` button, `beginScore` / `resolveConv`) were replaced by the inline panel and outstanding strip, so tests that drove them now drive the panel through real clicks (helpers `scoreTry`, `penTry`, `kick` in `test/helpers.js` and `ui.tryScore` in `e2e/fixtures.js`). Every original assertion about scores, timeline, history, recovery and XSS-safety is kept. Behaviour that changed deliberately: the every-10-seconds reminder test became the escalating 20/40/55/60 s test (the old pattern is kept and has its own test); a second tap on **+ Try** is now ignored because the panel replaces the buttons; opposition tries no longer ask for a scorer by default (the opposite is tested with the setting on); the 60 s window is playing time, not wall-clock.
+
+### Defects found by this testing and fixed
+
+* The temporary UNDO bar was visible but **untappable** (the accessibility layer made it `inert` under the match page). Found by the real-browser click, not by the visibility check.
+* "Successful" button colour failed WCAG AA contrast (axe).
+* On an iPhone SE the *Skip* / *Return* actions fell below the fold and under the undo bar.
+* Several font shorthands were invalid and rendered the wrong weight.
+* A Lock Screen *Later* left the in-app panel open.
+
+### Not verified by automation (needs a physical iPhone)
+
+Haptic strength and feel; locked-phone notification delivery and sound; the Live Activity and Dynamic Island appearance and taps; the Lock Screen countdown; VoiceOver with a real screen reader; behaviour under Focus, Silent mode and Low Power Mode. See `docs/MATCH_DAY_1.0.2.md` for the device script.
+
+## 1.0.2 Build 9 — final free-tier match-day pass (22 Dec 2026)
+
+| Suite | Result |
+|---|---|
+| Unit / jsdom (`npm test`, no local stack) | **396 passed, 0 failed, 15 skipped** (411) |
+| Unit with the throw-away local staging stack running (`scripts/local-staging/start.sh`, stopped afterwards; nothing hosted touched) | **407 passed, 0 failed, 4 skipped** |
+| Real WebKit end-to-end, iPhone SE 375×667, standard 390×844, Pro Max 430×932, light and dark, incl. axe WCAG AA and 44 pt target checks | **300 passed, 0 failed, 6 skipped** (the 6 are the opt-in before/after capture spec) |
+| `npm run check` (syntax) | pass |
+| Native: Debug simulator build, signature/entitlement check, Release archive signed with the Apple Development certificate | pass (see BUILD_9_REPORT.md) |
+
+**Skipped / blocked, honestly:** 4 tests in `test/auth-real.test.js` need a full `supabase start` auth stack (registration, confirmation, reset and enumeration with a real mail service); only the lightweight cloud-backup staging stack exists here. The auth flows are covered by the mocked suites and were not changed. No physical-device run was possible (haptics, Live Activity, Dynamic Island, lock-screen actions, real call/lock interruptions): see the Build 9 device checks in MATCH_DAY_1.0.2.md.
+
+**Superseded assertions replaced (not weakened):** permanent Undo strip (`#undoBtn`), opposition scorer bypass and the "Record opposition players" setting, the old Try/Penalty goal/Drop goal buttons, Log missed score / Review scores buttons, the separate "Unknown scorer/kicker" button (now one *Unknown* cell in the grid) and name-bearing player buttons. Each now has a test of the new behaviour (`test/build9.test.js`, `e2e/build9.spec.js`, `e2e/final-review.spec.js`, plus the updated match-day/usability/native specs).
+
+**New behaviour covered:** tappable clock (running, paused, cancel, save, with a yellow card, during a pending conversion, no reset); +5/+3 labels only; number-only 5-column grid with Other/Unknown once; scorer correction without restart; opposition without a team sheet (try, conversion, kicker, penalty goal, drop goal, penalty try) surviving reload and history; +3 chooser (cancel awards nothing, event time = first tap, double taps, ghost tap, designated/auto/changed kicker, drop goal never auto-assigned, undo of each type, interrupted kicker recovery for both teams, separate stats); timeline Edit sheet (add, review, undo with event name, outstanding count, no zero badge, chronological order); Undo notice never covers the grid on SE with a yellow card; Undo notice steps aside for sheets; Upgrade-from-older-build test (Y) unchanged and passing.
+
+### Bugs found by the visual review and fixed in this pass
+1. The temporary Undo notice covered the bottom row (21, 22, 23, Other, Unknown) of the number grid on an iPhone SE. Fixed: tighter panel, compact notice while a panel is open, test added.
+2. The Undo notice covered **Cancel** in the Timeline Edit sheet. Fixed: it steps aside while any sheet or dialog is open, test added.
+3. A clock correction could expire or extend a pending conversion window (engine). Fixed and tested.

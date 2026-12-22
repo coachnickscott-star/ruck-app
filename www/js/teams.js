@@ -87,14 +87,23 @@
   }
 
   /** Autocomplete from what is on the phone (works offline): own clubs/teams, past opponents, earlier search results; then any online results. */
+  // Match league aliases without rewriting the coach's spelling or saved records.
+  function leagueKey(value) {
+    return nameKey(value).replace(/\s+(?:rfc\s+)?(iv|iii|ii|i|v|vi|[1-9])(?:st|nd|rd|th)?(?:\s+xv)?$/, function (_, n) {
+      return ' ' + ({ i:1, ii:2, iii:3, iv:4, v:5, vi:6 }[n] || n);
+    });
+  }
   function suggest(query, src, limit) {
-    var q = nameKey(query); if (q.length < 2) return [];
-    var seen = {}, pre = [], inn = [];
-    function add(n) { n = String(n || '').trim(); var k = nameKey(n); if (!n || seen[k]) return; if (k.indexOf(q) === 0) { seen[k] = 1; pre.push(n); } else if (k.indexOf(q) > 0) { seen[k] = 1; inn.push(n); } }
-    (src.teams || []).forEach(function (t) { add(t.club); add(t.name); });
-    (src.opponents || []).forEach(add); (src.cache || []).forEach(add);
+    var q = leagueKey(query); if (q.length < 2) return [];
+    var seen = Object.create(null), pre = [], inn = [];
+    function add(n) { n = String(n || '').trim(); var k = leagueKey(n); if (!n || seen[k]) return; if (k.indexOf(q) === 0) { seen[k] = 1; pre.push(n); } else if (k.indexOf(q) > 0) { seen[k] = 1; inn.push(n); } }
+    (src.teams || []).forEach(function (t) { add(t.name); });
+    (src.opponents || []).forEach(add);
+    (src.fixtures || []).forEach(function (f) { if (f) { add(f.home); add(f.away); } });
+    (src.teams || []).forEach(function (t) { add(t.club); });
+    (src.cache || []).forEach(add);
     var local = pre.concat(inn), out = local.slice(0, limit || 8);
-    (src.remote || []).forEach(function (n) { n = String(n || '').trim(); var k = nameKey(n); if (n && !seen[k] && out.length < (limit || 8)) { seen[k] = 1; out.push(n); } });
+    (src.remote || []).forEach(function (n) { n = String(n || '').trim(); var k = leagueKey(n); if (n && !seen[k] && out.length < (limit || 8)) { seen[k] = 1; out.push(n); } });
     return out;
   }
   /** Teams grouped by club (for the home list); teams with no club stand alone under their own name. */

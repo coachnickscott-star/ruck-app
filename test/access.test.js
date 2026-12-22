@@ -1,7 +1,7 @@
 // Mandatory account gate, offline access for previously signed-in users, account isolation and data preservation, exercised through the REAL app in jsdom.
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { boot, startQuick, signedInSeed, fakeSession, AUTH_KEY, T0, MIN, makeNet, fakeLib, flush, text, confirmYes } = require('./helpers.js');
+const { boot, startQuick, signedInSeed, fakeSession, AUTH_KEY, T0, MIN, makeNet, fakeLib, flush, text, confirmYes, scoreTry, penTry, kick } = require('./helpers.js');
 
 const quick = async (o = {}) => { const net = o.net || makeNet(o.netOver); const b = await boot(Object.assign({ lib: fakeLib(net), signedIn: false }, o.boot || {})); await flush(); return { b, net }; };
 const visible = (b, id) => b.w.getComputedStyle(b.$(id)).display !== 'none';
@@ -10,8 +10,8 @@ const keys = b => Object.keys(b.store());
 /** Plays a complete match: try + conversion for the home side, a penalty for the away side, half time, full time. */
 async function playToFullTime(b, o = {}) {
   await startQuick(b, { home: o.home || 'Reds', away: o.away || 'Blues' }); b.click('mainBtn'); b.adv(10 * MIN);
-  b.w.beginScore('try'); b.w.setWhoTeam('for'); b.$('scorerGrid').querySelectorAll('.sc-btn')[4].click(); b.w.resolveConv(true); b.$('kickerGrid').querySelectorAll('.sc-btn')[9].click();
-  b.w.beginScore('pengoal'); b.w.setWhoTeam('against'); b.$('kickerGrid').querySelectorAll('.sc-btn')[0].click();
+  scoreTry(b, 'for', { scorer: 5, conv: 'made', kicker: 10 });
+  kick(b, 'against', 'pengoal');
   b.click('halfBtn'); confirmYes(b); b.adv(5 * MIN); b.w.resumeFromHT(); b.adv(20 * MIN); b.click('halfBtn'); confirmYes(b); await flush();
 }
 const register = async (b, email = 'new@example.com') => { b.$('suEmail').value = email; b.$('suPass').value = 'password1'; b.$('suPass2').value = 'password1'; await b.w.authSubmit('signup'); await flush(); };

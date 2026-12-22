@@ -3,7 +3,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path'), fs = require('node:fs');
 const INDEX = path.join(__dirname, '..', 'www', 'index.html');
-const { boot, text, playerBtn, startQuick, confirmYes, signedInSeed, T0, MIN } = require('./helpers.js');
+const { boot, text, playerBtn, startQuick, confirmYes, signedInSeed, T0, MIN, scoreTry, penTry, kick, panelOpen, unk, undoLastEvent, undoLastText } = require('./helpers.js');
 
 test('returning signed-in coach in airplane mode with NO supabase library: launches straight to home, no network needed', async () => {
   const b = await boot({ noSupabase: true });
@@ -21,10 +21,9 @@ test('offline: create team, start match, score, finish, history saved', async ()
   assert.ok(b.$('pg-match').classList.contains('open'));
   b.click('mainBtn'); b.adv(5 * MIN); b.tick();
   assert.equal(text(b, 'timerDisp'), '05:00');
-  b.w.beginScore('try'); b.w.setWhoTeam('for'); b.$('scorerGrid').querySelectorAll('.sc-btn')[8].click();
-  assert.ok(b.$('ovl-conv').classList.contains('show')); b.w.resolveConv(true); b.$('kickerGrid').querySelectorAll('.sc-btn')[9].click();
+  scoreTry(b, 'for', { scorer: 9, conv: 'made', kicker: 10 });
   assert.equal(text(b, 'scoreFor'), '7');
-  b.w.beginScore('pengoal'); b.w.setWhoTeam('against'); b.$('kickerGrid').querySelectorAll('.sc-btn')[0].click();
+  kick(b, 'against', 'pengoal');
   assert.equal(text(b, 'scoreAg'), '3');
   b.click('halfBtn'); confirmYes(b); assert.ok(b.$('htBanner').classList.contains('show'));
   b.adv(10 * MIN); b.w.resumeFromHT(); b.adv(3 * MIN); b.tick();
@@ -43,11 +42,11 @@ test('finishing twice (double tap on Full time) saves exactly one match', async 
 });
 test('undo last event and delete-with-confirmation keep score and timeline consistent', async () => {
   const b = await boot({ noSupabase: true }); await startQuick(b); b.click('mainBtn'); b.adv(MIN);
-  b.w.beginScore('try'); b.w.setWhoTeam('against'); b.$('scorerGrid').querySelectorAll('.sc-btn')[2].click(); b.w.resolveConv('later');
+  scoreTry(b, 'against', { scorer: 3, conv: 'later' })
   assert.equal(text(b, 'scoreAg'), '5'); assert.match(b.$('tlBody').textContent, /conversion\?/);
-  assert.match(b.$('undoBtn').textContent, /Undo: Try/);
-  b.click('undoBtn'); assert.equal(text(b, 'scoreAg'), '0'); assert.ok(b.$('undoBtn').disabled);
-  b.w.beginScore('penaltytry'); b.w.setWhoTeam('for'); assert.equal(text(b, 'scoreFor'), '7');
+  assert.match(undoLastText(b), /Undo last event · Try/);
+  undoLastEvent(b); assert.equal(text(b, 'scoreAg'), '0'); b.click('tlEdit'); assert.ok(b.$('tleUndo').disabled); b.click('tleCancel');
+  penTry(b, 'for'); assert.equal(text(b, 'scoreFor'), '7');
   const id = b.ev('M.evs.find(e=>e.type==="penaltytry").id'); b.w.openEvOpts(id); b.w.evOptDelete(); assert.equal(text(b, 'scoreFor'), '7', 'delete needs confirmation');
   confirmYes(b); assert.equal(text(b, 'scoreFor'), '0');
 });
@@ -65,7 +64,7 @@ test('tapping the clock buttons rapidly never creates duplicate intervals or res
 test('yellow cards: several per team, expiry survives half-time, expired pill is flagged', async () => {
   const b = await boot({ noSupabase: true }); await startQuick(b, { dir: 'down' });
   b.click('mainBtn'); b.adv(30 * MIN);
-  for (const n of [3, 4, 5]) { b.w.handleYC(); b.w.setWhoTeam('for'); b.$('scorerGrid').querySelectorAll('.sc-btn')[n - 1].click(); }
+  for (const n of [3, 4, 5]) { b.w.handleYC(); b.w.setWhoTeam('for'); b.$('whoGrid').querySelectorAll('.sc-btn')[n - 1].click(); }
   assert.equal(b.$('ycPillsFor').querySelectorAll('.yc-pill').length, 3, 'no 2-card limit');
   b.adv(5 * MIN); b.tick(); b.w.handleHalf(); confirmYes(b); b.adv(20 * MIN); b.w.resumeFromHT();
   assert.equal(text(b, 'timerDisp'), '40:00');
@@ -75,12 +74,12 @@ test('yellow cards: several per team, expiry survives half-time, expired pill is
 });
 test('rapid double-tap on a scorer does not double count', async () => {
   const b = await boot({ noSupabase: true }); await startQuick(b); b.click('mainBtn');
-  b.w.beginScore('penaltytry'); b.w.setWhoTeam('for'); b.w.confirmWho(); b.w.confirmWho();
+  penTry(b, 'for'); b.w.confirmWho(); b.w.confirmWho();
   assert.equal(text(b, 'scoreFor'), '7');
 });
 test('recovery: app killed while running → restore and offer explicit choices', async () => {
   const b1 = await boot({ noSupabase: true }); await startQuick(b1); b1.click('mainBtn'); b1.adv(10 * MIN); b1.tick();
-  b1.w.beginScore('penaltytry'); b1.w.setWhoTeam('for');
+  penTry(b1, 'for');
   const seed = b1.store(); const killedAt = b1.w.__now;
   const b2 = await boot({ noSupabase: true, seed, now: killedAt + 3 * 1000 });          // relaunched 3s later → seamless
   assert.ok(b2.$('pg-match').classList.contains('open')); assert.ok(!b2.$('dlg-recover').classList.contains('show'));
@@ -114,7 +113,7 @@ test('XSS: hostile team and player names are rendered as text everywhere', async
   b.w.openAddTeam(); b.$('teTeamName').value = evil; b.$('sq_1').value = evil; b.w.saveTeam();
   b.w.openEditTeam(b.ev('S.teams[0].id')); assert.equal(b.$('sq_1').value, evil, 'value round-trips intact');
   await startQuick(b, { home: evil, away: evil });
-  b.click('mainBtn'); b.w.beginScore('try'); b.w.setWhoTeam('for'); b.$('scorerGrid').querySelectorAll('.sc-btn')[0].click(); b.w.resolveConv(null);
+  b.click('mainBtn'); scoreTry(b, 'for', { scorer: 1, conv: 'none' })
   b.w.finishMatch(); b.w.viewHalfTimeStats(); b.w.viewHalfTimeTimeline();
   assert.equal(b.w.__pwned, undefined);
   for (const sel of ['#teamListHome', '#recentList', '#tlBody', '#pg-halftime-stats', '#pg-halftime-timeline', '#homeActionCard', '#scorerGrid'])
@@ -130,7 +129,7 @@ test('advertising is gone: no ad overlay, no AdMob/interstitial code or countdow
   for (const id of ['adInterstitial', 'adCloseBtn', 'homeBannerAd']) assert.equal(b.$(id), null, id);
   const src = fs.readFileSync(INDEX, 'utf8') + fs.readFileSync(path.join(__dirname, '../www/js/app.js'), 'utf8');
   assert.ok(!/admob|interstitial|requestTrackingAuthorization|showAdInterstitial/i.test(src));
-  await startQuick(b); b.click('mainBtn'); b.w.beginScore('penaltytry'); b.w.setWhoTeam('for');
+  await startQuick(b); b.click('mainBtn'); penTry(b, 'for');
   assert.ok(!b.w.document.querySelector('.ad-interstitial'), 'scoring must not trigger any overlay');
   assert.ok(!b.$('ovl-share').classList.contains('show'), 'sharing is explicit, never automatic');
 });
@@ -155,8 +154,8 @@ test('wake lock is requested while a match is live and released at full time', a
 test('regression: after a penalty goal / drop goal no sheet is left open underneath (found by the WebKit run)', async () => {
   const b = await boot({ noSupabase: true }); await startQuick(b); b.click('mainBtn');
   for (const ty of ['pengoal', 'dropgoal']) {
-    b.w.beginScore(ty); b.w.setWhoTeam('for'); playerBtn(b, 'kickerGrid', 10).click();
-    assert.ok(!b.$('ovl-who').classList.contains('show'), ty + ': who-sheet closed'); assert.ok(!b.$('ovl-kicker').classList.contains('show'));
+    kick(b, 'for', ty, 10);
+    assert.ok(!panelOpen(b), ty + ': the scoring panel is closed'); assert.ok(!b.$('ovl-who').classList.contains('show'));
   }
   assert.equal(b.ev('E.score(M).for'), 6);
 });
@@ -174,13 +173,14 @@ test('LIVE MATCH POLISH: no "Tap ▶ to begin"; duration kept; ONE status under 
   const css = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'www', 'index.html'), 'utf8');
   assert.match(css, /@media\(prefers-reduced-motion:reduce\)\{#mainBtn\.ready:not\(:disabled\)\{animation:none/, 'reduced motion: no animation');
 });
-test('LIVE MATCH POLISH: undo uses a monochrome SVG icon (no emoji) and keeps the contextual text of the event being undone', async () => {
-  const b = await boot({ noSupabase: true }); await startQuick(b); b.click('mainBtn'); const u = b.$('undoBtn');
-  assert.ok(u.querySelector('svg.undo-ic[aria-hidden="true"]'), 'icon is decorative for screen readers'); assert.ok(!/[↩↶↺⟲]|\p{Extended_Pictographic}/u.test(u.textContent), 'no emoji or arrow glyph in the text');
-  assert.equal(u.querySelector('.undo-tx').textContent, 'Undo last event'); assert.ok(u.disabled);
-  b.w.beginScore('try'); b.w.setWhoTeam('for'); b.$('scorerGrid').querySelectorAll('.sc-btn')[4].click(); b.w.resolveConv(null);
-  assert.match(u.querySelector('.undo-tx').textContent, /^Undo: Try/); assert.equal(u.textContent.trim(), u.querySelector('.undo-tx').textContent.trim(), 'accessible name is the text alone'); assert.ok(!u.disabled);
-  b.click('undoBtn'); assert.equal(u.querySelector('.undo-tx').textContent, 'Undo last event'); assert.ok(u.disabled);
+test('LIVE MATCH POLISH: there is no permanent Undo strip; Edit → Undo last event names the event it reverses and the temporary Undo score stays the only live undo', async () => {
+  const b = await boot({ noSupabase: true }); await startQuick(b); b.click('mainBtn');
+  assert.equal(b.$('undoBtn'), null, 'no permanent strip above the timeline'); assert.equal(b.w.document.querySelector('.scoring-card'), null);
+  b.click('tlEdit'); assert.equal(b.$('tleUndo').textContent.trim(), 'Undo last event'); assert.ok(b.$('tleUndo').disabled); b.click('tleCancel');
+  scoreTry(b, 'for', { scorer: 5, conv: 'none' });
+  assert.match(undoLastText(b), /^Undo last event · Try/); assert.ok(!/\p{Extended_Pictographic}/u.test(undoLastText(b)), 'no emoji');
+  b.click('tlEdit'); assert.equal(b.$('tleUndo').disabled, false); assert.match(b.$('tleUndo').getAttribute('aria-label'), /^Undo last event: Try/); b.click('tleUndo');
+  b.click('tlEdit'); assert.equal(b.$('tleUndo').textContent.trim(), 'Undo last event'); assert.ok(b.$('tleUndo').disabled);
 });
 
 test('FULL-TIME BUTTONS: Share result · View Stats · View Timeline · Home (no "New Match"); Home confirms the match is saved first, and another match can be started from Home', async () => {

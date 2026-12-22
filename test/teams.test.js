@@ -46,10 +46,10 @@ test('previous opponents: most recent first, de-duplicated (case/space insensiti
 });
 test('club suggestions work OFFLINE from own clubs/teams, previous opponents and cached search results; online results are added after, without duplicates', () => {
   const src = { teams: [{ name: 'Reading II', club: 'Reading RFC' }], opponents: ['Redruth RFC', 'Henley'], cache: ['Reigate Priory', 'Reading Abbey'] };
-  assert.deepEqual(T.suggest('rea', src), ['Reading RFC', 'Reading II', 'Reading Abbey']);
+  assert.deepEqual(T.suggest('rea', src), ['Reading II', 'Reading RFC', 'Reading Abbey']);
   assert.deepEqual(T.suggest('red', src), ['Redruth RFC'], 'prefix matches first, then contains');
   assert.deepEqual(T.suggest('ruth', src), ['Redruth RFC']); assert.deepEqual(T.suggest('r', src), [], 'needs two characters');
-  assert.deepEqual(T.suggest('rea', Object.assign({ remote: ['READING RFC', 'Reading Blue Coat'] }, src)), ['Reading RFC', 'Reading II', 'Reading Abbey', 'Reading Blue Coat']);
+  assert.deepEqual(T.suggest('rea', Object.assign({ remote: ['READING RFC', 'Reading Blue Coat'] }, src)), ['Reading II', 'Reading RFC', 'Reading Abbey', 'Reading Blue Coat']);
   assert.equal(T.suggest('re', Object.assign({ remote: Array.from({ length: 20 }, (_, i) => 'Re' + i) }, src)).length, 8, 'capped');
 });
 test('teams are grouped by club (several teams per club); teams without a club stand alone', () => {

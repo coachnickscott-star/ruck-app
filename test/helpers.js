@@ -68,6 +68,33 @@ async function startQuick(b, opts = {}) {
   b.$('setupDir').value = opts.dir || 'up'; b.$('setupHalf').value = opts.half || '40'; b.w.startMatch();
 }
 const confirmYes = b => b.$('cfmOk').click();
+// ── scoring through the real inline panel (1.0.2 build 7). Every step is a genuine click; the panel ignores taps for 350 ms after it appears (ghost-tap guard). ──
+const arm = b => b.adv(400);
+/** Timeline Edit → Undo last event (the only permanent undo now). */
+const undoLastEvent = b => { b.click('tlEdit'); b.click('tleUndo'); };
+const undoLastText = b => { b.click('tlEdit'); const t = b.$('tleUndo').textContent; b.click('tleCancel'); return t; };
+/** The single "Unknown" cell of the open number grid (scorer or kicker step). */
+const unk = (b, grid) => { const g = grid ? b.$(grid) : (b.$('scorerGrid').style.display === 'grid' ? b.$('scorerGrid') : b.$('kickerGrid')); g.querySelector('.sc-unk').click(); };
+const panelOpen = b => !b.$('scorePanel').hidden;
+/** + Try → scorer (home asks; opposition only asks when "Record opposition players" is on) → result. conv: 'made'|'missed'|'none'|'later' (Return to match). */
+function scoreTry(b, side, o = {}) {
+  b.click(side === 'for' ? 'quickFor' : 'quickAg'); arm(b);
+  if (b.$('scorerGrid').style.display === 'grid') { if (o.scorer) playerBtn(b, 'scorerGrid', o.scorer).click(); else unk(b, 'scorerGrid'); arm(b); }
+  const conv = 'conv' in o ? o.conv : 'later';
+  if (conv === 'later') { b.click('spReturn'); return; }
+  b.click({ made: 'spMade', missed: 'spMissed', none: 'spNone' }[conv]); arm(b);
+  if (panelOpen(b) && b.$('kickerGrid').style.display === 'grid') { if (o.kicker) playerBtn(b, 'kickerGrid', o.kicker).click(); else unk(b, 'kickerGrid'); arm(b); }
+}
+function penTry(b, side) { b.click(side === 'for' ? 'quickFor' : 'quickAg'); arm(b); b.click('spPenTry'); arm(b); }
+/** Penalty / drop goal. Home with several (or no) designated kickers opens the kicker step. */
+/** + Goal → choose Penalty goal / Drop goal (the choice panel ignores taps for 350 ms) → the points are recorded. */
+function pickGoal(b, side, type) { b.click(side === 'for' ? 'goalFor' : 'goalAg'); arm(b); b.click(type === 'pengoal' ? 'gpPen' : 'gpDrop'); }
+function kick(b, side, type, kicker) {
+  pickGoal(b, side, type);
+  if (panelOpen(b)) { arm(b); if (kicker) playerBtn(b, 'kickerGrid', kicker).click(); else unk(b, 'kickerGrid'); }
+  arm(b);
+}
+
 
 /** Controllable fake of the Supabase auth client. `net` is shared & mutable so tests can flip the network mid-test. */
 function makeNet(over = {}) {
@@ -154,7 +181,7 @@ function fakeNative(perm = 'prompt') {
   cap.nlog = log; cap.pending = pending; cap.setPermission = p => { permission = p; };
   Object.assign(cap.Plugins, {
     KeepAwake: { keepAwake: async () => { log.push('keepAwake'); }, allowSleep: async () => { log.push('allowSleep'); }, isSupported: async () => ({ isSupported: true }) },
-    Haptics: { impact: async o => { log.push('impact:' + o.style); }, notification: async o => { log.push('notification:' + o.type); }, vibrate: async () => {} },
+    Haptics: { impact: async o => { log.push('impact:' + o.style); }, notification: async o => { log.push('notification:' + o.type); }, vibrate: async o => { log.push('vibrate:' + o.duration); } },
     LocalNotifications: {
       checkPermissions: async () => { log.push('checkPermissions'); return { display: permission }; },
       requestPermissions: async () => { log.push('requestPermissions'); if (permission === 'prompt') permission = cap.willGrant === false ? 'denied' : 'granted'; return { display: permission }; },
@@ -168,4 +195,4 @@ function fakeNative(perm = 'prompt') {
 }
 const flush = async (n = 6) => { for (let i = 0; i < n; i++) await new Promise(r => setTimeout(r, 5)); };
 
-module.exports = { makeNet, fakeLib, fakeCapacitor, fakeNative, flush, boot, text, playerBtn, startQuick, confirmYes, signedInSeed, fakeSession, AUTH_KEY, T0, MIN, WWW };
+module.exports = { arm, panelOpen, scoreTry, penTry, kick, pickGoal, unk, undoLastEvent, undoLastText, makeNet, fakeLib, fakeCapacitor, fakeNative, flush, boot, text, playerBtn, startQuick, confirmYes, signedInSeed, fakeSession, AUTH_KEY, T0, MIN, WWW };

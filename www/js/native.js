@@ -72,6 +72,7 @@
           var p;
           if (kind === 'success') p = H.notification && H.notification({ type: 'SUCCESS' });
           else if (kind === 'warning') p = H.notification && H.notification({ type: 'WARNING' });
+          else if (kind === 'reminder') p = H.vibrate ? H.vibrate({ duration: 500 }) : H.notification && H.notification({ type: 'WARNING' });
           else if (kind === 'heavy') p = H.impact && H.impact({ style: 'HEAVY' });
           else if (kind === 'medium') p = H.impact && H.impact({ style: 'MEDIUM' });
           else p = H.impact && H.impact({ style: 'LIGHT' });
@@ -79,7 +80,35 @@
           return true;
         }
         var n = nav();
-        if (n.vibrate) { n.vibrate(kind === 'warning' ? [120, 80, 120] : kind === 'success' ? 25 : 12); return true; }
+        if (n.vibrate) { n.vibrate(kind === 'reminder' ? 500 : kind === 'warning' ? [120, 80, 120] : kind === 'success' ? 25 : 12); return true; }
+      } catch (e) { /* optional */ }
+      return false;
+    }
+    // ───────── escalating conversion reminders ─────────
+    // Foreground only: iOS never runs JavaScript or Core Haptics while the phone is locked or the app is in the background.
+    // Preferred path is the app's own Touchline plugin (Core Haptics: a real sustained 'continuous' event, with a
+    // system-vibration fallback). Without it the Capacitor Haptics plugin / navigator.vibrate approximate the pattern.
+    var PATTERNS = {
+      pulse:   { steps: [[0, 'heavy']],                                   web: [300] },
+      double:  { steps: [[0, 'heavy'], [220, 'heavy']],                    web: [200, 100, 200] },
+      urgent:  { steps: [[0, 'heavy'], [140, 'heavy'], [280, 'heavy']],    web: [150, 80, 150, 80, 300] },
+      final:   { steps: [[0, 'vibrate500']],                               web: [500] },
+      reminder:{ steps: [[0, 'vibrate500']],                               web: [500] },   // the earlier every-10-seconds comparison pattern
+      confirm: { steps: [[0, 'success']],                                  web: [25] }
+    };
+    function pattern(kind) {
+      if (!state.haptics) return false;
+      var spec = PATTERNS[kind]; if (!spec) return buzz('reminder');
+      var T = plugin('Touchline');
+      try {
+        if (T && T.haptic) { var p = T.haptic({ pattern: kind }); if (p && p.catch) p.catch(function () { /* optional */ }); return true; }
+        var H = plugin('Haptics');
+        if (H) {
+          var fire = function (kind) { if (!state.haptics) return; var q = kind === 'heavy' ? H.impact && H.impact({ style: 'HEAVY' }) : kind === 'success' ? H.notification && H.notification({ type: 'SUCCESS' }) : H.vibrate && H.vibrate({ duration: 500 }); if (q && q.catch) q.catch(function () {}); };
+          spec.steps.forEach(function (st) { if (st[0] === 0) fire(st[1]); else setTimeout(function () { fire(st[1]); }, st[0]); });
+          return true;
+        }
+        var n = nav(); if (n.vibrate) { n.vibrate(spec.web); return true; }
       } catch (e) { /* optional */ }
       return false;
     }
@@ -88,7 +117,9 @@
       success: function () { return buzz('success'); },    // a score was recorded
       warning: function () { return buzz('warning'); },    // a yellow card expired
       medium: function () { return buzz('medium'); },
-      heavy: function () { return buzz('heavy'); }
+      heavy: function () { return buzz('heavy'); },
+      reminder: function () { return buzz('reminder'); },
+      pattern: pattern
     };
 
     // ───────── notifications ─────────

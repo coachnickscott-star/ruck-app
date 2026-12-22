@@ -17,6 +17,7 @@
   'use strict';
   var LAYER_SEL = '.ovl.show, .dlg-overlay.show, .page.open';
   var KEEP = { announcer: 1, toast: 1 };
+  var KEEP_UNDER_PAGE = { undoBar: 1 };   // the temporary UNDO bar must stay tappable over a full page (the match screen), but is locked out behind a modal dialog
   var FOCUSABLE = 'button:not([disabled]),[href],input:not([disabled]):not([type="hidden"]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])';
 
   function init(doc, opts) {
@@ -40,7 +41,7 @@
       while (node && node !== doc.body) {
         var parent = node.parentElement; if (!parent) break;
         Array.prototype.forEach.call(parent.children, function (sib) {
-          if (sib === node || KEEP[sib.id] || /^(SCRIPT|STYLE|LINK|META)$/.test(sib.tagName)) return;
+          if (sib === node || KEEP[sib.id] || (KEEP_UNDER_PAGE[sib.id] && !isDialog(top)) || /^(SCRIPT|STYLE|LINK|META)$/.test(sib.tagName)) return;
           if (!sib.hasAttribute('inert')) { sib.setAttribute('inert', ''); inerted.push(sib); }
         });
         node = parent;

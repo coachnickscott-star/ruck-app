@@ -44,9 +44,9 @@ for (const scheme of ['light', 'dark']) {
       await page.locator('#setupForSel').selectOption('_other'); await page.locator('#setupForName').fill('Reds'); await page.locator('#setupAgSel').selectOption('_other'); await page.locator('#setupAgName').fill('Blues');
       await page.locator('[data-click="startMatch"]').click(); await ui.play(page);
       await axe(page, 'match'); expect.soft(await smallTargets(page, '#pg-match'), 'match targets').toEqual([]); expect.soft(await overflowX(page)).toBe(0);
-      await page.locator('#b_try').click(); await ui.pickTeam(page, 'for'); await axe(page, 'who-sheet'); expect.soft(await smallTargets(page, '#ovl-who'), 'who targets').toEqual([]);
-      await ui.pickPlayer(page, 'scorerGrid', 4); await axe(page, 'conversion sheet'); expect.soft(await smallTargets(page, '#ovl-conv'), 'conv targets').toEqual([]);
-      await page.locator('#ovl-conv [data-click="resolveConv"][data-args="[true]"]').click(); await axe(page, 'kicker sheet'); expect.soft(await smallTargets(page, '#ovl-kicker'), 'targets page, #ovl-kicker').toEqual([]);
+      await page.locator('#quickFor').click(); await axe(page, 'scorer step'); expect.soft(await smallTargets(page, '#scorePanel'), 'scorer targets').toEqual([]); expect.soft(await overflowX(page)).toBe(0);
+      await ui.pickPlayer(page, 'scorerGrid', 4); await axe(page, 'conversion step'); expect.soft(await smallTargets(page, '#scorePanel'), 'conversion targets').toEqual([]);
+      await page.locator('#spMade').click(); await axe(page, 'kicker step'); expect.soft(await smallTargets(page, '#scorePanel'), 'kicker targets').toEqual([]);
       await ui.pickPlayer(page, 'kickerGrid', 10);
       await ui.yellowCard(page, 'for', 3); await axe(page, 'yellow card on screen'); expect.soft(await smallTargets(page, '#pg-match'), 'targets page, #pg-match').toEqual([]);
       await page.locator('#tlBody .tl-row', { hasText: 'Try by' }).click(); await axe(page, 'event options'); expect.soft(await smallTargets(page, '#ovl-ev-opts'), 'targets page, #ovl-ev-opts').toEqual([]);
@@ -81,10 +81,10 @@ for (const scheme of ['light', 'dark']) {
 }
 
 test.describe('small-screen layout', () => {
-  test('the whole scoring grid and Undo are on screen without scrolling while the clock runs (even on an iPhone SE)', async ({ page, signedIn }) => {
+  test('the whole scoring grid is on screen without scrolling while the clock runs (even on an iPhone SE)', async ({ page, signedIn }) => {
     await openHome(page); await ui.startMatch(page); await ui.play(page);
     const vh = page.viewportSize().height;
-    for (const id of ['#b_try', '#b_pengoal', '#b_dropgoal', '#b_penaltytry', '#undoBtn', '#ycBtn', '#mainBtn', '#halfBtn']) {
+    for (const id of ['#quickFor', '#quickAg', '#goalFor', '#goalAg', '#ycBtn', '#mainBtn', '#halfBtn']) {
       const b = await page.locator(id).boundingBox(); expect(b.y + b.height, id + ' bottom edge').toBeLessThanOrEqual(vh);
     }
   });
@@ -110,20 +110,22 @@ test.describe('accidental presses', () => {
     await expect(page.locator('#htBanner')).not.toHaveClass(/show/);
     await page.locator('#pg-match .nb').first().click(); await expect(page.locator('#dlg-leave')).toHaveClass(/show/);
   });
-  test('Undo is separated from the scoring grid by a dead zone so a thumb that misses "Penalty try" does not undo', async ({ page }) => {
-    await ui.startMatch(page); await ui.play(page);
-    const a = await page.locator('#b_penaltytry').boundingBox(), u = await page.locator('#undoBtn').boundingBox();
-    expect(u.y - (a.y + a.height)).toBeGreaterThanOrEqual(8);
+  test('the temporary Undo score notice never covers the scoring buttons (it sits below them) and is the only live undo', async ({ page }) => {
+    await ui.startMatch(page); await ui.play(page); await expect(page.locator('#undoBtn')).toHaveCount(0);
+    await page.locator('#quickFor').click(); await page.locator('#spReturn').click(); await expect(page.locator('#undoBar')).toBeVisible();
+    const bar = await page.locator('#undoBar').boundingBox();
+    for (const id of ['#quickFor', '#quickAg', '#goalFor', '#goalAg']) { const r = await page.locator(id).boundingBox(); expect(r.y + r.height, id + ' ends above the Undo notice').toBeLessThanOrEqual(bar.y); }
   });
-  test('scoring sheets ignore a ghost second tap that lands on them right after they open', async ({ page }) => {
+  test('the scoring panel ignores a ghost second tap that lands on it right after it opens, but not a deliberate tap', async ({ page }) => {
     // the guard is test-disabled by default; here we re-enable it by reloading with it on
     await page.addInitScript(() => { window.__RC_GUARD_MS = 400; }); await page.reload(); await expect(page.locator('.home-card').first()).toBeVisible();
     await ui.startMatch(page); await ui.play(page);
-    await page.locator('#b_try').click(); await page.waitForTimeout(450);   // let the 400 ms ghost-tap guard lapse: this click is a deliberate choice
-    await ui.pickTeam(page, 'for'); await page.waitForTimeout(450);
-    await page.locator('#scorerGrid button[aria-label="Number 7"]').dblclick();           // 2nd tap lands on the conversion sheet
-    await expect(page.locator('#ovl-conv')).toHaveClass(/show/);                           // still waiting for an explicit choice
-    expect(await ui.score(page)).toEqual(['5', '0']);
+    await page.locator('#quickFor').dblclick();                                              // a double tap on "+ Try": the 2nd tap lands where the panel now is
+    await expect(page.locator('#scorePanel')).toBeVisible(); expect(await ui.score(page)).toEqual(['5', '0']);
+    await expect(page.locator('#spTitle')).toContainText('Who scored');                      // not skipped, not a penalty try
+    await page.waitForTimeout(450);                                                          // the guard has lapsed: this click is a deliberate choice
+    await page.locator('#scorerGrid button[aria-label="Number 7"]').click();
+    await expect(page.locator('#spTitle')).toContainText('conversion');
   });
 });
 
@@ -140,10 +142,11 @@ test.describe('dialogs: focus management (VoiceOver / keyboard)', () => {
     expect(await page.evaluate(() => !!document.getElementById('mainBtn').closest('[inert]'))).toBe(false);
     await expect(back).toBeFocused();
   });
-  test('sheets: focus enters, Escape closes, focus returns to the button that opened it', async ({ page }) => {
-    const tryBtn = page.locator('#b_try'); await tryBtn.click(); await expect(page.locator('#ovl-who')).toHaveClass(/show/);
-    expect(await page.evaluate(() => !!document.activeElement.closest('#ovl-who'))).toBe(true);
-    await page.keyboard.press('Escape'); await expect(page.locator('#ovl-who')).not.toHaveClass(/show/); await expect(tryBtn).toBeFocused();
+  test('scoring panel: focus enters the panel heading, Escape = Return to match and focus goes back to the button that started it', async ({ page }) => {
+    const tryBtn = page.locator('#quickFor'); await tryBtn.click(); await expect(page.locator('#scorePanel')).toBeVisible();
+    expect(await page.evaluate(() => document.activeElement.id)).toBe('spTitle');
+    await page.keyboard.press('Escape'); await expect(page.locator('#scorePanel')).toBeHidden(); await expect(tryBtn).toBeFocused();
+    await expect(page.locator('#outList .out-chip')).toHaveCount(1);                         // set aside on purpose, still one tap away
   });
   test('hidden sheets are not in the tab order or the accessibility tree', async ({ page }) => {
     const hidden = await page.evaluate(() => [...document.querySelectorAll('.ovl:not(.show), .dlg-overlay:not(.show)')].every(e => getComputedStyle(e).visibility === 'hidden'));

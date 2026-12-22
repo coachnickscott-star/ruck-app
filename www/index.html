@@ -57,7 +57,7 @@ html,body{height:100%;touch-action:manipulation;font-family:-apple-system,'Inter
 .nav{background:var(--bar2);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);
   padding:14px 16px 10px;padding-top:calc(14px + env(safe-area-inset-top,0px));border-bottom:.5px solid var(--sep);
   position:sticky;top:0;z-index:50;display:flex;align-items:center;gap:8px}
-.nav-title{flex:1;text-align:center;font-size:15px;font-weight:600;color:var(--lbl)}
+.nav-title{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:center;font-size:15px;font-weight:600;color:var(--lbl)}
 .nav-title small{display:block;font-size:11px;font-weight:400;color:var(--lbl3);margin-top:1px}
 .nb{font-size:15px;font-weight:500;color:var(--blue);background:none;border:none;cursor:pointer;font-family:inherit;min-width:48px;min-height:44px;padding:4px 6px}
 .nb.r{text-align:right}
@@ -76,7 +76,6 @@ html,body{height:100%;touch-action:manipulation;font-family:-apple-system,'Inter
 #pg-match > .timer-card{flex-shrink:0}
 #pg-match > .ht-banner{flex-shrink:0}
 #pg-match > .score-pill{flex-shrink:0}
-#pg-match > .scoring-card{flex-shrink:0}
 #pg-match > .tl-card{flex:0 0 auto;min-height:260px;overflow:hidden}
 #pg-match > .ft-banner{flex-shrink:0}
 
@@ -225,10 +224,22 @@ html,body{height:100%;touch-action:manipulation;font-family:-apple-system,'Inter
 /* ────────────────────────────────────────────────────────────────────────────── */
 
 .score-pill{margin:8px 12px;display:flex;gap:0;border-radius:var(--rl);overflow:hidden;box-shadow:var(--sh)}
-.score-side{flex:1;padding:16px;background:var(--card);text-align:center}
+.quick-try,.score-action{min-height:44px;border:0;border-radius:12px;font:600 15px -apple-system,system-ui;cursor:pointer}
+.quick-try{width:100%;margin-top:4px;background:var(--blue);color:var(--on-accent)}
+.quick-try:disabled{display:none}
+.quick-kick{background:var(--fill);color:var(--lbl);font-size:14px}
+.conversion-clock{font-size:15px;font-weight:700;text-align:center;color:var(--blue);font-variant-numeric:tabular-nums;margin:8px 0}
+.conversion-clock:empty{display:none}
+.score-action{background:var(--fill);color:var(--blue);padding:6px 10px}
+.match-tools{display:flex;flex-shrink:0;gap:8px;margin:0 12px 4px}
+.match-tools button{flex:1}
+.pending-action{margin:0 12px 4px;flex-shrink:0}
+#scoreChecks{display:grid;gap:8px;padding:12px;max-height:55vh;overflow:auto}
+#edOffsets{display:flex;gap:4px;flex-wrap:wrap;margin-top:5px}
+.score-side{min-width:0;flex:1;display:flex;flex-direction:column;align-items:stretch;padding:16px;background:var(--card);text-align:center}
 .score-team-name{font-size:12px;font-weight:600;color:var(--lbl3);text-transform:uppercase;letter-spacing:.5px;margin-bottom:3px}
 .score-num{font-size:42px;font-weight:400;color:var(--lbl);font-variant-numeric:tabular-nums;letter-spacing:-2px}
-.yc-pills-row{display:flex;flex-direction:column;align-items:center;gap:5px;padding-bottom:6px;min-height:0}
+.yc-pills-row{flex:1;display:flex;flex-direction:column;align-items:center;gap:5px;padding-bottom:6px;min-height:0}
 .yc-pill{background:rgba(255,200,0,.18);border:1.5px solid rgba(200,155,0,.35);border-radius:20px;
   padding:5px 12px;display:flex;align-items:center;gap:7px;white-space:nowrap}
 .yc-pill-time{font-size:14px;font-weight:800;color:#5c3f00;font-variant-numeric:tabular-nums;letter-spacing:.5px}
@@ -242,12 +253,11 @@ html,body{height:100%;touch-action:manipulation;font-family:-apple-system,'Inter
 @keyframes goHalo{0%{box-shadow:0 6px 20px rgba(0,122,255,.45),0 2px 6px rgba(0,122,255,.3),inset 0 1px 0 rgba(255,255,255,.25),0 0 0 0 color-mix(in srgb,var(--blue) 42%,transparent)}70%,100%{box-shadow:0 6px 20px rgba(0,122,255,.45),0 2px 6px rgba(0,122,255,.3),inset 0 1px 0 rgba(255,255,255,.25),0 0 0 15px color-mix(in srgb,var(--blue) 0%,transparent)}}
 #mainBtn.ready:not(:disabled){animation:goHalo 2.6s cubic-bezier(.22,.61,.36,1) infinite}
 @media(prefers-reduced-motion:reduce){#mainBtn.ready:not(:disabled){animation:none;box-shadow:0 6px 20px rgba(0,122,255,.45),0 2px 6px rgba(0,122,255,.3),inset 0 1px 0 rgba(255,255,255,.25),0 0 0 6px color-mix(in srgb,var(--blue) 18%,transparent)}}
-.undo-btn{display:block;width:100%;min-height:52px;margin-top:12px;padding:12px 16px;border:none;border-top:1px solid var(--sep);background:var(--card);color:var(--blue);font:600 15px inherit;font-family:inherit;cursor:pointer;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.undo-btn{display:flex;align-items:center;justify-content:center;gap:8px}
-.undo-btn .undo-ic{flex:none}
-.undo-btn .undo-tx{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.undo-btn:disabled{color:var(--lbl3);opacity:.6}
-.adj-btn{background:none;border:none;color:var(--blue);font:500 13px inherit;font-family:inherit;cursor:pointer;padding:10px 14px;margin-bottom:4px;min-height:44px}
+.timer-tap{display:block;margin:0 auto;padding:0;background:none;border:0;border-radius:12px;font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:background .12s,transform .12s}
+.timer-tap:disabled{cursor:default;opacity:1}
+.timer-tap:not(:disabled):active{background:var(--fill);transform:scale(.97)}
+.timer-tap:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+.timer-tap .timer-big{display:block}
 .dlg-stack{display:flex;flex-direction:column;gap:8px}
 .dlg-stack button{padding:14px;border:none;border-radius:12px;font-family:inherit;font-size:16px;font-weight:600;cursor:pointer;min-height:48px}
 .dlg-stack .dlg-cancel{background:var(--fill2);color:var(--lbl)}
@@ -267,7 +277,6 @@ html,body{height:100%;touch-action:manipulation;font-family:-apple-system,'Inter
   .yc-pill-name{color:#c9972a}
 }
 
-.scoring-card{margin:8px 12px;background:var(--card);border-radius:var(--rl);box-shadow:var(--sh);overflow:hidden}
 .ev-btns{display:grid;grid-template-columns:1fr 1fr;gap:1px;background:var(--sep)}
 .ev-btn{padding:20px 16px;background:var(--card);border:none;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:4px;font-family:inherit}
 .ev-btn:active{opacity:.7}
@@ -286,11 +295,10 @@ html,body{height:100%;touch-action:manipulation;font-family:-apple-system,'Inter
   #pg-match .score-pill{margin:6px 12px}
   #pg-match .score-side{padding:8px 12px}
   #pg-match .score-num{font-size:34px;line-height:1.15}
-  #pg-match .ev-btn{padding:11px 12px}
-  #pg-match .scoring-card{margin:6px 12px}
-  #pg-match .adj-btn{margin:0;padding:6px 14px;min-height:44px}
-  #pg-match .timer-meta{display:flex;align-items:center;justify-content:center;gap:10px;min-height:44px}
-}
+  #pg-match .ev-btn{padding:6px;min-height:48px;flex-direction:row;justify-content:center;gap:6px}
+  #pg-match .ev-btn-val{font-size:19px}
+  #pg-match .score-team-name{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #pg-match }
 /* ────────────────────────────────────────────────────────────────────────────── */
 /* BANNERS - HALF TIME & FULL TIME */
 /* ────────────────────────────────────────────────────────────────────────────── */
@@ -554,6 +562,101 @@ body.launching #app,body.launching .page,body.launching #pg-auth,body.launching 
 .ft-note{font-size:13px;color:var(--lbl2);line-height:1.4;margin:-6px 0 12px}
 .sync-conf{padding:10px 16px;border-top:.5px solid var(--sep);font-size:13px;color:var(--lbl2);line-height:1.4}
 .sync-conf button{margin:6px 8px 0 0;padding:8px 12px;min-height:44px;border:none;border-radius:var(--r);background:var(--fill2);color:var(--lbl);font-family:inherit;font-size:13px;font-weight:600;cursor:pointer}
+
+/* ── 1.0.2 build 7: persistent scoreboard, inline scoring panel, outstanding strip, undo bar ── */
+.score-btns{display:flex;flex-direction:column;gap:6px;margin-top:6px}
+.score-btns .quick-try{margin-top:0;min-height:56px;font-size:17px}
+.score-btns .quick-kick{min-height:48px;font-size:15px}
+.score-btns .quick-goal{min-height:48px;font-weight:600}
+#undoBar .undo-bar-k{flex-shrink:0;min-width:56px;min-height:48px;border:0;background:none;color:#fff;font:600 14px -apple-system,system-ui,sans-serif;text-decoration:underline;cursor:pointer}
+#undoBar .undo-bar-k[hidden]{display:none}
+.tle-undo-t{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tle-btn:disabled{color:var(--lbl3);opacity:.6;cursor:default}
+.tl-acts{display:flex;align-items:center;gap:2px}
+.tl-act{background:none;border:none;color:var(--blue);font:500 14px inherit;font-family:inherit;cursor:pointer;min-height:44px;min-width:56px;padding:0 8px}
+.tl-badge{display:inline-block;margin-left:4px;font-weight:600;color:var(--lbl2)}
+.tl-badge[hidden]{display:none}
+.tle-btn{display:block;width:calc(100% - 24px);margin:0 12px 8px;min-height:50px;border:0;border-radius:var(--r);background:var(--fill);color:var(--blue);font:600 16px -apple-system,system-ui;cursor:pointer}
+.score-team-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.score-panel{margin:0 12px 8px;background:var(--card);border-radius:var(--rl);box-shadow:var(--sh);padding:10px 10px 6px;border:2px solid var(--blue)}
+.score-panel[hidden],.sp-actions[hidden],.sp-kicker[hidden],.sp-chips[hidden],.sp-btn[hidden],.undo-bar[hidden]{display:none}
+.sp-head{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.sp-title{margin:0;font-size:16px;font-weight:700;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sp-clock{font-size:20px;font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap;flex:none}
+.sp-clock.warn{color:var(--orange)}
+.sp-clock.urgent{color:var(--red);font-size:24px}
+.sp-clock.elapsed{color:var(--red);font-size:15px}
+.sp-clock.paused::after{content:" · paused";font-size:12px;font-weight:600;color:var(--lbl3)}
+.sp-bar{height:5px;border-radius:3px;background:var(--fill2);margin:6px 0 4px;overflow:hidden}
+.sp-bar i{display:block;height:100%;width:100%;background:var(--blue);transform-origin:left}
+.sp-bar.warn i{background:var(--orange)}.sp-bar.urgent i,.sp-bar.elapsed i{background:var(--red)}
+.sp-sub{font-size:13px;color:var(--lbl3)}.sp-sub:empty{display:none}
+.sp-kicker{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:14px;font-weight:600;padding:2px 0}
+.sp-kicker-t{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sp-link{min-width:64px;min-height:44px;background:none;border:none;color:var(--blue);font:600 14px -apple-system,system-ui,sans-serif;cursor:pointer}
+.sp-chips{display:flex;flex-wrap:wrap;gap:6px;margin:2px 0 4px}
+.sp-chips button{min-height:44px;padding:0 14px;border-radius:22px;border:1.5px solid var(--sep);background:var(--fill);font:600 14px -apple-system,system-ui,sans-serif;cursor:pointer;color:var(--lbl)}
+.sp-chips button.sel{background:var(--blue);color:var(--on-accent);border-color:var(--blue)}
+.sp-grid{grid-template-columns:repeat(5,1fr);gap:5px;padding:4px 0}
+.sp-grid .sc-btn{min-height:44px;padding:4px 2px;justify-content:center;font:700 20px -apple-system,system-ui,sans-serif;color:var(--lbl)}
+.sp-grid .sc-n{font-size:19px;font-weight:700}
+.sp-grid .sc-btn.sub{background:transparent;box-shadow:inset 0 0 0 1px var(--sep)}
+.sp-grid .sc-btn.kk{box-shadow:inset 0 0 0 2px var(--blue)}
+.sp-grid .sc-btn.sc-other,.sp-grid .sc-btn.sc-unk{font:600 13px -apple-system,system-ui,sans-serif;color:var(--blue);background:var(--fill)}
+.sp-grid .sc-btn.sc-unk{color:var(--lbl2)}
+.sp-grid .sp-oth{grid-column:span 3;min-height:44px;border:1.5px solid var(--sep);border-radius:9px;background:var(--card);color:var(--lbl);font:600 19px -apple-system,system-ui,sans-serif;text-align:center;width:100%}
+.sp-grid .sp-oth-ok{grid-column:span 2;min-height:44px;border:0;border-radius:9px;background:var(--blue);color:var(--on-accent);font:700 15px -apple-system,system-ui,sans-serif;cursor:pointer}
+.sp-grid .sp-oth-back{grid-column:1/-1;min-height:44px;border:0;background:none;color:var(--blue);font:600 14px -apple-system,system-ui,sans-serif;cursor:pointer}
+.sp-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:6px 0 4px}
+.sp-btn{min-height:56px;border:0;border-radius:12px;font:700 16px -apple-system,system-ui;cursor:pointer;background:var(--fill);color:var(--lbl);width:100%}
+.sp-btn span{font-weight:700}
+.sp-ok{background:#146c2e;color:#fff}
+.sp-miss{background:var(--fill2);color:var(--lbl)}
+.sp-none{grid-column:1/-1;min-height:48px;font-size:14px;font-weight:600;background:var(--fill);color:var(--lbl2)}
+.sp-pen{min-height:48px;font-size:14px;background:var(--fill);color:var(--lbl);border:1.5px solid var(--sep)}
+.sp-foot{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:6px;margin:4px 0}
+.sp-foot .sp-btn{padding:4px 6px;line-height:1.15;font-size:14px}
+#scorePanel{display:flex;flex-direction:column}
+#scorePanel[hidden]{display:none}
+#scorePanel>*{order:5}
+#scorePanel>.sp-actions{order:7}
+#scorePanel>.sp-grid{order:8}
+#scorePanel>.sp-foot{order:9}
+/* scorer / kicker steps: the three actions sit ABOVE the 23-player grid so they are always on the first screen, even on an iPhone SE */
+#scorePanel[data-stage="scorer"]>.sp-foot,#scorePanel[data-stage="kicker"]>.sp-foot,#scorePanel[data-stage="pick-kicker"]>.sp-foot{order:6}
+.sp-skip{min-height:48px;font-size:14px;font-weight:600;background:var(--fill);color:var(--lbl2)}
+.sp-back{min-height:48px;font-size:14px;font-weight:600;background:transparent;color:var(--blue)}
+#pg-match.has-undo{padding-bottom:calc(var(--safe) + 84px)}
+.out-list{display:flex;flex-direction:column;gap:6px;margin:0 12px 6px;flex-shrink:0}
+.out-list:empty{display:none}
+.out-chip{min-height:44px;border:1.5px solid var(--orange);border-radius:12px;background:var(--card);color:var(--lbl);font:700 14px -apple-system,system-ui,sans-serif;cursor:pointer;padding:0 12px;text-align:left;display:flex;justify-content:space-between;gap:8px;align-items:center}
+.out-chip .oc-t{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.out-chip .oc-r{font-variant-numeric:tabular-nums;white-space:nowrap;color:var(--orange)}
+.out-chip.elapsed .oc-r{color:var(--red)}
+.undo-bar{position:fixed;left:12px;right:12px;bottom:calc(var(--safe) + 12px);z-index:9000;display:flex;align-items:center;justify-content:space-between;gap:8px;background:#1c1c1e;color:#fff;border-radius:14px;padding:4px 4px 4px 16px;box-shadow:0 6px 24px rgba(0,0,0,.35);max-width:480px;margin:0 auto}
+.undo-bar-t{font-size:14px;font-weight:600;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.undo-bar-b{flex-shrink:0;padding:0 10px;min-width:76px;min-height:48px;border:0;border-radius:10px;background:#fff;color:#0a0a0a;font:800 14px -apple-system,system-ui,sans-serif;letter-spacing:.5px;text-transform:uppercase;cursor:pointer}
+/* while a scoring panel is open the scoreboard stays on screen: the clock card collapses to one row */
+#pg-match.scoring > .timer-card{display:grid;grid-template-columns:1fr auto;grid-template-areas:"clk ctl" "lbl ctl";align-items:center;column-gap:10px;padding:6px 12px;margin-top:6px;text-align:left}
+#pg-match.scoring .timer-tap{grid-area:clk;margin:0;text-align:left}
+#pg-match.scoring .timer-big{font-size:40px;letter-spacing:-2px}
+#pg-match.scoring .timer-lbl{grid-area:lbl;margin:0;text-align:left}
+#pg-match.scoring .timer-ctrls{grid-area:ctl;gap:8px;flex-wrap:nowrap}
+#pg-match.scoring .timer-dir{display:none}
+#pg-match.scoring .score-btns{display:none}
+#pg-match.scoring .score-panel{padding:8px 8px 4px;margin-bottom:6px}
+#pg-match.scoring .sp-bar{margin:4px 0 2px}
+#pg-match.scoring .sp-foot{margin:2px 0}
+#pg-match.scoring .sp-foot .sp-btn{min-height:44px}
+#pg-match.scoring .sp-grid{gap:4px;padding:2px 0}
+/* while a scoring panel is open the Undo score notice shrinks so it never covers the bottom row of the number grid */
+/* a sheet or dialog is on top: the notice steps aside so it can never cover Cancel or Save (it is still counting down) */
+body:has(.ovl.show) .undo-bar,body:has(.dlg-overlay.show) .undo-bar{visibility:hidden}
+body:has(#pg-match.scoring) .undo-bar{bottom:calc(var(--safe) + 6px);padding:2px 2px 2px 14px}
+body:has(#pg-match.scoring) .undo-bar-b,body:has(#pg-match.scoring) #undoBar .undo-bar-k{min-height:44px}
+#pg-match.scoring .score-side{padding:6px 10px}
+#pg-match.scoring .score-num{font-size:30px}
+@media(prefers-reduced-motion:reduce){.sp-bar i{transition:none}}
 </style>
 </head>
 <body class="launching">
@@ -626,7 +729,8 @@ body.launching #app,body.launching .page,body.launching #pg-auth,body.launching 
         <div class="card">
           <label class="set-row" for="setTheme"><span class="set-row-t">Appearance<small>Dark is easier on the eyes at night; Light is clearer in strong sunlight</small></span><select id="setTheme" class="set-sel" data-change="onThemeChange" data-args='["$value"]'><option value="auto">Automatic</option><option value="light">Light</option><option value="dark">Dark</option></select></label>
           <label class="set-row" for="setKeepAwake"><span class="set-row-t">Keep screen on during a match<small>Stops the phone locking while the clock is running or paused</small></span><span class="toggle-wrap"><input type="checkbox" id="setKeepAwake" data-change="onToggleKeepAwake" data-args='["$checked"]'><span class="toggle-slider"></span></span></label>
-          <label class="set-row" for="setHaptics"><span class="set-row-t">Haptic feedback<small>A light tap for scores, the clock and expired cards</small></span><span class="toggle-wrap"><input type="checkbox" id="setHaptics" data-change="onToggleHaptics" data-args='["$checked"]'><span class="toggle-slider"></span></span></label>
+          <label class="set-row" for="setHaptics"><span class="set-row-t">Haptic feedback<small>Strong pulses at 20, 40, 55 and 60 seconds while a conversion is open</small></span><span class="toggle-wrap"><input type="checkbox" id="setHaptics" data-change="onToggleHaptics" data-args='["$checked"]'><span class="toggle-slider"></span></span></label>
+          <label class="set-row" id="scoreAlertRow" style="display:none" for="setScoreAlerts"><span class="set-row-t">Conversion reminders when locked<small>Reminders at 20, 40, 55 and 60 seconds of an open conversion. iOS decides how they sound and vibrate</small></span><span class="toggle-wrap"><input type="checkbox" id="setScoreAlerts" data-change="onScoreAlerts" data-args='["$checked"]'><span class="toggle-slider"></span></span></label>
           <label class="set-row" id="ycAlertRow" style="display:none" for="setYcAlerts"><span class="set-row-t">Yellow-card alerts when locked<small>A notification when a card is up, even if the phone is locked</small></span><span class="toggle-wrap"><input type="checkbox" id="setYcAlerts" data-change="onToggleYcAlerts" data-args='["$checked"]'><span class="toggle-slider"></span></span></label>
         </div>
       </div>
@@ -676,7 +780,7 @@ body.launching #app,body.launching .page,body.launching #pg-auth,body.launching 
       <div>
         <div class="sg-hdr">About</div>
         <div class="card">
-          <div class="row"><div>App Version</div><div id="appVersion" style="font-size:14px;color:var(--lbl3)">1.0.1</div></div>
+          <div class="row"><div>App Version</div><div id="appVersion" style="font-size:14px;color:var(--lbl3)">1.0.2</div></div>
           <div class="row" data-click="openHelpPage" style="cursor:pointer">
             <div style="color:var(--blue);font-weight:500">Help &amp; Guide</div>
             <div class="team-item-chv">›</div>
@@ -799,8 +903,8 @@ body.launching #app,body.launching .page,body.launching #pg-auth,body.launching 
     <div class="page-body">
       <div class="card">
         <div class="sec-hdr">Team Details</div>
-        <div class="field"><label for="teTeamName">Team Name</label><input id="teTeamName" type="text" placeholder="e.g. Reading RFC 1st XV" maxlength="30"></div>
-        <div class="field"><label for="teClub">Club</label><input id="teClub" type="text" placeholder="Start typing your club…" maxlength="40" autocomplete="off"></div>
+        <div class="field"><label for="teTeamName">Team Name</label><input id="teTeamName" type="text" placeholder="e.g. Windsor 2" maxlength="30"></div>
+
         <div class="field"><label for="teLeague">League / Competition</label><input id="teLeague" type="text" placeholder="e.g. Counties 1 Southern North" maxlength="40"></div>
         <label class="set-row" for="teDefault"><span class="set-row-t">Default team<small>Pre-selected, with its latest team sheet, when you start a match</small></span><span class="toggle-wrap"><input type="checkbox" id="teDefault"><span class="toggle-slider"></span></span></label>
       </div>
@@ -950,10 +1054,9 @@ body.launching #app,body.launching .page,body.launching #pg-auth,body.launching 
 
     <div class="timer-card">
       <div class="timer-dir" id="timerDir"></div>
-      <div class="timer-big" id="timerDisp" role="timer">00:00</div>
+      <button type="button" class="timer-tap" id="clockTap" data-click="openClockDialog" aria-describedby="clockTapHint" disabled><span class="sr-only">Match clock </span><span class="timer-big" id="timerDisp" role="timer">00:00</span></button>
+      <span class="sr-only" id="clockTapHint">Double tap to adjust the match time</span>
       <div class="timer-lbl" id="timerLbl"></div>
-      <div class="timer-meta">
-      <button id="adjustClockBtn" class="adj-btn" data-click="openClockDialog" style="display:none">Adjust clock</button></div>
       <div class="timer-ctrls">
         <button class="ctrl-btn ctrl-sm ctrl-neutral" id="halfBtn" data-click="handleHalf" disabled style="display:none">HT</button>
         <button class="ctrl-btn ctrl-lg ctrl-go" id="mainBtn" data-click="handleMain">▶</button>
@@ -966,14 +1069,56 @@ body.launching #app,body.launching .page,body.launching #pg-auth,body.launching 
         <div class="score-team-name" id="scoreMyName">—</div>
         <div class="score-num" id="scoreFor">0</div>
         <div class="yc-pills-row" id="ycPillsFor"></div>
+        <div class="score-btns">
+          <button class="quick-try" id="quickFor" data-click="quickTry" data-args='["for"]' disabled>+5</button>
+          <button class="quick-try quick-kick quick-goal" id="goalFor" data-click="openGoal" data-args='["for"]' disabled>+3</button>
+        </div>
       </div>
       <div class="score-side">
         <div class="score-team-name" id="scoreOppName">—</div>
         <div class="score-num" id="scoreAg">0</div>
         <div class="yc-pills-row" id="ycPillsAg"></div>
+        <div class="score-btns">
+          <button class="quick-try" id="quickAg" data-click="quickTry" data-args='["against"]' disabled>+5</button>
+          <button class="quick-try quick-kick quick-goal" id="goalAg" data-click="openGoal" data-args='["against"]' disabled>+3</button>
+        </div>
       </div>
     </div>
 
+    <section class="score-panel" id="scorePanel" hidden aria-labelledby="spTitle">
+      <div class="sp-head">
+        <h2 class="sp-title" id="spTitle">Try</h2>
+        <div class="sp-clock" id="spClock" role="timer" aria-live="off"></div>
+      </div>
+      <div class="sp-bar" id="spBarWrap" aria-hidden="true"><i id="spBar"></i></div>
+      <div class="sp-sub" id="spSub"></div>
+      <button class="sp-link" id="spChangeScorer" data-click="panelChangeScorer" hidden></button>
+      <div class="sp-kicker" id="spKicker" hidden>
+        <span class="sp-kicker-t" id="spKickerT"></span>
+        <button class="sp-link" id="spKickerChange" data-click="panelChangeKicker">Change</button>
+      </div>
+      <div class="sp-chips" id="spChips" hidden></div>
+      <div class="scorer-grid sp-grid" id="scorerGrid" style="display:none"></div>
+      <div class="scorer-grid sp-grid" id="kickerGrid" style="display:none"></div>
+      <div class="sp-actions" id="spConvBtns" hidden>
+        <button class="sp-btn sp-ok" id="spMade" data-click="panelResolve" data-args='["made"]'>Successful <span>+2</span></button>
+        <button class="sp-btn sp-miss" id="spMissed" data-click="panelResolve" data-args='["missed"]'>Missed</button>
+        <button class="sp-btn sp-none" id="spNone" data-click="panelResolve" data-args='["none"]'>No attempt</button>
+      </div>
+      <div class="sp-foot">
+        <button class="sp-btn sp-pen" id="spPenTry" data-click="panelPenaltyTry" hidden>Penalty try <span>+7</span></button>
+        <button class="sp-btn sp-back" id="spReturn" data-click="panelReturn">Return to match</button>
+      </div>
+    </section>
+    <section class="score-panel" id="goalPanel" hidden aria-labelledby="gpTitle">
+      <div class="sp-head"><h2 class="sp-title" id="gpTitle" tabindex="-1">Goal</h2></div>
+      <div class="sp-actions">
+        <button class="sp-btn" id="gpPen" data-click="goalPick" data-args='["pengoal"]'>Penalty goal <span>+3</span></button>
+        <button class="sp-btn" id="gpDrop" data-click="goalPick" data-args='["dropgoal"]'>Drop goal <span>+3</span></button>
+      </div>
+      <div class="sp-foot"><button class="sp-btn sp-back" id="gpCancel" data-click="goalCancel">Return to match</button></div>
+    </section>
+    <div class="out-list" id="outList" role="group" aria-label="Unfinished scores"></div>
     <div class="ht-banner" id="htBanner">
       <div class="ht-title">Half time</div>
       <div class="ht-timer-lbl" id="htTimerLbl"></div>
@@ -983,32 +1128,14 @@ body.launching #app,body.launching .page,body.launching #pg-auth,body.launching 
       <button style="width:100%;padding:11px;background:var(--fill2);color:var(--lbl);font-size:15px;font-weight:600;border:none;border-radius:var(--r);cursor:pointer;font-family:inherit;margin-bottom:8px" data-click="viewHalfTimeTimeline">View Timeline</button>
     </div>
 
-    <div class="scoring-card">
-      <div class="ev-btns">
-        <button class="ev-btn" id="b_try" data-click="beginScore" data-args='["try"]' disabled>
-          <div class="ev-btn-val" style="color:var(--green)">+5</div>
-          <div class="ev-btn-lbl">Try</div>
-        </button>
-        <button class="ev-btn" id="b_pengoal" data-click="beginScore" data-args='["pengoal"]' disabled>
-          <div class="ev-btn-val" style="color:var(--orange)">+3</div>
-          <div class="ev-btn-lbl">Penalty goal</div>
-        </button>
-        <button class="ev-btn" id="b_dropgoal" data-click="beginScore" data-args='["dropgoal"]' disabled>
-          <div class="ev-btn-val" style="color:var(--orange)">+3</div>
-          <div class="ev-btn-lbl">Drop goal</div>
-        </button>
-        <button class="ev-btn" id="b_penaltytry" data-click="beginScore" data-args='["penaltytry"]' disabled>
-          <div class="ev-btn-val" style="color:var(--blue)">+7</div>
-          <div class="ev-btn-lbl">Penalty try</div>
-        </button>
-      </div>
-      <button class="undo-btn" id="undoBtn" data-click="undoLast" disabled><svg class="undo-ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg><span class="undo-tx">Undo last event</span></button>
-    </div>
 
     <div class="tl-card">
       <div class="tl-hdr">
         <div class="tl-title">Timeline</div>
-        <button style="background:none;border:none;color:var(--blue);font-size:14px;font-weight:500;cursor:pointer;font-family:inherit;min-height:44px;min-width:56px;padding:0 4px" data-click="scrollToTimeline">Latest</button>
+        <div class="tl-acts">
+          <button type="button" class="tl-act" id="tlEdit" data-click="openTimelineEdit" aria-haspopup="dialog">Edit<span class="tl-badge" id="tlEditBadge" hidden></span></button>
+          <button type="button" class="tl-act" data-click="scrollToTimeline">Latest</button>
+        </div>
       </div>
       <div id="tlBody" tabindex="0" role="region" aria-label="Match timeline"></div>
     </div>
@@ -1112,8 +1239,8 @@ body.launching #app,body.launching .page,body.launching #pg-auth,body.launching 
       <p>Tap <strong>Teams</strong> on the home screen to create and manage your squads. Each team can hold a full squad of named players. Numbers 1–15 correspond to the standard rugby positions (1 Loosehead Prop → 15 Fullback), with space for replacements beyond that.</p>
       <p>Within a team, mark one or more players as your designated <strong>kicker</strong>. This means their name will auto-appear in the conversion and penalty goal dialogs during a match, saving you time in the heat of the game.</p>
 
-      <h3>Clubs, default team and team sheets</h3>
-      <p>Give a team a <strong>Club</strong> (suggestions come from your saved teams, past opponents and, when online, the club list; you can always type your own). Switch on <strong>Default team</strong> and that team, with its latest team sheet, is ready every time you start a match. A team can keep several <strong>saved team sheets</strong>: load, copy, edit and save them. Shirt numbers 1–15 are the starting XV and 16–23 the substitutes. <strong>Import from file</strong> reads a PDF, Word or text sheet on your phone and always shows a review screen before anything is added. Finished matches keep their own copy of the players, so later changes never alter past results.</p>
+      <h3>Teams, default team and team sheets</h3>
+      <p>Enter the team as it appears in the league, such as Windsor 2. Suggestions include saved teams, previous opponents, imported fixtures and online directory results. You can always type your own. Switch on <strong>Default team</strong> and that team, with its latest team sheet, is ready every time you start a match. A team can keep several <strong>saved team sheets</strong>: load, copy, edit and save them. Shirt numbers 1–15 are the starting XV and 16–23 the substitutes. <strong>Import from file</strong> reads a PDF, Word or text sheet on your phone and always shows a review screen before anything is added. Finished matches keep their own copy of the players, so later changes never alter past results.</p>
 
       <h3>Setting Up a Match</h3>
       <p><strong>Home / Away</strong> — select which team is playing at home and which is the visitor. This determines which team sheet opens when you log a scorer.</p>
@@ -1124,7 +1251,7 @@ body.launching #app,body.launching .page,body.launching #pg-auth,body.launching 
 
       <h3>The Match Screen</h3>
       <p>The large central timer shows the current match time. Tap <strong>▶ Start</strong> to begin the clock. The score for each team appears at the top — your team on the left, opponents on the right.</p>
-      <p>Use the <strong>+Try</strong>, <strong>+Con</strong>, <strong>+PG</strong>, <strong>+DG</strong>, and <strong>+PT</strong> buttons to record scoring events. Each button opens a quick dialog where you can select the scorer by number or name.</p>
+      <p>Tap the blue <strong>+5</strong> under either score for a try (then the scorer and the conversion) or the grey <strong>+3</strong> for a penalty goal or drop goal. Tap the match clock to correct the time. Use <strong>Edit</strong> in the Timeline header to add a missed score, review unfinished scores or undo the last event. On supported iPhones, a Live Activity shows the clock and scores. Unlock with Face ID or passcode to use the controls. Enable locked conversion reminders in Settings.</p>
       <p>Tap the <strong>YC</strong> button to issue a yellow card (sin-bin). The player's name and a 10-minute countdown timer will appear on screen. Multiple sin-bins can run simultaneously.</p>
       <p>When the half ends, tap <strong>Half Time</strong>. The app saves the first-half state and you can restart the clock for the second half when you're ready.</p>
       <p>At the end of the match, tap <strong>Full Time</strong> to save the result to your match history.</p>
@@ -1225,49 +1352,21 @@ body.launching #app,body.launching .page,body.launching #pg-auth,body.launching 
       <div class="dlg-btns"><button class="dlg-cancel" id="clkCancel" data-click="cancelClockDialog">Cancel</button><button class="dlg-ok" data-click="applyClockDialog">Set clock</button></div></div>
   </div>
 
-  <div class="ovl" id="ovl-who">
+  <div class="ovl" id="ovl-who" role="dialog" aria-modal="true" aria-labelledby="whoTitle">
     <div class="sheet">
       <div class="sh-handle"></div>
       <div class="sh-title" id="whoTitle">Who scored?</div>
-      <div class="sh-sub">Select team, then player</div>
+      <div class="sh-sub" id="whoSub">Select team, then player</div>
+      <div class="conversion-clock" id="whoClock"></div>
       <div class="sh-div"></div>
-      <div class="team-pick-row">
+      <div class="team-pick-row" id="whoTeams">
         <button class="tp-btn" id="tpFor" data-click="setWhoTeam" data-args='["for"]'>Loading…</button>
         <button class="tp-btn" id="tpAg" data-click="setWhoTeam" data-args='["against"]'>Loading…</button>
       </div>
-      <div class="scorer-grid" id="scorerGrid"></div>
+      <div class="scorer-grid" id="whoGrid"></div>
       <button class="sc-confirm" id="whoConfirmBtn" data-click="confirmWho" style="display:none">Confirm</button>
-      <button class="sc-skip" id="whoSkipBtn" data-click="confirmWho" data-args='[true]' style="display:none">Skip scorer</button>
-      <button class="sc-back" data-click="closeOvl" data-args='["ovl-who"]'>← Back</button>
-    </div>
-  </div>
-
-  <div class="ovl" id="ovl-conv">
-    <div class="sheet">
-      <div class="sh-handle"></div>
-      <div class="sh-title">Conversion?</div>
-      <div class="sh-sub" id="convSub">Select outcome</div>
-      <div class="sh-div"></div>
-      <div class="conv-opts">
-        <button class="conv-btn conv-ok" data-click="resolveConv" data-args='[true]'>Successful <span class="conv-pts">+2 pts</span></button>
-        <button class="conv-btn conv-no" data-click="resolveConv" data-args='[false]'>Unsuccessful</button>
-        <button class="conv-btn conv-sk" data-click="resolveConv" data-args='[null]'>No attempt</button>
-        <button class="conv-btn conv-sk" data-click="resolveConv" data-args='["later"]'>Decide later</button>
-      </div>
-      <button class="sc-back" data-click="resolveConv" data-args='["later"]'>← Back (try is already recorded)</button>
-    </div>
-  </div>
-
-  <div class="ovl" id="ovl-kicker">
-    <div class="sheet">
-      <div class="sh-handle"></div>
-      <div class="sh-title" id="kickerTitle">Kicker?</div>
-      <div class="sh-sub">Who took the kick?</div>
-      <div class="sh-div"></div>
-      <div class="scorer-grid" id="kickerGrid"></div>
-      <button class="sc-confirm" data-click="confirmKicker">Confirm</button>
-      <button class="sc-skip" data-click="skipKicker">Skip</button>
-      <button class="sc-back" data-click="backFromKicker">← Back</button>
+      <button class="sc-skip" id="whoSkipBtn" data-click="confirmWho" data-args='[true]' style="display:none">Unknown scorer</button>
+      <button class="sc-back" id="whoClose" data-click="closeOvl" data-args='["ovl-who"]'>← Back</button>
     </div>
   </div>
 
@@ -1283,6 +1382,32 @@ body.launching #app,body.launching .page,body.launching #pg-auth,body.launching 
     </div>
   </div>
 
+  <div class="ovl" id="ovl-scorer" role="dialog" aria-modal="true" aria-labelledby="lateTitle">
+    <div class="sheet">
+      <div class="sh-title" id="lateTitle">Add scorer</div>
+      <div class="sh-sub" id="lateSub"></div>
+      <div class="scorer-grid" id="lateGrid"></div>
+      <button class="sc-skip" id="lateUnknown" data-click="unknownScorer">Unknown scorer</button>
+      <button class="sh-cancel" data-click="closeOvl" data-args='["ovl-scorer"]'>Later</button>
+    </div>
+  </div>
+  <div class="ovl" id="ovl-tl-edit" role="dialog" aria-modal="true" aria-labelledby="tleTitle">
+    <div class="sheet">
+      <div class="sh-handle"></div>
+      <div class="sh-title" id="tleTitle">Edit timeline</div>
+      <div class="sh-div"></div>
+      <button class="tle-btn" id="tleAdd" data-click="timelineEditPick" data-args='["add"]'>Add missed score</button>
+      <button class="tle-btn" id="tleReview" data-click="timelineEditPick" data-args='["review"]'>Review scores</button>
+      <button class="tle-btn tle-undo" id="tleUndo" data-click="timelineEditPick" data-args='["undo"]'><span class="tle-undo-t">Undo last event</span></button>
+      <button class="sh-cancel" id="tleCancel" data-click="closeOvl" data-args='["ovl-tl-edit"]'>Cancel</button>
+    </div>
+  </div>
+  <div class="ovl" id="ovl-checks" role="dialog" aria-modal="true" aria-labelledby="checksTitle">
+    <div class="sheet"><div class="sh-title" id="checksTitle">Review scores</div>
+      <div id="scoreChecks"></div>
+      <button class="sh-cancel" data-click="closeOvl" data-args='["ovl-checks"]'>Done</button>
+    </div>
+  </div>
   <div class="ovl" id="ovl-ev-edit" role="dialog" aria-modal="true" aria-labelledby="edTitle">
     <div class="sheet">
       <div class="sh-handle"></div>
@@ -1295,7 +1420,7 @@ body.launching #app,body.launching .page,body.launching #pg-auth,body.launching 
         <div class="ed-group" id="edTypeRow"><label class="ed-lbl" for="edType">Event</label>
           <select id="edType" class="ed-in" data-change="evEditRefresh"><option value="try">Try</option><option value="pengoal">Penalty goal</option><option value="dropgoal">Drop goal</option><option value="penaltytry">Penalty try</option></select></div>
         <div class="ed-group" id="edPlayerRow"><label class="ed-lbl" for="edPlayer" id="edPlayerLbl">Scorer</label><select id="edPlayer" class="ed-in"></select></div>
-        <div class="ed-group" id="edMinRow"><label class="ed-lbl" for="edMin">Match minute</label><input id="edMin" class="ed-in" type="number" inputmode="numeric" min="0" max="200" step="1"></div>
+        <div class="ed-group" id="edMinRow"><label class="ed-lbl" for="edMin">Match minute</label><input id="edMin" class="ed-in" type="number" inputmode="numeric" min="0" max="200" step="1"><div id="edOffsets"></div></div>
         <div class="ed-group" id="edConvRow"><label class="ed-lbl" for="edConv">Conversion</label>
           <select id="edConv" class="ed-in" data-change="evEditRefresh"><option value="pending">Not decided yet</option><option value="made">Converted</option><option value="missed">Missed</option><option value="none">No attempt</option></select></div>
         <div class="ed-group" id="edKickerRow"><label class="ed-lbl" for="edKicker">Kicker</label><select id="edKicker" class="ed-in"></select></div>
@@ -1399,6 +1524,7 @@ body.launching #app,body.launching .page,body.launching #pg-auth,body.launching 
 <input type="file" id="sheetFileInput" accept=".pdf,.docx,.txt" style="display:none" data-change="handleSheetFileUpload" data-args='["$event"]'>
 <input type="file" id="backupFileInput" accept=".json,application/json" style="display:none" data-change="importBackupFile" data-args='["$event"]'>
 <input type="file" id="fixtureFileInput" accept=".ics" style="display:none" data-change="handleFixtureFileUpload" data-args='["$event"]'>
+  <div class="undo-bar" id="undoBar" hidden role="status" aria-live="polite"><span class="undo-bar-t" id="undoBarT"></span><button class="undo-bar-k" id="undoBarK" data-click="undoBarKicker" hidden>Kicker</button><button class="undo-bar-b" id="undoBarB" data-click="undoFromBar">Undo score</button></div>
 
 <script src="vendor/supabase.js"></script>
 <script src="js/util.js"></script>
