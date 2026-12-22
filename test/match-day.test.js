@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { boot, startQuick, fakeNative, MIN } = require('./helpers');
+const { boot, startQuick, fakeNative, MIN, arm, playerBtn, panelOpen, scoreTry, penTry, kick } = require('./helpers');
 const T = require('../www/js/teams');
 const setup = async cap => {
   const b = await boot({ noSupabase:true, capacitor:cap });
@@ -16,20 +16,20 @@ test('league search combines both fixture sides, ranks teams first and deduplica
 
 test('tap a try twice, complete at the break and explicitly acknowledge an unknown scorer', async () => {
   const b = await setup();
-  b.click('quickFor'); b.click('quickFor'); b.w.closeOvl('ovl-who');
-  assert.equal(b.$('scoreFor').textContent,'5');
+  b.click('quickFor'); b.click('quickFor'); arm(b); b.click('spReturn');          // the second tap is ignored: the scoring buttons are replaced by the panel
+  assert.equal(b.$('scoreFor').textContent,'5'); assert.equal(b.ev('M.evs.filter(e=>e.type==="try").length'),1);
   assert.equal(b.ev('store.getActiveMatch().evs.at(-1).conv'),'pending');
   b.ev('E.endFirstHalf(M,Date.now()); syncMatchUI()');
   b.click('reviewScores'); b.$('scoreChecks').firstChild.click();
   b.$('edConv').value='made'; b.$('edPlayer').value='unknown'; b.click('edSave');
   assert.equal(b.$('scoreFor').textContent,'7');
-  assert.equal(b.$('scoreTask').style.display,'none');
+  assert.equal(b.$('outList').children.length,0);
   assert.equal(b.ev('M.evs.find(e=>e.type==="try").scorerUnknown'),true);
   assert.deepEqual(b.errors,[]);
 });
 
 test('missed score goes before a later try, future entry is rejected and cancellation is safe', async () => {
-  const b = await setup(); b.click('quickAg'); b.w.closeOvl('ovl-who');
+  const b = await setup(); const t = b.ev('Date.now()'); b.click('quickAg'); arm(b); b.click('spReturn'); b.at(t);
   b.click('missedScore'); b.$('edMin').value='13'; b.click('edSave');
   assert.match(b.$('edErr').textContent,/later/);
   b.$('edOffsets').lastChild.click(); b.$('edPlayer').value='14'; b.$('edConv').value='made'; b.click('edSave');
@@ -51,7 +51,8 @@ test('widget replay on unlock is idempotent, includes conversion and ignores ano
   b.w.onVisible(); await b.ev('touchlineChain'); await b.ev('touchlineChain');
   assert.equal(b.ev('store.getActiveMatch().evs.length'),3);
   assert.equal(b.$('scoreFor').textContent,'7'); assert.equal(b.$('scoreAg').textContent,'0');
-  assert.deepEqual(saved.at(-1).ack,['tap1','tap2']); assert.equal(saved.at(-1).scorers,1);
+  assert.deepEqual(saved.at(-1).ack,['tap1','tap2']);
+  assert.equal(b.ev('M.evs.find(e=>e.id==="tap1").scorerStepPending'),true,'the scorer is asked for when the app is next opened');
   assert.deepEqual(b.errors,[]);
 });
 
@@ -74,60 +75,57 @@ test('a late score at the whistle precedes the half-time marker even at equal ti
 });
 
 
-test('team try immediately records five and opens scorer, then conversion with 60 second countdown', async () => {
+test('team try immediately records five and opens the scorer step, then conversion with a 60 second countdown that never restarts', async () => {
   const cap = fakeNative(), b = await setup(cap);
   b.click('quickFor');
-  assert.equal(b.$('scoreFor').textContent,'5');
-  assert.ok(b.$('ovl-who').classList.contains('show'));
-  assert.equal(b.$('whoTeams').style.display,'none');
-  assert.match(b.$('whoClock').textContent,/60s/);
-  b.$('scorerGrid').children[13].click();
+  assert.equal(b.$('scoreFor').textContent,'5');                                        // saved and shown before anything else
+  assert.equal(b.ev('store.getActiveMatch().evs.at(-1).type'),'try');
+  assert.ok(!b.$('scorePanel').hidden); assert.equal(b.$('ovl-who').classList.contains('show'),false, 'no full-screen overlay');
+  assert.match(b.$('spTitle').textContent,/Who scored/); assert.equal(b.$('scorerGrid').children.length,23);
+  assert.equal(b.$('spPenTry').hidden,false); assert.equal(b.$('spSkip').hidden,false);
+  assert.match(b.$('spClock').textContent,/^01:0[0-9]$|^00:5[5-9]$/);
+  b.$('scorerGrid').children[13].click();                                              // ghost-tap guard: ignored in the first 350 ms
+  assert.equal(b.ev('M.evs.at(-1).scorer'),null);
+  arm(b); b.$('scorerGrid').children[13].click();
   assert.equal(b.ev('M.evs.at(-1).scorer'),14);
-  assert.ok(b.$('ovl-conv').classList.contains('show'));
-  b.adv(10000); b.tick();
-  assert.match(b.$('convClock').textContent,/50s/);
-  assert.ok(cap.nlog.includes('vibrate:500'));
+  assert.match(b.$('spTitle').textContent,/conversion/);
+  const t0 = b.ev('M.evs.at(-1).at'); b.adv(10000 - (b.ev('Date.now()') - t0)); b.tick();
+  assert.equal(b.$('spClock').textContent,'00:50');
   b.adv(50000); b.tick();
-  assert.match(b.$('convClock').textContent,/elapsed/);
-  assert.equal(b.ev('M.evs.at(-1).conv'),'pending');
-  b.w.resolveConv(true);
+  assert.match(b.$('spClock').textContent,/Conversion time elapsed/); assert.ok(b.$('spClock').classList.contains('elapsed'));
+  assert.equal(b.ev('M.evs.at(-1).conv'),'pending'); assert.equal(b.$('scoreFor').textContent,'5','never auto-changed at expiry');
+  b.click('spMade');
   assert.equal(b.$('scoreFor').textContent,'7');
-  assert.ok(b.$('ovl-kicker').classList.contains('show'));
-  b.$('kickerGrid').children[9].click();
-  assert.equal(b.ev('M.evs.at(-1).kicker'),10);
+  assert.match(b.$('spTitle').textContent,/Who kicked it/);
+  arm(b); b.$('kickerGrid').children[9].click();
+  assert.equal(b.ev('M.evs.at(-1).kicker'),10); assert.ok(b.$('scorePanel').hidden);
   assert.equal(b.ev('M.evs.filter(e=>e.type==="conversion").length'),1);
   assert.deepEqual(b.errors,[]);
 });
-test('penalty try is one seven point event and no conversion, team kick records before picker', async () => {
+test('penalty try is one seven point event and no conversion; opposition kicks are one tap', async () => {
   const b = await setup();
-  b.click('quickAg'); b.click('whoPenaltyTry');
-  assert.equal(b.$('scoreAg').textContent,'7');
-  assert.equal(b.ev('M.evs.at(-1).type'),'penaltytry');
-  assert.equal(b.$('ovl-conv').classList.contains('show'),false);
-  b.adv(1000); b.click('penFor');
-  assert.equal(b.$('scoreFor').textContent,'3');
-  b.$('kickerGrid').children[9].click();
-  assert.equal(b.ev('M.evs.at(-1).kicker'),10);
-  b.adv(1000); b.click('dropAg'); b.w.skipKicker();
-  assert.equal(b.$('scoreAg').textContent,'10');
-  assert.equal(b.ev('M.evs.at(-1).type'),'dropgoal');
+  penTry(b, 'against');
+  assert.equal(b.$('scoreAg').textContent,'7'); assert.equal(b.ev('M.evs.at(-1).type'),'penaltytry');
+  assert.ok(b.$('scorePanel').hidden); assert.equal(b.ev('M.evs.filter(e=>e.type==="try").length'),0);
+  b.adv(1000); b.click('penAg'); assert.equal(b.$('scoreAg').textContent,'10'); assert.ok(b.$('scorePanel').hidden, 'opposition penalty: one tap, nothing asked');
+  b.adv(1000); b.click('dropAg'); assert.equal(b.$('scoreAg').textContent,'13'); assert.ok(b.$('scorePanel').hidden);
+  b.adv(1000); b.click('penFor'); assert.equal(b.$('scoreFor').textContent,'3');       // recorded first…
+  assert.ok(!b.$('scorePanel').hidden); arm(b); b.$('kickerGrid').children[9].click();  // …then the kicker
+  assert.equal(b.ev('M.evs.find(e=>e.type==="pengoal"&&e.side==="for").kicker'),10);
   assert.deepEqual(b.errors,[]);
 });
-
-
-test('interrupted scorer and kicker can resume directly without review, and the clock never restarts', async () => {
+test('interrupted scorer and kicker resume directly without Review Scores; the clock never restarts', async () => {
   const cap=fakeNative(), b=await setup(cap);
-  b.click('quickFor'); b.w.closeOvl('ovl-who');
-  assert.match(b.$('scoreTask').textContent,/Scorer/);
-  b.adv(25000); b.click('scoreTask'); assert.match(b.$('whoClock').textContent,/35s/);
-  b.$('scorerGrid').children[4].click(); b.w.resolveConv(true);
-  b.w.closeOvl('ovl-kicker'); assert.equal(b.$('scoreFor').textContent,'7');
-  assert.equal(b.ev('store.getActiveMatch().evs.find(e=>e.type==="try").kickerPending'),true);
-  b.adv(5000); b.click('scoreTask');
-  assert.match(b.$('kickClock').textContent,/30s/);
-  b.w.skipKicker();
-  assert.equal(b.$('scoreTask').style.display,'none');
-  const n=cap.nlog.filter(x=>x==='vibrate:500').length;
-  b.adv(60000); b.tick(); assert.equal(cap.nlog.filter(x=>x==='vibrate:500').length,n);
+  b.click('quickFor'); arm(b); b.click('spReturn');                                    // coach sets it aside
+  assert.equal(b.$('outList').children.length,1); assert.match(b.$('outList').textContent,/Scorer/);
+  b.adv(25000); b.tick(); assert.match(b.$('outList').textContent,/3\ds|2\ds/);
+  b.$('outList').firstChild.click(); assert.match(b.$('spClock').textContent,/^00:3\d$/, 'same deadline, not a fresh minute');
+  arm(b); b.$('scorerGrid').children[4].click(); arm(b); b.click('spMade');
+  assert.equal(b.$('scoreFor').textContent,'7'); assert.equal(b.ev('store.getActiveMatch().evs.find(e=>e.type==="try").kickerPending'),true);
+  arm(b); b.click('spReturn');                                                          // leave the kicker for later
+  assert.match(b.$('outList').textContent,/Kicker/);
+  b.adv(5000); b.$('outList').firstChild.click(); arm(b); b.click('spSkip');
+  assert.equal(b.$('outList').children.length,0); assert.equal(b.ev('M.evs.find(e=>e.type==="try").kickerUnknown'),true);
+  const n=cap.nlog.length; b.adv(60000); b.tick(); assert.equal(cap.nlog.length,n);
   assert.equal(b.$('scoreFor').textContent,'7'); assert.deepEqual(b.errors,[]);
 });

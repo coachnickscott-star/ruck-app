@@ -88,7 +88,6 @@ const ACTIONS = {
   kickAdd: d => toggleKickerSelect(+d.num, d.inline === '1'),
   evOpts: d => openEvOpts(d.id),
   dismissCard: d => { E.dismissCard(M, d.id); persistMatch(); renderCards(true); },
-  kickPick: d => selectKickerEl(+d.num),
   sheetLoad: d => sheetLoad(d.id), sheetDup: d => sheetDup(d.id), sheetDel: d => sheetDel(d.id), oppPick: d => oppPick(+d.i)
 };
 document.addEventListener('click', e => { const el = e.target.closest && e.target.closest('[data-act]'); if (!el) return; const f = ACTIONS[el.dataset.act]; if (f) f(el.dataset, e); });
@@ -1132,11 +1131,12 @@ function syncSettingsToggles() {
   const set = (id, v) => { const el = $(id); if (el) el.checked = v; };
   { const t = $('setTheme'); if (t) t.value = S.settings.theme === 'light' || S.settings.theme === 'dark' ? S.settings.theme : 'auto'; }
   set('setKeepAwake', S.settings.keepAwake !== false); set('setHaptics', S.settings.haptics !== false); set('setYcAlerts', alertsOn());
-  set('setScoreAlerts', !!S.settings.scoreAlerts);
+  set('setScoreAlerts', !!S.settings.scoreAlerts); set('setRecordOpp', S.settings.recordOpp === true);
   show('scoreAlertRow', NATIVE.supportsAlerts() && !!NATIVE.plugin('Touchline'), '');
   show('ycAlertRow', NATIVE.supportsAlerts(), '');
 }
 function onToggleKeepAwake(on) { saveSetting('keepAwake', !!on); applyNativeSettings(); if (M && (M.phase === 'running' || M.phase === 'paused')) { if (on) acquireWakeLock(); else releaseWakeLock(); } }
+function onToggleRecordOpp(on) { saveSetting('recordOpp', !!on); if (M) { M.recordOpp = !!on; persistMatch(); PNL.sig = ''; renderScoring(); } }
 function onToggleHaptics(on) { saveSetting('haptics', !!on); applyNativeSettings(); if (on) NATIVE.haptic.light(); }
 function onToggleYcAlerts(on) {
   if (!on) { saveSetting('ycAlerts', 'off'); scheduleCardAlerts(); return; }
@@ -1156,7 +1156,7 @@ function syncMatchUI() {
   const ph = M.phase, running = ph === 'running', live = ph === 'running' || ph === 'paused';
   ['quickFor','quickAg','penFor','penAg','dropFor','dropAg'].forEach(id => { $(id).disabled = !live; });
   show('matchTools', ph !== 'ready' && !M.viewOnly, 'flex');
-  refreshScoreTask();
+  renderScoring();
   const main = $('mainBtn'); main.innerHTML = running ? PAUSE_ICON : '▶'; main.setAttribute('aria-label', running ? 'Pause clock' : (ph === 'ready' ? 'Start match' : 'Resume clock'));
   main.disabled = !(ph === 'ready' || live); main.classList.toggle('ready', ph === 'ready');   // halo only before kick-off
   const hb = $('halfBtn'); hb.style.display = ''; hb.textContent = M.half === 1 ? 'HT' : 'FT'; hb.disabled = !live; hb.setAttribute('aria-label', M.half === 1 ? 'End first half' : 'End match (full time)');
@@ -1200,61 +1200,230 @@ function tlRows(evs, editable) {
     return `<div class="tl-row${act ? ' tl-tap' : ''}"${act}><div class="tl-dot ${dot}"></div><div class="tl-t">${fmtMs(e.ts)}</div><div class="tl-chip">${esc(e.side === 'for' ? M.myTeam : e.side ? M.opp : 'Match')}</div><div class="tl-lbl">${esc(evLabel(e))}${pending}</div><div class="tl-score">${e.pts ? '+' + e.pts : '—'}</div></div>`;
   }).join('');
 }
-// Derive the next task from saved events so edits, undo and recovery agree.
-function nextScoreTask() {
-  if (!M || M.viewOnly) return null;
-  return M.evs.slice().reverse().find(e => e.type === 'try' && (e.conv === 'pending' || e.kickerPending)) ||
-    M.evs.find(e => e.type === 'try' && e.side === 'for' && !e.scorer && !e.scorerUnknown);
+// ════════════════════════════════════════════════════════
+// SCORING PANEL (1.0.2 build 7) — an inline panel that REPLACES the scoring buttons. The scoreboard (team names, score,
+// clock, half, yellow cards) never leaves the screen. Every step is derived from the saved event (engine.stepOf), so a
+// lock, a call, a force-quit or a Lock Screen tap can never lose progress.
+// ════════════════════════════════════════════════════════
+const PNL = { id: null, kind: 'try', armedUntil: 0, touchedAt: 0, kickerSel: undefined, forced: null, sig: '' };
+const _fired = {}, _lastTap = {};
+let _undo = null, _undoT = null, _clockSig = '', _chipSig = '';
+const ARM_MS = 350, UNDO_MS = 8000;
+function askPlayers(side) { return side === 'for' || !!(M && M.recordOpp); }
+function reminderPattern() { return (window.__RC_REMINDER === 'every10' || S.settings.reminderPattern === 'every10') ? 'every10' : 'escalating'; }
+function findEv(id) { return M && id ? M.evs.find(e => e.id === id) || null : null; }
+function squadFor(side) { return (side === 'for' ? M.mySquad : M.oppSquad) || []; }
+function tapOk(key, ms) { const now = Date.now(); if (now - (_lastTap[key] || 0) < (ms || 600)) return false; _lastTap[key] = now; return true; }
+/** Taps on a panel that has just appeared are ignored for a moment, so the second half of a double tap on "+ Try" can never land on a scorer. */
+function panelGuard() { const now = Date.now(); if (now < PNL.armedUntil) return false; PNL.touchedAt = now; return true; }
+function rearm() { PNL.armedUntil = Date.now() + ARM_MS; PNL.touchedAt = Date.now(); }
+function needsReview(e) { return !!E.stepOf(e); }
+
+function openPanel(id, kind, forced) {
+  if (!M || !findEv(id)) return;
+  PNL.id = id; PNL.kind = kind || 'try'; PNL.kickerSel = undefined; PNL.forced = forced || null; PNL.sig = ''; rearm();
+  const ev = findEv(id); if (ev.deferred) { E.deferStep(M, id, false); persistMatch(); }
+  renderScoring();
+  const pg = $('pg-match'); if (pg && pg.scrollTo) { try { pg.scrollTo(0, 0); } catch (e) { pg.scrollTop = 0; } }
 }
-let reminderEvent = null, reminderAt = 0;
-function refreshScoreTask() {
-  if (M) {
-    const count = M.evs.filter(needsReview).length;
-    gset('reviewScores', 'textContent', count ? 'Review scores (' + count + ')' : 'Review scores');
-    ['For','Ag'].forEach((id,i) => { const name = i ? M.opp : M.myTeam; [['quick','try'],['pen','penalty goal'],['drop','drop goal']].forEach(([prefix,label]) => $(prefix+id).setAttribute('aria-label', 'Add '+label+' for '+name)); });
-  }
-  const task = nextScoreTask(), btn = $('scoreTask');
-  const pending = task && (task.conv === 'pending' || task.kickerPending) ? task : null;
-  if (reminderEvent !== pending) {
-    reminderEvent = pending;
-    reminderAt = pending ? Number(pending.at) + Math.max(1,Math.ceil((Date.now()-Number(pending.at))/10000))*10000 : 0;
-  }
-  if (!btn) return;
-  btn.style.display = task ? '' : 'none';
-  if (task) {
-    const action = task.scorerStepPending && task.conv === 'pending' ? 'Scorer' : task.kickerPending ? 'Kicker' : pending ? 'Conversion' : 'Scorer';
-    btn.textContent = action + ' · ' + fmtMs(task.ts);
-    btn.setAttribute('aria-label', 'Add ' + action.toLowerCase() + ' for ' + sideName(task.side) + ' at ' + fmtMs(task.ts));
-  }
-  tickConversion(Date.now());
+function closePanel(after) {
+  const was = PNL.id; PNL.id = null; PNL.forced = null; PNL.kickerSel = undefined; PNL.sig = '';
+  renderScoring();
+  if (was && after !== false) { const ev = findEv(was); const b = ev && $(ev.side === 'for' ? 'quickFor' : 'quickAg'); if (b && !b.disabled && b.focus) { try { b.focus({ preventScroll: true }); } catch (e) { /* ignore */ } } }
+  if (after !== false) resumeWorkflow();
 }
-function tickConversion(now) {
-  const task = M && M.evs.find(e => e.id === S._convTryId && e.type === 'try');
-  const active = task && (task.conv === 'pending' || $('ovl-kicker').classList.contains('show')) ? task : reminderEvent;
-  const deadline = active && Number(active.at) + 60000;
-  const left = deadline ? Math.max(0, Math.ceil((deadline - now) / 1000)) : null;
-  const label = left === null ? '' : left ? 'Conversion · ' + left + 's remaining' : 'Conversion time elapsed';
-  [['whoClock', S.pendType === 'try' && !!S._directTry], ['convClock', S.pendType === 'try'], ['kickClock', S.pendType === 'try' && !!S._convTryId]].forEach(([id,on]) => { const value = on ? label : ''; if ($(id).textContent !== value) gset(id,'textContent',value); });
-  if (reminderEvent && (reminderEvent.conv === 'pending' || reminderEvent.kickerPending)) {
-    const btn = $('scoreTask'), t = reminderEvent, seconds = Math.max(0, Math.ceil((Number(t.at) + 60000 - now)/1000));
-    const action = t.scorerStepPending && t.conv === 'pending' ? 'Scorer' : t.kickerPending ? 'Kicker' : 'Conversion';
-    const caption = action + ' · ' + sideName(t.side) + ' · ' + (seconds ? seconds+'s' : 'Time elapsed');
-    if (btn.textContent !== caption) btn.textContent = caption;
+function panelStage(ev) {
+  if (!ev) return null;
+  if (PNL.kind === 'kick') return 'kicker';
+  return PNL.forced || E.stepOf(ev);
+}
+function stepLabel(step) { return step === 'scorer' ? 'Scorer' : step === 'kicker' ? 'Kicker' : 'Conversion'; }
+function clockText(rem) { return rem > 0 ? fmtMs(Math.ceil(rem / 1000) * 1000) : 'Conversion time elapsed'; }
+
+function renderScoring() {
+  if (!M) return;
+  const count = M.evs.filter(needsReview).length;
+  gset('reviewScores', 'textContent', count ? 'Review scores (' + count + ')' : 'Review scores');
+  ['For', 'Ag'].forEach((id, i) => { const name = i ? M.opp : M.myTeam; [['quick', 'try'], ['pen', 'penalty goal'], ['drop', 'drop goal']].forEach(([prefix, label]) => { const b = $(prefix + id); if (b) b.setAttribute('aria-label', 'Add ' + label + ' for ' + name); }); });
+  renderPanel(); renderOutstanding(); tickConversion(Date.now(), true);
+}
+
+function renderPanel() {
+  const el = $('scorePanel'), page = $('pg-match'); if (!el || !page) return;
+  const ev = M && findEv(PNL.id), stage = ev && panelStage(ev);
+  if (!ev || !stage) { PNL.id = null; el.hidden = true; page.classList.remove('scoring'); return; }
+  const side = ev.side, team = sideName(side), isTry = PNL.kind === 'try', ask = askPlayers(side);
+  const designated = E.designatedKickers(M, side), auto = E.autoKicker(M, side);
+  const sig = [ev.id, stage, ev.conv, ev.scorer, ev.kickerPending, PNL.kickerSel, ask, designated.length].join('|');
+  el.hidden = false; page.classList.add('scoring');
+  if (sig === PNL.sig) return; PNL.sig = sig;
+  const conv = ev.conv === 'pending';
+  const title = stage === 'scorer' ? team + ' try · Who scored?' : stage === 'pick-kicker' ? team + ' · Who kicks?'
+    : stage === 'kicker' ? (isTry ? team + ' · Who kicked it?' : team + ' ' + (ev.type === 'dropgoal' ? 'drop goal' : 'penalty goal') + ' · Who kicked it?') : team + ' conversion';
+  gset('spTitle', 'textContent', title);
+  gset('spSub', 'textContent', stage === 'kicker' && isTry ? 'Result saved: ' + ({ made: 'successful', missed: 'missed' }[ev.conv] || '') : '');
+  const grids = { scorerGrid: stage === 'scorer', kickerGrid: stage === 'kicker' || stage === 'pick-kicker' };
+  Object.keys(grids).forEach(id => { const g = $(id); g.style.display = grids[id] ? 'grid' : 'none'; if (!grids[id]) g.innerHTML = ''; });
+  if (stage === 'scorer') buildPlayerGrid('scorerGrid', squadFor(side), n => { if (panelGuard()) panelPickScorer(n); });
+  if (grids.kickerGrid) buildKickerGrid(side, ev);
+  // conversion buttons + kicker line
+  $('spConvBtns').hidden = stage !== 'conversion';
+  const kRow = $('spKicker'), chips = $('spChips'); kRow.hidden = true; chips.hidden = true; chips.textContent = '';
+  if (stage === 'conversion' && ask && designated.length === 1) {
+    const k = PNL.kickerSel !== undefined ? designated.concat(squadFor(side)).find(p => p.num === PNL.kickerSel) || { num: PNL.kickerSel, name: '' } : designated[0];
+    gset('spKickerT', 'textContent', 'Kicker: ' + (k.name ? k.name + ' (#' + k.num + ')' : '#' + k.num)); kRow.hidden = false;
+  } else if (stage === 'conversion' && ask && designated.length > 1) {
+    chips.hidden = false;
+    designated.forEach(k => { const b = document.createElement('button'); b.type = 'button'; b.textContent = k.name ? k.name : '#' + k.num; b.setAttribute('aria-pressed', PNL.kickerSel === k.num ? 'true' : 'false'); if (PNL.kickerSel === k.num) b.className = 'sel'; b.onclick = () => { if (!panelGuard()) return; PNL.kickerSel = PNL.kickerSel === k.num ? undefined : k.num; PNL.sig = ''; renderPanel(); }; chips.appendChild(b); });
   }
-  if (reminderEvent && (reminderEvent.conv === 'pending' || reminderEvent.kickerPending) && canScore() && !document.hidden &&
-      now >= reminderAt && now <= Number(reminderEvent.at) + 61000 && reminderAt <= Number(reminderEvent.at) + 60000) {
-    NATIVE.haptic.reminder();
-    reminderAt = Number(reminderEvent.at) + (Math.floor((now-Number(reminderEvent.at))/10000)+1)*10000;
-    if (now >= Number(reminderEvent.at) + 60000) reminderAt = Infinity;
+  const showPen = (stage === 'scorer') || (stage === 'conversion' && conv && !ask);
+  $('spPenTry').hidden = !showPen || !isTry;
+  $('spSkip').hidden = !(stage === 'scorer' || stage === 'kicker');
+  gset('spSkip', 'textContent', stage === 'scorer' ? 'Skip scorer' : 'Skip kicker');
+  $('spClock').style.display = isTry && conv && (stage === 'scorer' || stage === 'conversion') ? '' : 'none'; $('spBarWrap').style.display = $('spClock').style.display;
+  _clockSig = '';
+  announce(title);
+}
+function buildKickerGrid(side, ev) {
+  const designated = E.designatedKickers(M, side), sq = squadFor(side);
+  const onPick = n => { if (panelGuard()) panelPickKicker(n); };
+  buildPlayerGrid('kickerGrid', designated.length ? designated : sq, onPick);
+  if (designated.length && sq.length !== designated.length) {
+    const g = $('kickerGrid'), more = document.createElement('button'); more.type = 'button'; more.className = 'sc-btn sp-more'; more.textContent = 'Other players';
+    more.onclick = () => { if (!panelGuard()) return; buildPlayerGrid('kickerGrid', sq.length ? sq : null, onPick); }; g.appendChild(more);
   }
 }
-function showConversion(t) {
-  S._convTryId = t.id; S.pendSide = t.side; S.pendType = 'try';
-  gset('convSub', 'textContent', 'For ' + sideName(t.side)); tickConversion(Date.now()); openOvl('ovl-conv');
+function panelPickScorer(n) {
+  const ev = findEv(PNL.id); if (!ev) return;
+  E.setScorer(M, ev.id, n, Date.now()); rearm(); afterChange(); persistFinishedEdit(); NATIVE.haptic.light(); advancePanel(ev);
 }
-function needsReview(e) {
-  return e.type === 'try' && (e.conv === 'pending' || e.kickerPending || (e.side === 'for' && !e.scorer && !e.scorerUnknown));
+function panelSkip() {
+  const ev = findEv(PNL.id); if (!ev || !panelGuard()) return;
+  const stage = panelStage(ev);
+  if (stage === 'scorer') E.setScorer(M, ev.id, null, Date.now()); else if (stage === 'kicker') { if (PNL.kind === 'kick') { closePanel(); return; } E.setKicker(M, ev.id, null, Date.now()); }
+  rearm(); afterChange(); persistFinishedEdit(); advancePanel(ev);
 }
+function panelPickKicker(n) {
+  const ev = findEv(PNL.id); if (!ev) return; const now = Date.now();
+  if (PNL.forced === 'pick-kicker') { PNL.kickerSel = n; PNL.forced = null; PNL.sig = ''; rearm(); renderPanel(); return; }
+  if (PNL.kind === 'kick') E.editEvent(M, ev.id, { player: n }, now); else E.setKicker(M, ev.id, n, now);
+  afterChange(); persistFinishedEdit(); NATIVE.haptic.success(); closePanel();
+}
+function advancePanel(ev) { if (!E.stepOf(ev) && PNL.kind === 'try' && !PNL.forced) closePanel(); else { PNL.forced = PNL.forced === 'conversion' ? null : PNL.forced; PNL.sig = ''; renderScoring(); } }
+function panelChangeKicker() { if (!panelGuard()) return; PNL.forced = 'pick-kicker'; PNL.sig = ''; renderPanel(); }
+function panelResolve(outcome) {
+  const ev = findEv(PNL.id); if (!ev || !panelGuard()) return; const now = Date.now(), side = ev.side, ask = askPlayers(side);
+  let kicker = null;
+  if (outcome !== 'none' && ask) kicker = PNL.kickerSel !== undefined ? PNL.kickerSel : E.autoKicker(M, side);
+  if (outcome !== 'none' && !kicker) { const old = M.evs.find(e => e.forTry === ev.id); if (old && old.kicker) kicker = old.kicker; }   // correcting made ↔ missed keeps the kicker
+  const r = E.resolveStep(M, ev.id, outcome, kicker, now, { askKicker: ask }); if (!r.ok) return;
+  delete _fired[ev.id]; PNL.kickerSel = undefined; PNL.forced = null; PNL.sig = ''; rearm();
+  afterChange(); persistFinishedEdit(); NATIVE.haptic.success();
+  const seq = E.sequenceOf(M, ev.id);
+  showUndoBar(sideName(side) + ' +' + (seq ? seq.pts : 0) + ' · try' + (outcome === 'made' ? ' + conversion' : outcome === 'missed' ? ', conversion missed' : ', no conversion'), ev.id, 'seq');
+  if (E.stepOf(ev)) renderScoring(); else closePanel();
+}
+function panelPenaltyTry() {
+  const ev = findEv(PNL.id); if (!ev || PNL.kind !== 'try' || !panelGuard()) return;
+  if (!E.makePenaltyTry(M, ev.id, Date.now()).ok) return;
+  delete _fired[ev.id]; afterChange(); persistFinishedEdit(); NATIVE.haptic.success();
+  showUndoBar('Penalty try · ' + sideName(ev.side) + ' +7', ev.id, 'seq'); closePanel();
+}
+/** "Return to match": the coach set this aside on purpose. It stays in the outstanding list and is never reopened by itself. */
+function panelReturn() {
+  const ev = findEv(PNL.id); if (!ev) { closePanel(false); return; }
+  if (!panelGuard()) return;
+  if (PNL.kind === 'try') { E.deferStep(M, ev.id); persistMatch(); }
+  closePanel(false); syncTouchline();
+}
+/** After a lock / call / relaunch / Lock Screen tap: reopen the newest unfinished try that was NOT deliberately set aside. */
+function resumeWorkflow() {
+  if (!M || M.viewOnly || S._recovering || PNL.id || M.phase === 'fulltime' || M.phase === 'ready') return;
+  if (document.querySelector('.ovl.show, .dlg.show')) return;
+  const o = E.nextInterrupted(M, Date.now()); if (o) openPanel(o.id, 'try');
+}
+function openOutstanding(id) { if (!M || PNL.id) return; openPanel(id, 'try'); }
+
+function renderOutstanding() {
+  const box = $('outList'); if (!box || !M) return;
+  const list = E.outstanding(M, Date.now()).filter(o => o.id !== PNL.id);
+  const sig = list.map(o => o.id + o.step + (o.deferred ? 'd' : '')).join(',');
+  if (sig === _chipSig) return; _chipSig = sig; box.textContent = '';
+  list.slice(0, 3).forEach(o => {
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'out-chip'; b.dataset.click = 'openOutstanding'; b.dataset.args = JSON.stringify([U.safeId(o.id)]); b.dataset.oid = o.id;
+    const t = document.createElement('span'); t.className = 'oc-t'; t.textContent = sideName(o.side) + ' · ' + stepLabel(o.step);
+    const r = document.createElement('span'); r.className = 'oc-r'; b.append(t, r); box.appendChild(b);
+  });
+  if (list.length > 3) { const b = document.createElement('button'); b.type = 'button'; b.className = 'out-chip'; b.dataset.click = 'reviewScores'; b.textContent = '+' + (list.length - 3) + ' more · Review scores'; box.appendChild(b); }
+  _chipSig = sig; tickConversion(Date.now(), true);
+}
+/** Countdown text, outstanding chips and the (foreground) reminder pulses. Cheap: touches the DOM only when a visible value changes. */
+function tickConversion(now, force) {
+  if (!M) return;
+  const ev = PNL.id && PNL.kind === 'try' ? findEv(PNL.id) : null;
+  if (ev && ev.conv === 'pending') {
+    const rem = E.convRemainingMs(M, ev, now), paused = M.phase !== 'running', sec = Math.ceil(rem / 1000);
+    const sig = sec + '|' + paused + '|' + ev.id;
+    if (force || sig !== _clockSig) {
+      _clockSig = sig; const c = $('spClock'), bar = $('spBar'), wrap = $('spBarWrap');
+      c.textContent = clockText(rem); c.className = 'sp-clock' + (rem <= 0 ? ' elapsed' : sec <= 10 ? ' urgent' : sec <= 20 ? ' warn' : '') + (paused && rem > 0 ? ' paused' : '');
+      c.setAttribute('aria-label', rem > 0 ? 'Conversion time remaining ' + clockText(rem) + (paused ? ', clock paused' : '') : 'Conversion time elapsed');
+      wrap.className = 'sp-bar' + (rem <= 0 ? ' elapsed' : sec <= 10 ? ' urgent' : sec <= 20 ? ' warn' : ''); bar.style.transform = 'scaleX(' + (rem / E.CONV_WINDOW_MS).toFixed(3) + ')';
+    }
+  }
+  document.querySelectorAll('#outList .out-chip[data-oid]').forEach(b => {
+    const t = findEv(b.dataset.oid); if (!t) return; const r = b.querySelector('.oc-r');
+    const txt = t.conv === 'pending' ? (E.convRemainingMs(M, t, now) > 0 ? Math.ceil(E.convRemainingMs(M, t, now) / 1000) + 's' : 'Time elapsed') : fmtMs(t.ts);
+    if (r.textContent !== txt) { r.textContent = txt; b.classList.toggle('elapsed', t.conv === 'pending' && E.convRemainingMs(M, t, now) <= 0); b.setAttribute('aria-label', sideName(t.side) + ' ' + stepLabel(E.stepOf(t)).toLowerCase() + ' outstanding, ' + txt + '. Tap to finish.'); }
+  });
+  conversionReminders(now);
+  if (_undo && now > _undo.until) hideUndoBar();
+}
+/** Foreground reminders. Playing time only (nothing while paused), never for a missing scorer alone, quiet while the coach is mid-selection. */
+function conversionReminders(now) {
+  if (!M || M.phase !== 'running' || document.hidden || S._recovering) return;
+  const open = PNL.id && PNL.kind === 'try' ? findEv(PNL.id) : null;
+  const engaged = !!open && panelStage(open) === 'scorer' && now - PNL.touchedAt < 6000;
+  M.evs.forEach(t => {
+    if (t.type !== 'try' || t.conv !== 'pending') return;
+    const elapsed = E.convElapsedMs(M, t, now); if (elapsed > E.CONV_WINDOW_MS + 2000 || engaged) return;
+    const hit = E.dueReminder(reminderPattern(), elapsed, _fired[t.id] || (_fired[t.id] = {}));
+    if (hit) NATIVE.haptic.pattern(hit.kind);
+  });
+}
+
+// ── temporary undo ──
+function showUndoBar(label, id, kind) {
+  _undo = { id, kind, until: Date.now() + UNDO_MS };
+  gset('undoBarT', 'textContent', label); const b = $('undoBarB'); if (b) b.setAttribute('aria-label', 'Undo: ' + label); $('undoBar').hidden = false;
+  clearTimeout(_undoT); _undoT = setTimeout(hideUndoBar, UNDO_MS);
+}
+function hideUndoBar() { _undo = null; clearTimeout(_undoT); const b = $('undoBar'); if (b) b.hidden = true; }
+function undoFromBar() {
+  const u = _undo; if (!u || !M) return; hideUndoBar();
+  const r = u.kind === 'seq' ? E.undoSequence(M, u.id) : E.removeEvent(M, u.id); if (!r.ok) return;
+  if (PNL.id === u.id) PNL.id = null;
+  delete _fired[u.id]; afterChange(); persistFinishedEdit(); NATIVE.haptic.light(); announce('Undone'); toast('Undone', 1800);
+}
+
+// ── one-tap scoring ──
+function quickTry(side) {
+  if (!canScore() || S._recovering || PNL.id || !tapOk('try' + side)) return;
+  const r = E.startTry(M, { side, askScorer: askPlayers(side) }, Date.now(), U.newId('op'));
+  if (!r.ok || r.duplicate) return;
+  afterChange(); NATIVE.haptic.success();                       // confirmation: the five points are already saved
+  openPanel(r.event.id, 'try'); showUndoBar('Try recorded · ' + sideName(side) + ' +5', r.event.id, 'seq');
+}
+function quickKick(side, type) {
+  if (!canScore() || S._recovering || PNL.id || !tapOk(type + side)) return;
+  const kicker = askPlayers(side) ? E.autoKicker(M, side) : null;
+  const r = E.recordKick(M, { side, type, kicker }, Date.now(), U.newId('op')); if (!r.ok || r.duplicate) return;
+  afterChange(); NATIVE.haptic.success();
+  const label = (type === 'pengoal' ? 'Penalty goal' : 'Drop goal') + ' · ' + sideName(side) + ' +3';
+  showUndoBar(label, r.event.id, 'event');
+  if (askPlayers(side) && !kicker) openPanel(r.event.id, 'kick');   // points are already saved; the kicker is optional (Skip / Return)
+}
+
 function reviewScores() {
   if (!M) return;
   const list = $('scoreChecks'); list.textContent = '';
@@ -1270,32 +1439,6 @@ function reviewScores() {
   }
   openOvl('ovl-checks');
 }
-function quickTry(side) {
-  if (!canScore() || S._recovering || Date.now() < (M.quickUntil || 0)) return;
-  const now = Date.now(), r = E.recordTry(M, { side }, now, U.newId('op'));
-  if (!r.ok) return;
-  M.quickUntil = now + 900; r.event.scorerStepPending = true;
-  S._directKick = null; S.pendType = 'try'; S.pendSide = side; S._convTryId = r.event.id; S._directTry = r.event.id;
-  afterChange(); NATIVE.haptic.success();
-  openWhoSheet(false,true,false); show('whoTeams',false); gset('whoSub','textContent',sideName(side)); gset('whoClose','textContent','Return to match');
-  setWhoTeam(side); show('whoPenaltyTry',true); show('whoConfirmBtn',false);
-  tickConversion(now);
-}
-function choosePenaltyTry() {
-  const t = M && M.evs.find(e => e.id === S._directTry && e.type === 'try' && e.conv === 'pending');
-  if (!t || !canScore()) return;
-  if (!E.editEvent(M,t.id,{type:'penaltytry'},Date.now()).ok) return;
-  delete t.scorerStepPending;
-  closeOvl('ovl-who'); S._directTry = S._convTryId = S.pendType = null; delete M.quickUntil;
-  afterChange(); NATIVE.haptic.success();
-}
-function quickKick(side,type) {
-  if (!canScore() || S._recovering || Date.now() < (M.quickUntil || 0)) return;
-  const now = Date.now(), r = E.recordKick(M,{side,type},now,U.newId('op'));
-  if (!r.ok || r.duplicate) return;
-  M.quickUntil = now + 900; S._directKick = r.event.id; S._directTry = S._convTryId = null;
-  S.pendSide = side; S.pendType = type; S._whoKickerOnly = false; afterChange(); NATIVE.haptic.success(); openKickerSheet(side);
-}
 function addMissedScore() {
   if (!M || M.viewOnly || S._recovering || M.phase === 'ready') return;
   const ts = E.matchMs(M, Date.now());
@@ -1309,36 +1452,14 @@ function saveLateScorer(id, player) {
   t.scorerUnknown = !player;
   afterChange(); persistFinishedEdit(); NATIVE.haptic.light();
 }
-function completeScore() {
-  const task = nextScoreTask();
-  if (!task || S._recovering) return;
-  if (task.scorerStepPending && task.conv === 'pending' && canScore()) {
-    S._directKick = null; S.pendType = 'try'; S.pendSide = task.side; S._convTryId = S._directTry = task.id;
-    openWhoSheet(false,true,false); show('whoTeams',false); gset('whoSub','textContent',sideName(task.side)); gset('whoClose','textContent','Return to match');
-    setWhoTeam(task.side); show('whoPenaltyTry',true); show('whoConfirmBtn',false); tickConversion(Date.now()); return;
-  }
-  if (task.kickerPending) {
-    S._directKick = S._directTry = null; S._convTryId = task.id; S._convOutcome = task.conv;
-    S.pendSide = task.side; S.pendType = 'try'; openKickerSheet(task.side); return;
-  }
-  if (task.conv !== 'pending') {
-    S.lateTry = task.id;
-    gset('lateSub','textContent', M.myTeam + ' · ' + fmtMs(task.ts));
-    buildPlayerGrid('lateGrid', M.mySquad, n => saveLateScorer(task.id, n));
-    openOvl('ovl-scorer');
-    return;
-  }
-  S._evId = task.id;
-  evOptConv();
-}
 function renderTl() {
-  refreshScoreTask();
+  renderScoring();
   const b = $('tlBody'); if (!b || !M) return; b.innerHTML = M.evs.length ? tlRows(M.evs, true) : '<div class="tl-empty">No events yet</div>'; }
 function updUndo() {
   const b = $('undoBtn'); if (!b || !M) return; const e = E.lastUndoable(M);
   b.disabled = !e || M.phase === 'fulltime'; const tx = b.querySelector('.undo-tx'); if (tx) tx.textContent = e ? 'Undo: ' + evLabel(e) : 'Undo last event';
 }
-function afterChange() { persistMatch(); updScore(); renderTl(); updUndo(); renderCards(true); scheduleCardAlerts(); if (M && M.phase === 'fulltime') gset('ftScore', 'textContent', scoreLine()); announce(scoreLine()); }
+function afterChange() { if (_undo && !findEv(_undo.id)) hideUndoBar(); persistMatch(); updScore(); renderTl(); updUndo(); renderCards(true); scheduleCardAlerts(); if (M && M.phase === 'fulltime') gset('ftScore', 'textContent', scoreLine()); announce(scoreLine()); }
 
 function startMatch() {
   const forSel = $('setupForSel').value;
@@ -1351,7 +1472,7 @@ function startMatch() {
   const ycMins = yv === 'custom' ? parseInt($('customYCVal').value || '10', 10) : parseInt(yv, 10);
   if (M && M.phase !== 'fulltime') { toast('A match is already open.'); return; }
   M = E.create({ myTeam, opp, halfMins, ycMins, dir: $('setupDir').value, kickoffTeam: $('toggleAg').checked && !$('toggleFor').checked ? 'against' : 'for',
-    mySquad: S.mySquad || [], oppSquad: S.oppSquad || [], myKickers: S._setupForTeamKickers || [], oppKickers: S._setupOppTeamKickers || [] }, Date.now());
+    recordOpp: S.settings.recordOpp === true, mySquad: S.mySquad || [], oppSquad: S.oppSquad || [], myKickers: S._setupForTeamKickers || [], oppKickers: S._setupOppTeamKickers || [] }, Date.now());
   M.owner = S.scope || null; _clockTxt = null; _cardSig = ''; S._warnedQuota = false;
   { // remember which saved sheets were used: they are offered first next time. The match keeps its OWN copy of the players (engine.create).
     let touched = false; const now = Date.now();
@@ -1456,7 +1577,7 @@ function recoverChoice(choice) {
   }
   S._recovering = false; E.applyRecovery(M, choice, Date.now());
   persistMatch(); renderTl(); syncMatchUI();
-  if (choice === 'manual') openClockDialog(E.displayMs(M, Date.now()));
+  if (choice === 'manual') openClockDialog(E.displayMs(M, Date.now())); else resumeWorkflow();
 }
 
 function restoreActiveMatch() {
@@ -1472,7 +1593,7 @@ function restoreActiveMatch() {
   if (info.needsChoice) {
     // freeze everything until the coach decides: no ticks, no saves, so the "last seen" time is preserved
     S._recovering = true; syncMatchUI(); showRecoveryDialog(info);
-  } else syncMatchUI();
+  } else { syncMatchUI(); resumeWorkflow(); }   // an interrupted scorer / conversion / kicker step reopens where it stopped
   setTimeout(() => toast('Match restored', 2500), 300);
 }
 
@@ -1480,25 +1601,6 @@ function restoreActiveMatch() {
 // SCORING FLOW
 // ════════════════════════════════════════════════════════
 function canScore() { return M && (M.phase === 'running' || M.phase === 'paused'); }
-function beginScore(ty) {
-  if (!canScore()) return;
-  S._directTry = S._directKick = null; S.pendType = ty; S.opId = U.newId('op'); S._convTryId = null;
-  if (ty === 'penaltytry') openWhoSheet(true, false, false); else if (ty === 'pengoal' || ty === 'dropgoal') openWhoSheet(false, false, true); else openWhoSheet(false, true, false);
-}
-function openWhoSheet(teamOnly, showScorer, kickerOnly) {
-  show('whoTeams',true,'flex'); show('whoPenaltyTry',false); gset('whoSub','textContent','Select team, then player'); gset('whoClose','textContent','← Back');
-  S._whoTeamOnly = teamOnly; S._whoShowScorer = showScorer; S._whoKickerOnly = kickerOnly;
-  gset('tpFor', 'textContent', M.myTeam); gset('tpAg', 'textContent', M.opp);
-  gset('whoTitle', 'textContent', S.pendType === 'yc' ? 'Yellow card — which team?' : kickerOnly ? 'Who took the kick?' : teamOnly ? 'Penalty try — which team?' : 'Who scored?');
-  const g = $('scorerGrid'); g.style.display = 'none'; g.innerHTML = ''; show('whoConfirmBtn', false); show('whoSkipBtn', false);
-  S.selScorerNum = null; S.whoTeamSelected = null; document.querySelectorAll('.tp-btn').forEach(b => b.classList.remove('sel')); openOvl('ovl-who');
-}
-function setWhoTeam(side) {
-  S.whoTeamSelected = side; document.querySelectorAll('.tp-btn').forEach(b => b.classList.remove('sel')); $(side === 'for' ? 'tpFor' : 'tpAg').classList.add('sel');
-  if (S._whoKickerOnly) { S.pendSide = side; closeOvl('ovl-who'); openKickerSheet(side); }   // the 'who' sheet must not stay open underneath (found by the WebKit E2E run)
-  else if (S._whoTeamOnly) confirmWho();
-  else { buildPlayerGrid('scorerGrid', side === 'for' ? M.mySquad : M.oppSquad, num => { S.selScorerNum = num; confirmWho(); }, true); show('whoConfirmBtn', true); show('whoSkipBtn', true); }
-}
 /** Build a tappable player grid with textContent only. A tap selects AND proceeds (undo makes this safe, and it is much faster). */
 function buildPlayerGrid(gridId, squad, onPick, withSelection) {
   const g = $(gridId); g.innerHTML = ''; g.style.display = 'grid';
@@ -1512,71 +1614,11 @@ function buildPlayerGrid(gridId, squad, onPick, withSelection) {
     g.appendChild(b);
   });
 }
-function confirmWho(skip) {
-  if (!M) return;
-  if (!S.whoTeamSelected) { toast('Select a team first'); return; }
-  S.pendSide = S.whoTeamSelected;
-  if (!S._whoTeamOnly) S.pendScorer = skip ? null : S.selScorerNum;
-  const now = Date.now();
-  if (S.pendType === 'yc') { closeOvl('ovl-who'); logYC(); return; }
-  if (S.pendType === 'penaltytry') {
-    const r = E.recordPenaltyTry(M, { side: S.pendSide }, now, S.opId); closeOvl('ovl-who'); if (!r.duplicate) { afterChange(); NATIVE.haptic.success(); } S.pendType = null; return;
-  }
-  if (S.pendType === 'try') {
-    if (S._directTry) {
-      const t = M.evs.find(e => e.id === S._directTry && e.type === 'try');
-      S._directTry = null; closeOvl('ovl-who'); if (!t) return;
-      delete t.scorerStepPending; if (S.pendScorer) E.editEvent(M,t.id,{player:S.pendScorer},now);
-      afterChange(); showConversion(t); return;
-    }
-    const r = E.recordTry(M, { side: S.pendSide, scorer: S.pendScorer }, now, S.opId);
-    if (r.duplicate) return;                      // rapid double tap: ignore
-    if (!r.ok) { closeOvl('ovl-who'); return; }
-    S._convTryId = r.event.id; afterChange(); NATIVE.haptic.success(); closeOvl('ovl-who');
-    showConversion(r.event); return;
-  }
-  openKickerSheet(S.pendSide);
-}
-function resolveConv(outcome) {
-  // outcome: true = made, false = missed, null = no attempt, 'later' = decide later (try stays recorded as pending)
-  if (outcome === 'later') { delete M.quickUntil; closeOvl('ovl-conv'); S.pendType = null; S._convTryId = null; toast('Try recorded — tap it in the timeline to add the conversion'); return; }
-  const t = M.evs.find(e => e.id === S._convTryId); if (!t) { closeOvl('ovl-conv'); return; }
-  if (outcome === null) { delete t.kickerPending; delete M.quickUntil; E.resolveConversion(M, t.id, 'none', null, Date.now()); closeOvl('ovl-conv'); S.pendType = null; S._convTryId = null; afterChange(); persistFinishedEdit(); return; }
-  S._convOutcome = outcome ? 'made' : 'missed'; S.pendSide = t.side; S.pendType = 'try';
-  const previousKick = M.evs.find(e => e.forTry === t.id);
-  E.resolveConversion(M,t.id,S._convOutcome,previousKick ? previousKick.kicker : null,Date.now()); t.kickerPending = true; afterChange(); persistFinishedEdit(); openKickerSheet(t.side);
-}
-function openKickerSheet(side) {
-  const kickers = (side === 'for' ? M.myKickers : M.oppKickers) || [], sq = side === 'for' ? M.mySquad : M.oppSquad;
-  S.selKickerSide = side; S.selKickerNum = null; closeOvl('ovl-conv');
-  if (kickers.length === 1) {          // one designated kicker: skip the picker (saves a tap on every conversion / penalty); Edit event fixes a rare exception
-    const k = kickers[0]; finishKick(k.num); toast('Kicker: ' + (k.name || '#' + k.num) + ' — tap the event in the timeline to change', 3500); return;
-  }
-  const g = $('kickerGrid');
-  const onPick = num => { S.selKickerNum = num; confirmKicker(); };
-  if (kickers.length) {
-    buildPlayerGrid('kickerGrid', kickers, onPick);
-    const more = document.createElement('button'); more.className = 'sc-btn'; more.style.cssText = 'grid-column:1/-1;margin-top:6px'; more.textContent = 'Other players →'; more.onclick = () => buildPlayerGrid('kickerGrid', sq, onPick);
-    g.appendChild(more);
-  } else buildPlayerGrid('kickerGrid', sq, onPick);
-  openOvl('ovl-kicker'); tickConversion(Date.now());
-}
-function selectKickerEl(num) { S.selKickerNum = num; }
-function confirmKicker() { finishKick(S.selKickerNum || null); }
-function skipKicker() { finishKick(null); }
-function finishKick(kicker) {
-  closeOvl('ovl-kicker'); if (!M) return; const now = Date.now();
-  if (S.pendType === 'try' && S._convTryId) { const t = M.evs.find(e => e.id === S._convTryId && e.type === 'try'); if (t) { E.resolveConversion(M, t.id, S._convOutcome || 'made', kicker, now); delete t.kickerPending; } }
-  else if (S._directKick) { E.editEvent(M,S._directKick,{player:kicker},now); }
-  else if (S.pendType === 'pengoal' || S.pendType === 'dropgoal') { const r = E.recordKick(M, { type: S.pendType, side: S.pendSide, kicker }, now, S.opId); if (r.duplicate) return; }
-  delete M.quickUntil; S._directKick = S._directTry = null; S.pendType = null; S.pendSide = null; S.pendScorer = null; S.selKickerNum = null; S._convTryId = null; S._convOutcome = null; afterChange(); persistFinishedEdit(); NATIVE.haptic.success();
-}
-function backFromKicker() { closeOvl('ovl-kicker'); if (S.pendType === 'try') openOvl('ovl-conv'); else if (!S._directKick && S._whoKickerOnly) openWhoSheet(false, false, true); }
 
 // ── undo / correction ──
 function undoLast() {
   if (!canScore()) return; const e = E.lastUndoable(M); if (!e) return;
-  const label = evLabel(e), r = E.undoLast(M); if (r.ok) { delete M.quickUntil; afterChange(); NATIVE.haptic.light(); toast('Undone: ' + label, 3000); }
+  const label = evLabel(e), r = E.undoLast(M); if (r.ok) { afterChange(); NATIVE.haptic.light(); toast('Undone: ' + label, 3000); }
 }
 function openEvOpts(id) {
   let e = M && M.evs.find(x => x.id === id); if (!e) return;
@@ -1585,7 +1627,7 @@ function openEvOpts(id) {
   show('evOptConv', e.type === 'try', 'block'); gset('evOptConv', 'textContent', e.conv === 'pending' ? 'Add conversion result' : 'Change conversion result');
   show('evOptEdit', true, 'block'); openOvl('ovl-ev-opts');
 }
-function evOptConv() { const e = M.evs.find(x => x.id === S._evId); closeOvl('ovl-ev-opts'); if (!e) return; S._directTry = S._directKick = null; showConversion(e); }
+function evOptConv() { const e = M.evs.find(x => x.id === S._evId); closeOvl('ovl-ev-opts'); if (!e || PNL.id) return; openPanel(e.id, 'try', 'conversion'); }
 // ── edit a recorded event (live, just finished, or from history) ──
 function edSquad(side) {
   const sq = (side === 'for' ? M.mySquad : M.oppSquad) || [];
@@ -1684,7 +1726,21 @@ function shareEventFor(e) {
 }
 
 // ── yellow cards ──
-function handleYC() { S._directTry = S._directKick = S._convTryId = null; if (!canScore()) return; S.pendType = 'yc'; S.opId = U.newId('op'); openWhoSheet(false, true, false); show('whoSkipBtn', false); }
+function handleYC() { if (!canScore() || PNL.id) return; S.pendType = 'yc'; S.opId = U.newId('op'); openWhoSheet(); }
+function openWhoSheet() {   // yellow cards only: team, then player. (Scoring uses the inline panel, so the scoreboard stays visible.)
+  show('whoTeams', true, 'flex'); gset('whoSub', 'textContent', 'Select team, then player'); gset('whoClose', 'textContent', '← Back');
+  gset('tpFor', 'textContent', M.myTeam); gset('tpAg', 'textContent', M.opp); gset('whoTitle', 'textContent', 'Yellow card — which team?');
+  const g = $('whoGrid'); g.style.display = 'none'; g.innerHTML = ''; show('whoConfirmBtn', false); show('whoSkipBtn', false);
+  S.selScorerNum = null; S.whoTeamSelected = null; document.querySelectorAll('.tp-btn').forEach(b => b.classList.remove('sel')); openOvl('ovl-who');
+}
+function setWhoTeam(side) {
+  S.whoTeamSelected = side; document.querySelectorAll('.tp-btn').forEach(b => b.classList.remove('sel')); $(side === 'for' ? 'tpFor' : 'tpAg').classList.add('sel');
+  buildPlayerGrid('whoGrid', side === 'for' ? M.mySquad : M.oppSquad, num => { S.selScorerNum = num; confirmWho(); }, true); show('whoConfirmBtn', true); gset('whoSkipBtn', 'textContent', 'No player number'); show('whoSkipBtn', true);
+}
+function confirmWho(skip) {
+  if (!M) return; if (!S.whoTeamSelected) { toast('Select a team first'); return; }
+  S.pendSide = S.whoTeamSelected; S.pendScorer = skip ? null : S.selScorerNum; closeOvl('ovl-who'); logYC();
+}
 function logYC() {
   const r = E.addCard(M, { side: S.pendSide, playerNum: S.pendScorer }, Date.now(), S.opId);
   if (r.reason === 'duplicate') toast('That yellow card was already recorded.');
@@ -1836,16 +1892,20 @@ function syncTouchline(end = false) {
     const now = Date.now(), s = E.score(match);
     // Only acknowledge commands present in the persisted copy, including after a storage failure.
     const saved = match.widgetOps ? store.getActiveMatch() : null;
-    const pending = match.evs.filter(e => e.type === 'try' && e.conv === 'pending');
-    const card = match.cards.filter(c => !c.expired).sort((a,b) => E.cardRemainingMs(match,a,now)-E.cardRemainingMs(match,b,now))[0];
+    // Only conversions that are still inside their 60 s of PLAYING time, and not set aside, appear on the Lock Screen.
+    // An older unfinished conversion therefore can never keep blocking the next score (it stays in the app's outstanding list).
+    const running = match.phase === 'running';
+    const pending = match.evs.filter(e => e.type === 'try' && e.conv === 'pending' && !e.deferred && E.convRemainingMs(match, e, now) > 0)
+      .map(e => { const left = E.convRemainingMs(match, e, now); return { id:e.id, side:e.side, time:e.at, left, end: running ? now + left : 0 }; });
+    const live = match.cards.filter(c => !c.expired).sort((a,b) => E.cardRemainingMs(match,a,now)-E.cardRemainingMs(match,b,now));
+    const card = live[0];
     const state = {
       id:match.id, home:match.myTeam, away:match.opp, left:s.for, right:s.against,
       phase:match.phase, half:match.half, time:now, clock:E.matchMs(match,now),
       display:E.displayMs(match,now), down:match.dir === 'down',
-      card:card ? E.cardRemainingMs(match,card,now) : 0,
-      cardLabel:card ? sideName(card.side) + (card.playerNum ? ' #' + card.playerNum : '') : '',
-      pending:pending.map(e => ({ id:e.id, side:e.side, time:e.at })),
-      scorers:match.evs.filter(e => e.type === 'try' && e.side === 'for' && !e.scorer && !e.scorerUnknown).length,
+      card:card ? E.cardRemainingMs(match,card,now) : 0, cards:live.length,
+      cardLabel:card ? (card.playerNum ? '#' + card.playerNum : sideName(card.side)) : '',
+      pending, reminders:(E.REMINDER_PATTERNS[reminderPattern()] || []).map(r => r.at),
       alerts:!!S.settings.scoreAlerts, ack:saved && saved.id === match.id ? saved.widgetOps || [] : []
     };
     const reply = await plugin.exchange({ state:JSON.stringify(state) });
@@ -1853,21 +1913,22 @@ function syncTouchline(end = false) {
     let changed = false;
     for (const a of reply.actions) {
       if (a.match !== M.id || !a.id || !canScore() || (M.widgetOps || []).includes(a.id)) continue;
+      const ack = () => { M.widgetOps = (M.widgetOps || []).concat(a.id).slice(-100); changed = true; };
       if (a.kind === 'try' && ['for','against'].includes(a.side) && Number.isFinite(a.ts)) {
         const r = E.addScoreAt(M, { type:'try', side:a.side, ts:Math.max(0, Math.min(a.ts,E.matchMs(M,Date.now()))) }, Date.now(), a.id);
-        if (!r.ok || r.duplicate) continue;
-        r.event.id = a.id; r.event.at = a.time;
+        if (!r.ok || r.duplicate) { if (r.duplicate) ack(); continue; }
+        r.event.id = a.id; r.event.at = a.time; r.event.scorerStepPending = askPlayers(a.side);   // the scorer is asked for when the app is next opened
       } else if (['made','missed'].includes(a.kind)) {
         const t = M.evs.find(e => e.id === a.target && e.type === 'try');
-        if (t && t.conv === 'pending') {
-          const ks = (t.side === 'for' ? M.myKickers : M.oppKickers) || [];
-          E.resolveConversion(M, t.id, a.kind, ks.length === 1 ? ks[0].num : null, Date.now(), a.id);
-        }
+        if (!t || t.conv !== 'pending') { ack(); continue; }   // already resolved in the app: a stale Lock Screen tap changes nothing (but is acknowledged, never replayed)
+        E.resolveStep(M, t.id, a.kind, askPlayers(t.side) ? E.autoKicker(M, t.side) : null, Date.now(), { askKicker: askPlayers(t.side), opId: a.id });
+      } else if (a.kind === 'later') {
+        if (!E.deferStep(M, a.target).ok) { ack(); continue; }
       } else continue;
       M.widgetOps = (M.widgetOps || []).concat(a.id).slice(-100); changed = true;
     }
     if (changed) {
-      if (store.setActiveMatch(M).ok) afterChange();
+      if (store.setActiveMatch(M).ok) { afterChange(); resumeWorkflow(); }
       else { renderTl(); updScore(); updUndo(); toast('Free storage to save the Lock Screen score.'); }
     }
   }).catch(() => { /* Live Activities are optional. */ });
@@ -1880,8 +1941,8 @@ function onVisible() {
   recheckAuth(); requestSync('foreground', 1500); syncTouchline();
   if (!M) return;
   if (S._recovering) return;
-  tickConversion(Date.now());
   if (canScore()) { uiTick(); startUiTimer(); }
+  tickConversion(Date.now(), true); resumeWorkflow();
   if (M.phase === 'running' || M.phase === 'paused') acquireWakeLock();
   updClock(Date.now(), true);
 }
@@ -1905,8 +1966,6 @@ const MARKUP_ACTIONS = {
   authView,
   autoFillInline,
   autoFillNums,
-  backFromKicker,
-  beginScore,
   cancelClockDialog,
   clickEl,
   closeDlg,
@@ -1915,7 +1974,6 @@ const MARKUP_ACTIONS = {
   closePage,
   confirmAddKicker,
   confirmDeleteAccount,
-  confirmKicker,
   confirmLeave,
   confirmWho,
   confirmedContinue,
@@ -1924,7 +1982,8 @@ const MARKUP_ACTIONS = {
   deleteMatch,
   deleteTeam,
   editTeamFromOptions,
-  quickTry, quickKick, choosePenaltyTry, reviewScores, addMissedScore, completeScore, unknownScorer,
+  quickTry, quickKick, reviewScores, addMissedScore, unknownScorer,
+  panelResolve, panelPenaltyTry, panelSkip, panelReturn, panelChangeKicker, undoFromBar, openOutstanding, onToggleRecordOpp,
   evOptConv,
   evOptDelete,
   evOptEdit,
@@ -1962,7 +2021,6 @@ const MARKUP_ACTIONS = {
   openTeamSheetForSetup,
   recoverChoice,
   resendConfirm,
-  resolveConv,
   resumeFromHT,
   retryVerify,
   returnHome,
@@ -1975,7 +2033,6 @@ const MARKUP_ACTIONS = {
   shareNative,
   shareWhatsApp,
   signOut,
-  skipKicker,
   startMatch,
   startMatchWithTeam,
   togglePw,

@@ -2,7 +2,7 @@
 // The plugins are faked (no Xcode / device here): these tests prove OUR logic — when we schedule, cancel and ask — not that iOS delivers.
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { boot, fakeNative, startQuick, flush, playerBtn, confirmYes, MIN, T0 } = require('./helpers.js');
+const { boot, fakeNative, startQuick, flush, playerBtn, confirmYes, MIN, T0, arm, scoreTry: panelTry } = require('./helpers.js');
 const E = require('../www/js/engine.js');
 const N = require('../www/js/native.js');
 
@@ -85,8 +85,8 @@ test('wake lock: plugin acquire/release, honours the setting, Web Wake Lock fall
 });
 
 // ───────── in the real page ─────────
-const scoreTry = async (b, num = 4) => { b.w.beginScore('try'); b.w.setWhoTeam('for'); playerBtn(b, 'scorerGrid', num).click(); b.w.resolveConv(null); };
-const addYC = async (b, side = 'for', num = 4) => { b.w.handleYC(); b.w.setWhoTeam(side); playerBtn(b, 'scorerGrid', num).click(); await flush(); };
+const scoreTry = async (b, num = 4) => { panelTry(b, 'for', { scorer: num, conv: 'none' }); };
+const addYC = async (b, side = 'for', num = 4) => { b.w.handleYC(); b.w.setWhoTeam(side); playerBtn(b, 'whoGrid', num).click(); await flush(); };
 
 test('page: notification permission is NOT requested at startup or when starting/scoring a match', async () => {
   const cap = fakeNative('prompt'), b = await boot({ noSupabase: true, capacitor: cap });
@@ -150,22 +150,52 @@ test('page: haptics on score, clock and card expiry; off when disabled', async (
   const n = cap.nlog.length; b.w.onToggleHaptics(false); await scoreTry(b, 5); assert.equal(cap.nlog.length, n);
 });
 
-test('page: pending conversions remind every 10 seconds, skipped home scorer stays visible and silent', async () => {
+const heavy = cap => cap.nlog.filter(x => x === 'impact:HEAVY').length, long500 = cap => cap.nlog.filter(x => x === 'vibrate:500').length;
+const toElapsed = (b, sec) => { const cur = b.ev('E.convElapsedMs(M, M.evs.find(e => e.type === "try"), Date.now())'); b.adv(sec * 1000 - cur); b.tick(); };
+
+test('page: conversion reminders escalate at 20 / 40 / 55 / 60 s of PLAYING time, once each, with a short confirmation when the try is recorded', async () => {
   const cap = fakeNative('prompt'), b = await boot({ noSupabase: true, capacitor: cap });
-  await startQuick(b); b.click('mainBtn');
-  b.w.beginScore('try'); b.w.setWhoTeam('for'); b.click('whoSkipBtn'); b.w.resolveConv('later');
-  const task = b.$('scoreTask'), count = () => cap.nlog.filter(x => x === 'vibrate:500').length;
-  assert.match(task.textContent, /Conversion/);
-  const initial = count();
-  b.adv(9999); b.tick(); assert.equal(count(), initial);
-  b.adv(1); b.tick(); assert.equal(count(), initial + 1);
-  b.adv(10000); b.tick(); assert.equal(count(), initial + 2);
-  task.click(); assert.ok(b.$('ovl-conv').classList.contains('show')); b.w.resolveConv(null);
-  assert.match(task.textContent, /Scorer/);
-  b.adv(11000); b.tick(); assert.equal(count(), initial + 2);
-  task.click(); assert.ok(b.$('ovl-scorer').classList.contains('show'));
-  playerBtn(b,'lateGrid',14).click();
-  assert.equal(b.ev('M.evs.find(e=>e.type==="try").scorer'),14);
-  assert.equal(task.style.display, 'none');
+  await startQuick(b); b.click('mainBtn'); b.adv(MIN);
+  b.click('quickFor'); await flush(1);
+  assert.ok(cap.nlog.includes('notification:SUCCESS'), 'short confirmation on the try');
+  arm(b); b.click('spReturn');                                   // coach sets it aside: conversion still pending
+  const base = heavy(cap);
+  toElapsed(b, 19); assert.equal(heavy(cap), base, 'nothing before 20 s');
+  toElapsed(b, 20); assert.equal(heavy(cap), base + 1, 'strong single pulse');
+  b.tick(); b.tick(); assert.equal(heavy(cap), base + 1, 'never repeated');
+  toElapsed(b, 40); await new Promise(r => setTimeout(r, 350)); assert.equal(heavy(cap), base + 3, 'double pulse');
+  toElapsed(b, 55); await new Promise(r => setTimeout(r, 450)); assert.equal(heavy(cap), base + 6, 'urgent: three pulses');
+  assert.equal(long500(cap), 0);
+  toElapsed(b, 60); assert.equal(long500(cap), 1, 'final sustained 500 ms reminder');
+  b.adv(30000); b.tick(); assert.equal(long500(cap), 1); assert.equal(b.ev('M.evs.find(e=>e.type==="try").conv'), 'pending', 'never auto-resolved');
   assert.deepEqual(b.errors, []);
+});
+test('page: nothing vibrates while the clock is paused; resuming continues the same countdown', async () => {
+  const cap = fakeNative('prompt'), b = await boot({ noSupabase: true, capacitor: cap });
+  await startQuick(b); b.click('mainBtn'); b.adv(MIN);
+  b.click('quickFor'); arm(b); b.click('spReturn'); toElapsed(b, 10);
+  b.click('mainBtn'); const n = cap.nlog.length;                     // pause
+  b.adv(10 * MIN); b.tick(); assert.equal(cap.nlog.length, n, 'silent while paused');
+  assert.equal(b.ev('E.convRemainingMs(M, M.evs.find(e=>e.type==="try"), Date.now())'), 50000, 'a long pause costs no conversion time');
+  b.click('mainBtn'); b.adv(9000); b.tick(); assert.equal(heavy(cap), 0); b.adv(1000); b.tick(); assert.equal(heavy(cap), 1, '20 s of playing time reached');
+});
+test('page: resolving the conversion cancels the reminders at once; a missing scorer alone never vibrates', async () => {
+  const cap = fakeNative('prompt'), b = await boot({ noSupabase: true, capacitor: cap });
+  await startQuick(b); b.click('mainBtn'); b.adv(MIN);
+  b.click('quickFor'); arm(b); b.click('spReturn'); toElapsed(b, 10);
+  const id = b.ev('M.evs.find(e=>e.type==="try").id');
+  b.ev(`E.resolveStep(M, '${id}', 'none', null, Date.now(), {}); afterChange()`);      // result recorded, scorer still missing
+  assert.equal(b.ev(`E.stepOf(M.evs.find(e=>e.id==='${id}'))`), 'scorer');
+  const n = cap.nlog.length; toElapsed(b, 75); b.adv(5 * MIN); b.tick(); assert.equal(cap.nlog.length, n, 'no vibration for a missing scorer alone');
+});
+test('page: reminders are quiet while the coach is actively choosing the scorer', async () => {
+  const cap = fakeNative('prompt'), b = await boot({ noSupabase: true, capacitor: cap });
+  await startQuick(b); b.click('mainBtn'); b.adv(MIN);
+  b.click('quickFor'); arm(b); b.ev('PNL.touchedAt = Date.now()');
+  const n = heavy(cap); b.adv(20000 - 800); b.ev('PNL.touchedAt = Date.now()'); b.adv(800); b.tick(); assert.equal(heavy(cap), n, 'mid-selection');
+});
+test('page: haptics switched off silences every pattern', async () => {
+  const cap = fakeNative('prompt'), b = await boot({ noSupabase: true, capacitor: cap });
+  await startQuick(b); b.click('mainBtn'); b.adv(MIN); b.w.onToggleHaptics(false); const n = cap.nlog.length;
+  b.click('quickFor'); arm(b); b.click('spReturn'); toElapsed(b, 61); assert.equal(cap.nlog.length, n);
 });

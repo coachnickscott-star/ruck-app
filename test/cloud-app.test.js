@@ -1,7 +1,7 @@
 // Cloud backup as the USER meets it: the real app (jsdom) + the real SQL (PGlite) behind the fake auth client.
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { boot, startQuick, signedInSeed, makeNet, fakeLib, flush, confirmYes, MIN, T0 } = require('./helpers.js');
+const { boot, startQuick, signedInSeed, makeNet, fakeLib, flush, confirmYes, MIN, T0, scoreTry } = require('./helpers.js');
 const { makeDb, A, B } = require('./sqlhelper');
 
 const EMAILS = { 'coach@example.com': A, 'second@example.com': B };
@@ -61,7 +61,7 @@ test('NO NETWORK DEPENDENCY DURING A LIVE MATCH: nothing syncs while a match is 
   const before = rpcs(w.net); await startQuick(b); b.click('mainBtn'); b.adv(MIN);
   addTeam(b, 't9', 'Mid-match team'); b.w.requestSync('x', 0); await b.w.runSync(); await flush(10);
   assert.equal(rpcs(w.net), before, 'zero requests during the match'); assert.equal(b.ev('syncBusy()'), true);
-  b.w.beginScore('try'); b.w.setWhoTeam('for'); b.$('scorerGrid').querySelectorAll('.sc-btn')[1].click(); b.w.resolveConv('later');
+  scoreTry(b, 'for', { scorer: 2, conv: 'later' });
   b.click('halfBtn'); confirmYes(b); b.adv(MIN); b.w.resumeFromHT(); b.adv(MIN); b.click('halfBtn'); confirmYes(b); await flush(10);
   assert.equal(b.ev('syncBusy()'), false, 'a finished match is not a live match'); b.w.requestSync('x', 0); await b.w.runSync(); await flush(10); b.w.returnHome(); await flush();
   const r = await rows(w.db); assert.ok(r.some(x => x.id === 't9')); assert.ok(r.some(x => x.kind === 'match'), 'the finished match reached the cloud');

@@ -68,6 +68,26 @@ async function startQuick(b, opts = {}) {
   b.$('setupDir').value = opts.dir || 'up'; b.$('setupHalf').value = opts.half || '40'; b.w.startMatch();
 }
 const confirmYes = b => b.$('cfmOk').click();
+// ── scoring through the real inline panel (1.0.2 build 7). Every step is a genuine click; the panel ignores taps for 350 ms after it appears (ghost-tap guard). ──
+const arm = b => b.adv(400);
+const panelOpen = b => !b.$('scorePanel').hidden;
+/** + Try → scorer (home asks; opposition only asks when "Record opposition players" is on) → result. conv: 'made'|'missed'|'none'|'later' (Return to match). */
+function scoreTry(b, side, o = {}) {
+  b.click(side === 'for' ? 'quickFor' : 'quickAg'); arm(b);
+  if (!b.$('spSkip').hidden && b.$('scorerGrid').style.display === 'grid') { if (o.scorer) playerBtn(b, 'scorerGrid', o.scorer).click(); else b.click('spSkip'); arm(b); }
+  const conv = 'conv' in o ? o.conv : 'later';
+  if (conv === 'later') { b.click('spReturn'); return; }
+  b.click({ made: 'spMade', missed: 'spMissed', none: 'spNone' }[conv]); arm(b);
+  if (panelOpen(b) && b.$('kickerGrid').style.display === 'grid') { if (o.kicker) playerBtn(b, 'kickerGrid', o.kicker).click(); else b.click('spSkip'); arm(b); }
+}
+function penTry(b, side) { b.click(side === 'for' ? 'quickFor' : 'quickAg'); arm(b); b.click('spPenTry'); arm(b); }
+/** Penalty / drop goal. Home with several (or no) designated kickers opens the kicker step. */
+function kick(b, side, type, kicker) {
+  b.click((type === 'pengoal' ? 'pen' : 'drop') + (side === 'for' ? 'For' : 'Ag'));
+  if (panelOpen(b)) { arm(b); if (kicker) playerBtn(b, 'kickerGrid', kicker).click(); else b.click('spSkip'); }
+  arm(b);
+}
+
 
 /** Controllable fake of the Supabase auth client. `net` is shared & mutable so tests can flip the network mid-test. */
 function makeNet(over = {}) {
@@ -168,4 +188,4 @@ function fakeNative(perm = 'prompt') {
 }
 const flush = async (n = 6) => { for (let i = 0; i < n; i++) await new Promise(r => setTimeout(r, 5)); };
 
-module.exports = { makeNet, fakeLib, fakeCapacitor, fakeNative, flush, boot, text, playerBtn, startQuick, confirmYes, signedInSeed, fakeSession, AUTH_KEY, T0, MIN, WWW };
+module.exports = { arm, panelOpen, scoreTry, penTry, kick, makeNet, fakeLib, fakeCapacitor, fakeNative, flush, boot, text, playerBtn, startQuick, confirmYes, signedInSeed, fakeSession, AUTH_KEY, T0, MIN, WWW };
