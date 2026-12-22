@@ -231,3 +231,53 @@ Environment: local throw-away stack (real PostgreSQL 17 + real PostgREST 16 with
 
 ## Native sign-in persistence (19 Dec 2026)
 Cause: unsigned simulator builds -> Keychain writes refused (OSStatus -34018, errSecMissingEntitlement). Fixed by building ad-hoc signed (`npm run ios:sim:build`, verified by `scripts/verify-ios-sim-build.js`); adapter now records a leak-free diagnostic. New tests: `test/session.test.js` +4, `test/ios-signing.test.js` 5. Results (debug tree, `RC_EXPECT_BACKUP=1`, Docker stack down so 15 live tests skipped): 335 tests, 320 pass, 0 fail; browser 222/222 backup-off and 222/222 backup-on. Native: synthetic session survived force quit, simulator reboot and offline relaunch on the signed build. Full write-up: `NATIVE_AUTH_PERSISTENCE.md`.
+
+---
+
+## 1.0.2 build 7 — match-day scoring (22 Dec 2026)
+
+Branch `feature/free-tier-match-day-ux`, baseline checkpoint tag `checkpoint/1.0.2-build-6` (commit `8e0ad2b`).
+
+| Suite | Result |
+|---|---|
+| JavaScript syntax (`node --check`, every `www/js/*.js`) | pass |
+| Unit + jsdom (`npm test`) incl. 20 engine workflow tests (`scoring-flow`) and 11 UI-level scenario tests (`scoring-ui`) | **380 / 380 pass, 0 skipped** (with the local Docker Supabase stack running; 365 pass + 15 skipped without it) |
+| Same, backup-enabled source tree (`npm run test:backup-tree`) | **380 / 380 pass** |
+| Live local Docker Supabase (15 tests: real Auth, backup, isolation, offline sync, deletion, rollback) | pass; stack stopped and its env file removed afterwards |
+| Playwright WebKit, iPhone SE 375×667 · 390×844 · Pro Max 430×932, light + dark, axe WCAG AA, 44 pt target scan | **261 / 261 pass** with backup ON and 261 / 261 with backup OFF |
+| iOS Simulator build (`scripts/build-ios-sim.sh`: app + Live Activity extension) | builds; signed; verified |
+| Signed Release archive (`RugbyCoachAI-1.0.2-b7.xcarchive`) | succeeds; both targets **1.0.2 (7)**, team `5JQZM2VX8T`, signature valid, Keychain access group in the profile |
+| Native smoke launch on an iPhone 17e simulator | launches to the sign-in gate |
+
+### Scenarios A–Z
+
+| | Covered by |
+|---|---|
+| A home try + scorer + successful conversion · B missed · C no attempt · D penalty try | `scoring-flow`, `scoring-ui`, `match-day.spec` |
+| E opposition try + conversion · F opposition penalty try · G penalty / drop goals both teams | `scoring-flow`, `match-day.spec` (1-tap counts) |
+| H/I/J lock after try / scorer / result | `match-day.spec` (3 viewports) |
+| K unlock after the deadline · L pause during countdown · M long pause | `match-day.spec`, `scoring-flow` |
+| N force-quit and restore · deliberate set-aside not reopened | `match-day.spec`, `scoring-ui` |
+| O late-entered score (no fresh countdown) · P undo converted try | `scoring-flow`, `match-day.spec`, `match-day.test` |
+| Q two quick scores / double tap · R multiple outstanding · S simultaneous yellow cards | `scoring-ui`, `match-day.spec` |
+| T half-time unresolved · U full-time incomplete | `scoring-ui` |
+| V entire match offline | all jsdom/e2e match tests run with no network; `offline:` smoke test |
+| W Lock Screen then in-app correction · X repeated taps / duplicate prevention | `scoring-ui` (+ native logic by inspection) |
+| Y upgrade from an older build | `scoring-ui` (history byte-identical; Build 6 live match restored) |
+| Z haptics and notifications disabled | `scoring-ui`, `native.test` |
+
+### Superseded tests (changed on purpose, not weakened)
+
+The scoring overlays (`ovl-who` for scorers, `ovl-conv`, `ovl-kicker`, the `#scoreTask` button, `beginScore` / `resolveConv`) were replaced by the inline panel and outstanding strip, so tests that drove them now drive the panel through real clicks (helpers `scoreTry`, `penTry`, `kick` in `test/helpers.js` and `ui.tryScore` in `e2e/fixtures.js`). Every original assertion about scores, timeline, history, recovery and XSS-safety is kept. Behaviour that changed deliberately: the every-10-seconds reminder test became the escalating 20/40/55/60 s test (the old pattern is kept and has its own test); a second tap on **+ Try** is now ignored because the panel replaces the buttons; opposition tries no longer ask for a scorer by default (the opposite is tested with the setting on); the 60 s window is playing time, not wall-clock.
+
+### Defects found by this testing and fixed
+
+* The temporary UNDO bar was visible but **untappable** (the accessibility layer made it `inert` under the match page). Found by the real-browser click, not by the visibility check.
+* "Successful" button colour failed WCAG AA contrast (axe).
+* On an iPhone SE the *Skip* / *Return* actions fell below the fold and under the undo bar.
+* Several font shorthands were invalid and rendered the wrong weight.
+* A Lock Screen *Later* left the in-app panel open.
+
+### Not verified by automation (needs a physical iPhone)
+
+Haptic strength and feel; locked-phone notification delivery and sound; the Live Activity and Dynamic Island appearance and taps; the Lock Screen countdown; VoiceOver with a real screen reader; behaviour under Focus, Silent mode and Low Power Mode. See `docs/MATCH_DAY_1.0.2.md` for the device script.
