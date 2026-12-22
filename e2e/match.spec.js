@@ -10,7 +10,7 @@ test.describe('setup and scoring', () => {
     await ui.play(page);
     await ui.tryScore(page, 'for', 4, 'made', 10); expect(await ui.score(page)).toEqual(['7', '0']);
     await ui.penaltyGoal(page, 'against', 2); expect(await ui.score(page)).toEqual(['7', '3']);
-    await page.locator('#b_penaltytry').click(); await ui.pickTeam(page, 'against'); expect(await ui.score(page)).toEqual(['7', '10']);
+    await page.locator('#quickAg').click(); await page.locator('#whoPenaltyTry').click(); expect(await ui.score(page)).toEqual(['7', '10']);
     await expect(page.locator('#tlBody .tl-row')).toHaveCount(5);   // kick-off, try, conversion, penalty goal, penalty try
     await expect(page.locator('#tlBody')).toContainText('Conversion by #10');
   });

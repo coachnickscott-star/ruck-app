@@ -48,7 +48,7 @@ final class MatchCoordinator {
     private let defaults = UserDefaults.standard
     private let key = "touchline.buffer.v1"
     private let alerts = UNUserNotificationCenter.current()
-    private let offsets = [10,20,30,60]
+    private let offsets = [10,20,30,40,50,60]
     private var alertIDs: [String] { offsets.map { "conversion.\($0)" } }
     private var queue: [[String:Any]] {
         get { defaults.array(forKey:key) as? [[String:Any]] ?? [] }
@@ -111,7 +111,7 @@ final class MatchCoordinator {
     private func reminders(_ s:State) {
         alerts.removePendingNotificationRequests(withIdentifiers:alertIDs)
         alerts.removeDeliveredNotifications(withIdentifiers:alertIDs)
-        guard s.alerts, let p = s.pending.first else { return }
+        guard s.alerts, let p = s.pending.max(by: { $0.time < $1.time }) else { return }
         for (index,offset) in offsets.enumerated() {
             let delay = p.time/1000 + Double(offset) - Date().timeIntervalSince1970
             guard delay >= 1 else { continue }

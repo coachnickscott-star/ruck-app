@@ -154,7 +154,7 @@ test('page: pending conversions remind every 10 seconds, skipped home scorer sta
   const cap = fakeNative('prompt'), b = await boot({ noSupabase: true, capacitor: cap });
   await startQuick(b); b.click('mainBtn');
   b.w.beginScore('try'); b.w.setWhoTeam('for'); b.click('whoSkipBtn'); b.w.resolveConv('later');
-  const task = b.$('scoreTask'), count = () => cap.nlog.filter(x => x === 'impact:MEDIUM').length;
+  const task = b.$('scoreTask'), count = () => cap.nlog.filter(x => x === 'vibrate:500').length;
   assert.match(task.textContent, /Conversion/);
   const initial = count();
   b.adv(9999); b.tick(); assert.equal(count(), initial);

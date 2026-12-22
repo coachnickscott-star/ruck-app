@@ -240,7 +240,7 @@
     }
     if (ev.forTry) {
       var t = s.evs.find(function (e) { return e.id === ev.forTry; });
-      if (t) t.conv = 'pending';
+      if (t) { t.conv = 'pending'; delete t.kickerPending; }
     }
     if (ev.type === 'yc') s.cards = s.cards.filter(function (c) { return c.evId !== id; });
     s.evs = s.evs.filter(function (e) { return e.id !== id; });
@@ -313,6 +313,7 @@
     var half = ts !== ev.ts ? halfForTs(s, ev, ts) : ev.half;
     if (child) s.evs.splice(s.evs.indexOf(child), 1);
     ['scorer', 'scorerName', 'kicker', 'kickerName', 'conv'].forEach(function (k) { delete ev[k]; });
+    if (type !== 'try' || has('conv') || sideChanged) delete ev.kickerPending;
     ev.type = type; ev.side = side; ev.pts = POINTS[type] || 0; ev.editedAt = now;
     if (type === 'try') { ev.scorer = player; ev.scorerName = nameFor(s, side, player); ev.conv = conv; }
     else if (type === 'pengoal' || type === 'dropgoal') { ev.kicker = player; ev.kickerName = nameFor(s, side, player); }

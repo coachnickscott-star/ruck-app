@@ -95,7 +95,7 @@ async function installNative(page, perm = 'granted') {
       SecureStorage: (() => { const st = {}; return { internalSetItem: async o => { st[o.prefixedKey] = o.data; }, internalGetItem: async o => ({ data: o.prefixedKey in st ? st[o.prefixedKey] : null }), internalRemoveItem: async o => { delete st[o.prefixedKey]; return { success: true }; } }; })(),
       App: { addListener: () => Promise.resolve({ remove() {} }), getLaunchUrl: async () => ({}) },
       KeepAwake: { keepAwake: async () => { log.push('keepAwake'); }, allowSleep: async () => { log.push('allowSleep'); } },
-      Haptics: { impact: async o => { log.push('impact:' + o.style); }, notification: async o => { log.push('notification:' + o.type); } },
+      Haptics: { impact: async o => { log.push('impact:' + o.style); }, notification: async o => { log.push('notification:' + o.type); }, vibrate: async o => { log.push('vibrate:' + o.duration); } },
       LocalNotifications: {
         checkPermissions: async () => ({ display: permission }), requestPermissions: async () => { log.push('requestPermissions'); if (permission === 'prompt') permission = 'granted'; return { display: permission }; },
         getPending: async () => ({ notifications: [...pending.values()].map(n => ({ id: n.id })) }), cancel: async o => { o.notifications.forEach(n => pending.delete(n.id)); },
@@ -137,14 +137,14 @@ const ui = {
   async pickPlayer(page, grid, n) { await page.locator(`#${grid} button`).filter({ has: page.locator(`.sc-n:text-is("${n}")`) }).first().click(); },   // works with or without player names (aria-label "Number 4 Ann")
   /** Try (+5) by player n; conv = 'made' | 'missed' | 'none' | 'later'. */
   async tryScore(page, side, n, conv = 'none', kicker = 10) {
-    await page.locator('#b_try').click(); await ui.pickTeam(page, side); await ui.pickPlayer(page, 'scorerGrid', n);
+    await page.locator(side === 'for' ? '#quickFor' : '#quickAg').click(); await ui.pickPlayer(page, 'scorerGrid', n);
     await base.expect(page.locator('#ovl-conv')).toHaveClass(/show/);
     if (conv === 'made') { await page.locator('#ovl-conv [data-click="resolveConv"][data-args="[true]"]').click(); await ui.pickPlayer(page, 'kickerGrid', kicker); }
     else if (conv === 'missed') { await page.locator('#ovl-conv [data-click="resolveConv"][data-args="[false]"]').click(); await ui.pickPlayer(page, 'kickerGrid', kicker); }
     else if (conv === 'none') await page.locator('#ovl-conv [data-click="resolveConv"][data-args="[null]"]').click();
     else await page.locator('#ovl-conv [data-click="resolveConv"][data-args="[\\"later\\"]"]').first().click();
   },
-  async penaltyGoal(page, side, kicker) { await page.locator('#b_pengoal').click(); await ui.pickTeam(page, side); await ui.pickPlayer(page, 'kickerGrid', kicker); },
+  async penaltyGoal(page, side, kicker) { await page.locator(side === 'for' ? '#penFor' : '#penAg').click(); await ui.pickPlayer(page, 'kickerGrid', kicker); },
   async yellowCard(page, side, n) { await page.locator('#ycBtn').click(); await ui.pickTeam(page, side); await ui.pickPlayer(page, 'scorerGrid', n); },
   async score(page) { return [await page.locator('#scoreFor').innerText(), await page.locator('#scoreAg').innerText()]; },
   async confirm(page) { await page.locator('#cfmOk').click(); },

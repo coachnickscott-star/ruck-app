@@ -44,7 +44,7 @@ for (const scheme of ['light', 'dark']) {
       await page.locator('#setupForSel').selectOption('_other'); await page.locator('#setupForName').fill('Reds'); await page.locator('#setupAgSel').selectOption('_other'); await page.locator('#setupAgName').fill('Blues');
       await page.locator('[data-click="startMatch"]').click(); await ui.play(page);
       await axe(page, 'match'); expect.soft(await smallTargets(page, '#pg-match'), 'match targets').toEqual([]); expect.soft(await overflowX(page)).toBe(0);
-      await page.locator('#b_try').click(); await ui.pickTeam(page, 'for'); await axe(page, 'who-sheet'); expect.soft(await smallTargets(page, '#ovl-who'), 'who targets').toEqual([]);
+      await page.locator('#quickFor').click(); await axe(page, 'who-sheet'); expect.soft(await smallTargets(page, '#ovl-who'), 'who targets').toEqual([]);
       await ui.pickPlayer(page, 'scorerGrid', 4); await axe(page, 'conversion sheet'); expect.soft(await smallTargets(page, '#ovl-conv'), 'conv targets').toEqual([]);
       await page.locator('#ovl-conv [data-click="resolveConv"][data-args="[true]"]').click(); await axe(page, 'kicker sheet'); expect.soft(await smallTargets(page, '#ovl-kicker'), 'targets page, #ovl-kicker').toEqual([]);
       await ui.pickPlayer(page, 'kickerGrid', 10);
@@ -84,7 +84,7 @@ test.describe('small-screen layout', () => {
   test('the whole scoring grid and Undo are on screen without scrolling while the clock runs (even on an iPhone SE)', async ({ page, signedIn }) => {
     await openHome(page); await ui.startMatch(page); await ui.play(page);
     const vh = page.viewportSize().height;
-    for (const id of ['#b_try', '#b_pengoal', '#b_dropgoal', '#b_penaltytry', '#undoBtn', '#ycBtn', '#mainBtn', '#halfBtn']) {
+    for (const id of ['#quickFor', '#quickAg', '#penFor', '#penAg', '#dropFor', '#dropAg', '#undoBtn', '#ycBtn', '#mainBtn', '#halfBtn']) {
       const b = await page.locator(id).boundingBox(); expect(b.y + b.height, id + ' bottom edge').toBeLessThanOrEqual(vh);
     }
   });
@@ -112,15 +112,14 @@ test.describe('accidental presses', () => {
   });
   test('Undo is separated from the scoring grid by a dead zone so a thumb that misses "Penalty try" does not undo', async ({ page }) => {
     await ui.startMatch(page); await ui.play(page);
-    const a = await page.locator('#b_penaltytry').boundingBox(), u = await page.locator('#undoBtn').boundingBox();
+    const a = await page.locator('#dropAg').boundingBox(), u = await page.locator('#undoBtn').boundingBox();
     expect(u.y - (a.y + a.height)).toBeGreaterThanOrEqual(8);
   });
   test('scoring sheets ignore a ghost second tap that lands on them right after they open', async ({ page }) => {
     // the guard is test-disabled by default; here we re-enable it by reloading with it on
     await page.addInitScript(() => { window.__RC_GUARD_MS = 400; }); await page.reload(); await expect(page.locator('.home-card').first()).toBeVisible();
     await ui.startMatch(page); await ui.play(page);
-    await page.locator('#b_try').click(); await page.waitForTimeout(450);   // let the 400 ms ghost-tap guard lapse: this click is a deliberate choice
-    await ui.pickTeam(page, 'for'); await page.waitForTimeout(450);
+    await page.locator('#quickFor').click(); await page.waitForTimeout(450);   // let the 400 ms ghost-tap guard lapse: this click is a deliberate choice
     await page.locator('#scorerGrid button[aria-label="Number 7"]').dblclick();           // 2nd tap lands on the conversion sheet
     await expect(page.locator('#ovl-conv')).toHaveClass(/show/);                           // still waiting for an explicit choice
     expect(await ui.score(page)).toEqual(['5', '0']);
@@ -141,7 +140,7 @@ test.describe('dialogs: focus management (VoiceOver / keyboard)', () => {
     await expect(back).toBeFocused();
   });
   test('sheets: focus enters, Escape closes, focus returns to the button that opened it', async ({ page }) => {
-    const tryBtn = page.locator('#b_try'); await tryBtn.click(); await expect(page.locator('#ovl-who')).toHaveClass(/show/);
+    const tryBtn = page.locator('#quickFor'); await tryBtn.click(); await expect(page.locator('#ovl-who')).toHaveClass(/show/);
     expect(await page.evaluate(() => !!document.activeElement.closest('#ovl-who'))).toBe(true);
     await page.keyboard.press('Escape'); await expect(page.locator('#ovl-who')).not.toHaveClass(/show/); await expect(tryBtn).toBeFocused();
   });

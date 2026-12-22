@@ -228,15 +228,19 @@ html,body{height:100%;touch-action:manipulation;font-family:-apple-system,'Inter
 .quick-try,.score-action{min-height:44px;border:0;border-radius:12px;font:600 15px -apple-system,system-ui;cursor:pointer}
 .quick-try{width:100%;margin-top:4px;background:var(--blue);color:var(--on-accent)}
 .quick-try:disabled{display:none}
+.quick-kick{background:var(--fill);color:var(--lbl);font-size:14px}
+.conversion-clock{font-size:15px;font-weight:700;text-align:center;color:var(--blue);font-variant-numeric:tabular-nums;margin:8px 0}
+.conversion-clock:empty{display:none}
 .score-action{background:var(--fill);color:var(--blue);padding:6px 10px}
 .match-tools{display:flex;flex-shrink:0;gap:8px;margin:0 12px 4px}
 .match-tools button{flex:1}
+.pending-action{margin:0 12px 4px;flex-shrink:0}
 #scoreChecks{display:grid;gap:8px;padding:12px;max-height:55vh;overflow:auto}
 #edOffsets{display:flex;gap:4px;flex-wrap:wrap;margin-top:5px}
-.score-side{min-width:0;flex:1;padding:16px;background:var(--card);text-align:center}
+.score-side{min-width:0;flex:1;display:flex;flex-direction:column;align-items:stretch;padding:16px;background:var(--card);text-align:center}
 .score-team-name{font-size:12px;font-weight:600;color:var(--lbl3);text-transform:uppercase;letter-spacing:.5px;margin-bottom:3px}
 .score-num{font-size:42px;font-weight:400;color:var(--lbl);font-variant-numeric:tabular-nums;letter-spacing:-2px}
-.yc-pills-row{display:flex;flex-direction:column;align-items:center;gap:5px;padding-bottom:6px;min-height:0}
+.yc-pills-row{flex:1;display:flex;flex-direction:column;align-items:center;gap:5px;padding-bottom:6px;min-height:0}
 .yc-pill{background:rgba(255,200,0,.18);border:1.5px solid rgba(200,155,0,.35);border-radius:20px;
   padding:5px 12px;display:flex;align-items:center;gap:7px;white-space:nowrap}
 .yc-pill-time{font-size:14px;font-weight:800;color:#5c3f00;font-variant-numeric:tabular-nums;letter-spacing:.5px}
@@ -637,7 +641,7 @@ body.launching #app,body.launching .page,body.launching #pg-auth,body.launching 
         <div class="card">
           <label class="set-row" for="setTheme"><span class="set-row-t">Appearance<small>Dark is easier on the eyes at night; Light is clearer in strong sunlight</small></span><select id="setTheme" class="set-sel" data-change="onThemeChange" data-args='["$value"]'><option value="auto">Automatic</option><option value="light">Light</option><option value="dark">Dark</option></select></label>
           <label class="set-row" for="setKeepAwake"><span class="set-row-t">Keep screen on during a match<small>Stops the phone locking while the clock is running or paused</small></span><span class="toggle-wrap"><input type="checkbox" id="setKeepAwake" data-change="onToggleKeepAwake" data-args='["$checked"]'><span class="toggle-slider"></span></span></label>
-          <label class="set-row" for="setHaptics"><span class="set-row-t">Haptic feedback<small>Includes a tap every 10 seconds during play for unfinished conversions</small></span><span class="toggle-wrap"><input type="checkbox" id="setHaptics" data-change="onToggleHaptics" data-args='["$checked"]'><span class="toggle-slider"></span></span></label>
+          <label class="set-row" for="setHaptics"><span class="set-row-t">Haptic feedback<small>Includes a strong vibration every 10 seconds during the 60-second conversion window</small></span><span class="toggle-wrap"><input type="checkbox" id="setHaptics" data-change="onToggleHaptics" data-args='["$checked"]'><span class="toggle-slider"></span></span></label>
           <label class="set-row" id="scoreAlertRow" style="display:none" for="setScoreAlerts"><span class="set-row-t">Conversion reminders when locked<small>Up to four notifications in the first minute of an unfinished conversion</small></span><span class="toggle-wrap"><input type="checkbox" id="setScoreAlerts" data-change="onScoreAlerts" data-args='["$checked"]'><span class="toggle-slider"></span></span></label>
           <label class="set-row" id="ycAlertRow" style="display:none" for="setYcAlerts"><span class="set-row-t">Yellow-card alerts when locked<small>A notification when a card is up, even if the phone is locked</small></span><span class="toggle-wrap"><input type="checkbox" id="setYcAlerts" data-change="onToggleYcAlerts" data-args='["$checked"]'><span class="toggle-slider"></span></span></label>
         </div>
@@ -979,15 +983,20 @@ body.launching #app,body.launching .page,body.launching #pg-auth,body.launching 
         <div class="score-num" id="scoreFor">0</div>
         <div class="yc-pills-row" id="ycPillsFor"></div>
         <button class="quick-try" id="quickFor" data-click="quickTry" data-args='["for"]' disabled>+ Try</button>
+        <button class="quick-try quick-kick" id="penFor" data-click="quickKick" data-args='["for","pengoal"]' disabled>+ Penalty goal</button>
+        <button class="quick-try quick-kick" id="dropFor" data-click="quickKick" data-args='["for","dropgoal"]' disabled>+ Drop goal</button>
       </div>
       <div class="score-side">
         <div class="score-team-name" id="scoreOppName">—</div>
         <div class="score-num" id="scoreAg">0</div>
         <div class="yc-pills-row" id="ycPillsAg"></div>
         <button class="quick-try" id="quickAg" data-click="quickTry" data-args='["against"]' disabled>+ Try</button>
+        <button class="quick-try quick-kick" id="penAg" data-click="quickKick" data-args='["against","pengoal"]' disabled>+ Penalty goal</button>
+        <button class="quick-try quick-kick" id="dropAg" data-click="quickKick" data-args='["against","dropgoal"]' disabled>+ Drop goal</button>
       </div>
     </div>
 
+    <button class="score-action pending-action" id="scoreTask" data-click="completeScore" style="display:none"></button>
     <div class="match-tools" id="matchTools" style="display:none">
       <button class="score-action" id="missedScore" data-click="addMissedScore">Log missed score</button>
       <button class="score-action" id="reviewScores" data-click="reviewScores">Review scores</button>
@@ -1002,31 +1011,12 @@ body.launching #app,body.launching .page,body.launching #pg-auth,body.launching 
     </div>
 
     <div class="scoring-card">
-      <div class="ev-btns">
-        <button class="ev-btn" id="b_try" data-click="beginScore" data-args='["try"]' disabled>
-          <div class="ev-btn-val" style="color:var(--green)">+5</div>
-          <div class="ev-btn-lbl">Try with scorer</div>
-        </button>
-        <button class="ev-btn" id="b_pengoal" data-click="beginScore" data-args='["pengoal"]' disabled>
-          <div class="ev-btn-val" style="color:var(--orange)">+3</div>
-          <div class="ev-btn-lbl">Penalty goal</div>
-        </button>
-        <button class="ev-btn" id="b_dropgoal" data-click="beginScore" data-args='["dropgoal"]' disabled>
-          <div class="ev-btn-val" style="color:var(--orange)">+3</div>
-          <div class="ev-btn-lbl">Drop goal</div>
-        </button>
-        <button class="ev-btn" id="b_penaltytry" data-click="beginScore" data-args='["penaltytry"]' disabled>
-          <div class="ev-btn-val" style="color:var(--blue)">+7</div>
-          <div class="ev-btn-lbl">Penalty try</div>
-        </button>
-      </div>
       <button class="undo-btn" id="undoBtn" data-click="undoLast" disabled><svg class="undo-ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg><span class="undo-tx">Undo last event</span></button>
     </div>
 
     <div class="tl-card">
       <div class="tl-hdr">
         <div class="tl-title">Timeline</div>
-        <button id="scoreTask" data-click="completeScore" style="display:none;background:none;border:none;color:var(--blue);font:inherit;font-size:14px;font-weight:600;min-height:44px"></button>
         <button style="background:none;border:none;color:var(--blue);font-size:14px;font-weight:500;cursor:pointer;font-family:inherit;min-height:44px;min-width:56px;padding:0 4px" data-click="scrollToTimeline">Latest</button>
       </div>
       <div id="tlBody" tabindex="0" role="region" aria-label="Match timeline"></div>
@@ -1244,36 +1234,38 @@ body.launching #app,body.launching .page,body.launching #pg-auth,body.launching 
       <div class="dlg-btns"><button class="dlg-cancel" id="clkCancel" data-click="cancelClockDialog">Cancel</button><button class="dlg-ok" data-click="applyClockDialog">Set clock</button></div></div>
   </div>
 
-  <div class="ovl" id="ovl-who">
+  <div class="ovl" id="ovl-who" role="dialog" aria-modal="true" aria-labelledby="whoTitle">
     <div class="sheet">
       <div class="sh-handle"></div>
       <div class="sh-title" id="whoTitle">Who scored?</div>
-      <div class="sh-sub">Select team, then player</div>
+      <div class="sh-sub" id="whoSub">Select team, then player</div>
+      <div class="conversion-clock" id="whoClock"></div>
       <div class="sh-div"></div>
-      <div class="team-pick-row">
+      <div class="team-pick-row" id="whoTeams">
         <button class="tp-btn" id="tpFor" data-click="setWhoTeam" data-args='["for"]'>Loading…</button>
         <button class="tp-btn" id="tpAg" data-click="setWhoTeam" data-args='["against"]'>Loading…</button>
       </div>
       <div class="scorer-grid" id="scorerGrid"></div>
+      <button class="sc-confirm" id="whoPenaltyTry" data-click="choosePenaltyTry" style="display:none">Penalty try (+7)</button>
       <button class="sc-confirm" id="whoConfirmBtn" data-click="confirmWho" style="display:none">Confirm</button>
       <button class="sc-skip" id="whoSkipBtn" data-click="confirmWho" data-args='[true]' style="display:none">Skip scorer</button>
-      <button class="sc-back" data-click="closeOvl" data-args='["ovl-who"]'>← Back</button>
+      <button class="sc-back" id="whoClose" data-click="closeOvl" data-args='["ovl-who"]'>← Back</button>
     </div>
   </div>
 
-  <div class="ovl" id="ovl-conv">
+  <div class="ovl" id="ovl-conv" role="dialog" aria-modal="true" aria-labelledby="conversionTitle">
     <div class="sheet">
       <div class="sh-handle"></div>
-      <div class="sh-title">Conversion?</div>
+      <div class="sh-title" id="conversionTitle">Conversion?</div>
       <div class="sh-sub" id="convSub">Select outcome</div>
+      <div class="conversion-clock" id="convClock"></div>
       <div class="sh-div"></div>
       <div class="conv-opts">
         <button class="conv-btn conv-ok" data-click="resolveConv" data-args='[true]'>Successful <span class="conv-pts">+2 pts</span></button>
         <button class="conv-btn conv-no" data-click="resolveConv" data-args='[false]'>Unsuccessful</button>
         <button class="conv-btn conv-sk" data-click="resolveConv" data-args='[null]'>No attempt</button>
-        <button class="conv-btn conv-sk" data-click="resolveConv" data-args='["later"]'>Decide later</button>
+        <button class="conv-btn conv-sk" data-click="resolveConv" data-args='["later"]'>Close</button>
       </div>
-      <button class="sc-back" data-click="resolveConv" data-args='["later"]'>← Back (try is already recorded)</button>
     </div>
   </div>
 
@@ -1282,6 +1274,7 @@ body.launching #app,body.launching .page,body.launching #pg-auth,body.launching 
       <div class="sh-handle"></div>
       <div class="sh-title" id="kickerTitle">Kicker?</div>
       <div class="sh-sub">Who took the kick?</div>
+      <div class="conversion-clock" id="kickClock"></div>
       <div class="sh-div"></div>
       <div class="scorer-grid" id="kickerGrid"></div>
       <button class="sc-confirm" data-click="confirmKicker">Confirm</button>

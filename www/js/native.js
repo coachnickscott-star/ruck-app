@@ -72,6 +72,7 @@
           var p;
           if (kind === 'success') p = H.notification && H.notification({ type: 'SUCCESS' });
           else if (kind === 'warning') p = H.notification && H.notification({ type: 'WARNING' });
+          else if (kind === 'reminder') p = H.vibrate ? H.vibrate({ duration: 500 }) : H.notification && H.notification({ type: 'WARNING' });
           else if (kind === 'heavy') p = H.impact && H.impact({ style: 'HEAVY' });
           else if (kind === 'medium') p = H.impact && H.impact({ style: 'MEDIUM' });
           else p = H.impact && H.impact({ style: 'LIGHT' });
@@ -79,7 +80,7 @@
           return true;
         }
         var n = nav();
-        if (n.vibrate) { n.vibrate(kind === 'warning' ? [120, 80, 120] : kind === 'success' ? 25 : 12); return true; }
+        if (n.vibrate) { n.vibrate(kind === 'reminder' ? 500 : kind === 'warning' ? [120, 80, 120] : kind === 'success' ? 25 : 12); return true; }
       } catch (e) { /* optional */ }
       return false;
     }
@@ -88,7 +89,8 @@
       success: function () { return buzz('success'); },    // a score was recorded
       warning: function () { return buzz('warning'); },    // a yellow card expired
       medium: function () { return buzz('medium'); },
-      heavy: function () { return buzz('heavy'); }
+      heavy: function () { return buzz('heavy'); },
+      reminder: function () { return buzz('reminder'); }
     };
 
     // ───────── notifications ─────────

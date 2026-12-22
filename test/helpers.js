@@ -154,7 +154,7 @@ function fakeNative(perm = 'prompt') {
   cap.nlog = log; cap.pending = pending; cap.setPermission = p => { permission = p; };
   Object.assign(cap.Plugins, {
     KeepAwake: { keepAwake: async () => { log.push('keepAwake'); }, allowSleep: async () => { log.push('allowSleep'); }, isSupported: async () => ({ isSupported: true }) },
-    Haptics: { impact: async o => { log.push('impact:' + o.style); }, notification: async o => { log.push('notification:' + o.type); }, vibrate: async () => {} },
+    Haptics: { impact: async o => { log.push('impact:' + o.style); }, notification: async o => { log.push('notification:' + o.type); }, vibrate: async o => { log.push('vibrate:' + o.duration); } },
     LocalNotifications: {
       checkPermissions: async () => { log.push('checkPermissions'); return { display: permission }; },
       requestPermissions: async () => { log.push('requestPermissions'); if (permission === 'prompt') permission = cap.willGrant === false ? 'denied' : 'granted'; return { display: permission }; },
